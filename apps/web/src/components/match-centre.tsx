@@ -21,12 +21,20 @@ import {
   type MatchSummaryDto,
 } from "../lib/matches-client";
 import {
+  fetchLeaderboard,
+  isLeaderboardEvent,
+  PredictionsApiError,
+  type LeaderboardResponseDto,
+} from "../lib/predictions-client";
+import {
   createMatchSocketClient,
   type MatchSocketClient,
   type MatchSocketState,
 } from "../lib/ws-client";
 import { useAuth } from "./auth-provider";
 import { BallFeed } from "./ball-feed";
+import { LeaderboardPanel } from "./leaderboard-panel";
+import { PredictionsPanel } from "./predictions-panel";
 import { ScoreboardHeader } from "./scoreboard-header";
 
 type MatchTabId =
@@ -219,6 +227,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [socketState, setSocketState] =
     useState<MatchSocketState>("connecting");
   const [balls, setBalls] = useState<BallEventPayload[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardResponseDto | null>(
+    null,
+  );
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [leaderboardAttempt, setLeaderboardAttempt] = useState(0);
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
@@ -286,8 +300,37 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId, loadAttempt]);
 
-  // Connect to live WebSocket stream starting from seq 0 on mount so full history is shown.
+  // Fetch initial leaderboard once match metadata is ready.
   const matchReady = loadState.status === "ready";
+  useEffect(() => {
+    if (!matchReady) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    void fetchLeaderboard(matchId, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setLeaderboard(data);
+        setLeaderboardLoading(false);
+        setLeaderboardError(null);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const message =
+          error instanceof PredictionsApiError
+            ? error.message
+            : "Unable to load leaderboard. Please try again.";
+        setLeaderboardError(message);
+        setLeaderboardLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [matchId, matchReady, leaderboardAttempt]);
+
   useEffect(() => {
     if (!matchReady) {
       return;
@@ -301,6 +344,18 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           return;
         }
         ingestBall(message);
+      },
+      onMessage: (message) => {
+        if (!isLeaderboardEvent(message) || message.matchId !== matchId) {
+          return;
+        }
+        setLeaderboard({
+          matchId: message.matchId,
+          roundNo: message.roundNo,
+          entries: message.entries,
+        });
+        setLeaderboardLoading(false);
+        setLeaderboardError(null);
       },
       onStateChange: (nextState) => {
         setSocketState(nextState);
@@ -495,17 +550,23 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           <ScorecardTable overGroups={overGroups} />
         )}
         {activeTab === "predictions" && (
-          <UpcomingFeatureCard
-            title="Next-over predictions"
-            phase="Phase 8"
-            description="Predictions and automatic first-delivery cutoff locking arrive in Phase 8."
+          <PredictionsPanel
+            matchId={matchId}
+            match={loadState.match}
+            latestBall={latestBall}
           />
         )}
         {activeTab === "leaderboard" && (
-          <UpcomingFeatureCard
-            title="Live round leaderboard"
-            phase="Phase 8"
-            description="The live round leaderboard and settled prediction points arrive in Phase 8."
+          <LeaderboardPanel
+            leaderboard={leaderboard}
+            loading={leaderboardLoading}
+            error={leaderboardError}
+            currentUserId={user?.id ?? null}
+            onRetry={() => {
+              setLeaderboardLoading(true);
+              setLeaderboardError(null);
+              setLeaderboardAttempt((value) => value + 1);
+            }}
           />
         )}
         {activeTab === "chat" && (

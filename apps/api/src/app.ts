@@ -34,6 +34,10 @@ import {
   MatchesService,
   MatchSimulatorService,
 } from "./modules/matches";
+import {
+  PredictionsController,
+  PredictionsService,
+} from "./modules/predictions";
 import { RealtimeHubService } from "./modules/realtime";
 
 export interface ApplicationOverrides {
@@ -121,7 +125,12 @@ class AppModule {
           },
         }),
       ],
-      controllers: [HealthController, AuthController, MatchesController],
+      controllers: [
+        HealthController,
+        AuthController,
+        MatchesController,
+        PredictionsController,
+      ],
       providers: [
         { provide: APP_ENV, useValue: env },
         { provide: PRISMA_CLIENT, useValue: prismaClient },
@@ -135,6 +144,7 @@ class AppModule {
         JwtAuthGuard,
         RolesGuard,
         MatchesService,
+        PredictionsService,
         RealtimeHubService,
         MatchSimulatorService,
       ],

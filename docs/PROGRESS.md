@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 7, frontend live match centre
+**Current phase** · 8, predictions and leaderboard
 
-**Next action** · Phase 7 is complete, verified locally (`format:check`, `lint`, `typecheck`, Turbopack `build` with `/matches/[id]`, `verify_phase_0.py`), independently reviewed with both A11y defects fixed & re-verified, and committed locally. Stop and wait for explicit approval before Phase 8.
+**Next action** · Phase 8 is complete, verified against live PostgreSQL 17 (**228/228 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 9.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -15,8 +15,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
 | 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
 | 6 | WebSocket infrastructure | Locally verified (`8b14d35`, pushed); deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
-| 7 | Match centre | Complete, verified locally | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
-| 8 | Predictions and rankings | Planned | Cutoff race, scoring matrix, settlement and ties |
+| 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
+| 8 | Predictions and rankings | Complete, verified locally | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
 | 9 | Fan chat | Planned | Throttling, moderation, persistence and room isolation |
 | 10 | Commentary | Planned | Grounding, deduplication and delay handling |
 | 11 | Ask the Match | Planned | Fixture answers, refusals and guardrails |
@@ -169,3 +169,16 @@ Pushed `8b14d35` to `origin/main` as authorized, added typed client `apps/web/sr
 
 **Verification Results:**
 - `pnpm format:check`, `pnpm --filter @krikbuzz/web lint`, `pnpm --filter @krikbuzz/web typecheck`, `pnpm --filter @krikbuzz/web build` (Turbopack prerendered `/`, `/login`, `/signup`, dynamic `/matches/[id]`), and `verify_phase_0.py` → **PASS**.
+
+## Phase 8 · Predictions and leaderboard · 22 December 2026
+
+Pushed `61de65b` to `origin/main` as authorized, then implemented Phase 8 with parallel native subagents:
+
+- **Backend Predictions & Leaderboard (Agent 2, `apps/api/src/`)**: created `modules/predictions/` (`POST /api/matches/:id/predictions` with `JwtAuthGuard` + `.strict()` Zod schema, `GET /api/matches/:id/leaderboard` public read selecting only `user.name`). Serializes submission on `matches` row lock (`FOR UPDATE`), locks immediately on opening wide/no-ball (`startedAt !== null`), settles idempotently via `userId ASC` ordering + `ON CONFLICT DO NOTHING RETURNING` + atomic `leaderboard_entries` increment, reuses `@krikbuzz/cricket-engine` (`classifyRunsBucket`, `scorePrediction`), and broadcasts live WS `leaderboard` events post-commit without touching ball `lastSentSeq`.
+- **Frontend Predictions & Leaderboard (Agent 3, `apps/web/src/`)**: created `predictions-client.ts`, `predictions-panel.tsx`, `leaderboard-panel.tsx`, and wired both live into `match-centre.tsx` (loading initial leaderboard + updating on WS `leaderboard` events).
+- **QA & Concurrency Tests (Agent 7, `apps/api/test/predictions.spec.ts`)**: auth/validation, duplicate concurrent race (`[201, 409]`), opening wide cutoff lock (`409`), full 3×3 boundary matrix (`0/5/6/10/11`), settlement retry idempotency, tied competition ranks (`1, 1, 3`), round isolation, and deep absence of `email`/`passwordHash`.
+- **Wave 4–5 Reviews & Fix**: Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) flagged `{ prediction }` envelope mismatch in `predictions.spec.ts:411` → fixed and re-verified.
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`10/10` suites, **`228/228` tests**: `74` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

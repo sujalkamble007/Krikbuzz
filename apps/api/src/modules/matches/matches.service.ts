@@ -591,6 +591,7 @@ export class MatchesService {
         roundRolledOver,
         inningsCompleted: applied.inningsCompleted,
         overCompleted: applied.overCompleted,
+        closedOverId: shouldCloseOver ? over.id : null,
       } as const;
     });
   }

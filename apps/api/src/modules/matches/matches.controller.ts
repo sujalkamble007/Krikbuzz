@@ -4,20 +4,25 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Query,
   UseGuards,
 } from "@nestjs/common";
 import { JwtAuthGuard, Roles, RolesGuard } from "../auth";
+import { PredictionsService } from "../predictions";
 import { RealtimeHubService } from "../realtime";
 import { MatchesService } from "./matches.service";
 
 @Controller("matches")
 export class MatchesController {
+  private readonly logger = new Logger(MatchesController.name);
+
   constructor(
     private readonly matches: MatchesService,
     private readonly realtimeHub: RealtimeHubService,
+    private readonly predictions: PredictionsService,
   ) {}
 
   @Get()
@@ -42,6 +47,31 @@ export class MatchesController {
       throw new ConflictException("Match delivery is not ready to advance");
     }
     this.realtimeHub.broadcastBall(id, result.ball);
+
+    if (result.closedOverId !== null) {
+      try {
+        const settled = await this.predictions.settleOver(result.closedOverId);
+        if (settled.settled) {
+          const leaderboard = await this.predictions.getLeaderboard(
+            id,
+            String(settled.roundNo),
+          );
+          this.realtimeHub.broadcastEvent(id, {
+            type: "leaderboard",
+            matchId: id,
+            roundNo: settled.roundNo,
+            entries: leaderboard.entries,
+          });
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Unknown settlement error";
+        this.logger.warn(
+          `Over settlement failed for ${result.closedOverId}: ${message}`,
+        );
+      }
+    }
+
     return {
       ball: result.ball,
       roundRolledOver: result.roundRolledOver,

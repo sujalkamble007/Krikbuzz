@@ -6,6 +6,7 @@ import {
   type OnModuleInit,
 } from "@nestjs/common";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import { PredictionsService } from "../predictions";
 import { RealtimeHubService } from "../realtime";
 import { MatchesService } from "./matches.service";
 
@@ -19,6 +20,7 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
     @Inject(APP_ENV) private readonly env: AppEnvironment,
     private readonly matches: MatchesService,
     private readonly realtimeHub: RealtimeHubService,
+    private readonly predictions: PredictionsService,
   ) {}
 
   onModuleInit(): void {
@@ -57,6 +59,34 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
       });
       if (result.advanced) {
         this.realtimeHub.broadcastBall("demo", result.ball);
+
+        if (result.closedOverId !== null) {
+          try {
+            const settled = await this.predictions.settleOver(
+              result.closedOverId,
+            );
+            if (settled.settled) {
+              const leaderboard = await this.predictions.getLeaderboard(
+                "demo",
+                String(settled.roundNo),
+              );
+              this.realtimeHub.broadcastEvent("demo", {
+                type: "leaderboard",
+                matchId: "demo",
+                roundNo: settled.roundNo,
+                entries: leaderboard.entries,
+              });
+            }
+          } catch (error) {
+            const message =
+              error instanceof Error
+                ? error.message
+                : "Unknown settlement error";
+            this.logger.warn(
+              `Over settlement failed for ${result.closedOverId}: ${message}`,
+            );
+          }
+        }
       }
     } catch (error) {
       const message =

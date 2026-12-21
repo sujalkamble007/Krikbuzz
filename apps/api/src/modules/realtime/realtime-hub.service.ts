@@ -103,6 +103,37 @@ export class RealtimeHubService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Fan out non-ball events (such as leaderboard updates) to live clients only.
+   * Does not touch replay buffers or ball sequence cursors.
+   */
+  broadcastEvent(
+    matchId: string,
+    event: { type: string; [key: string]: unknown },
+  ): void {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) {
+      return;
+    }
+
+    const serialized = JSON.stringify(event);
+
+    for (const client of room) {
+      if (
+        client.closed ||
+        client.mode !== "live" ||
+        client.ws.readyState !== WebSocket.OPEN
+      ) {
+        continue;
+      }
+      if (client.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        this.disconnectSlowClient(client);
+        continue;
+      }
+      client.ws.send(serialized);
+    }
+  }
+
   onModuleDestroy(): void {
     this.shuttingDown = true;
 

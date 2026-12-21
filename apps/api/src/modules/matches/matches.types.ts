@@ -70,4 +70,5 @@ export type AdvanceResult =
       roundRolledOver: boolean;
       inningsCompleted: boolean;
       overCompleted: boolean;
+      closedOverId: string | null;
     };
