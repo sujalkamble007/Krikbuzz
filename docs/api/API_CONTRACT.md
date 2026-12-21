@@ -1,10 +1,49 @@
 # Public HTTP and WebSocket contracts
 
-This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). No routes are running in Phase 0. Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope and the answer envelope. Examples from the plan add illustrative values and fields. The detailed user and ball fields, refusal wording and status codes below come from the plan unless explicitly required by the assignment.
+This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). It describes the Phase 0 design and future behavior. Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional conventions and proposed formats below require approval in their owning implementation phase.
 
 ## Public origin
 
 Use one submitted origin for HTTPS and WSS. A client must be able to access `/api` and upgrade `/ws` on the same host. The always-live match identifier is `demo`. Replace `:id` with the match identifier and `<seq>` with the last processed sequence. A separate backend URL alone cannot satisfy this check.
+
+## Route and access matrix
+
+The paths and listed required fields come from the assignment. The read-access choices, proposed success statuses and unspecified result formats are implementation conventions. Verify them against the actual contract checks before implementing the corresponding phase.
+
+| Phase | Operation | Request | Successful response | Access |
+|---|---|---|---|---|
+| 1 | `GET /api/health` | None | 200, exact health object below | Public |
+| 3 | `POST /api/auth/signup` | `email`, `password`, `name` | Proposed 201, `{token,user}` | Public, signup assigns fan |
+| 3 | `POST /api/auth/login` | `email`, `password` | Proposed 200, `{token,user}` | Public |
+| 5 | `GET /api/matches` | None | Proposed 200, match collection | Public read proposed |
+| 5 | `GET /api/matches/:id/balls?since=<seq>` | Path ID, integer cursor | 200, `{balls:[...]}` | Public read proposed |
+| 5 | `POST /api/matches/:id/simulate` | Path ID | Proposed 200, committed simulation result | Admin only, required |
+| 6 | `/ws?matchId=<id>&since=<seq>` | Match ID, integer cursor | 101 upgrade, JSON ball messages | Public read proposed |
+| 8 | `POST /api/matches/:id/predictions` | `innings`, `over`, `bucket` | Proposed 201, saved prediction | Authenticated fan |
+| 8 | `GET /api/matches/:id/leaderboard` | Path ID | Proposed 200, round leaderboard | Public read proposed |
+| 9 | `POST /api/matches/:id/chat` | `text` | Proposed 201, approved saved message | Authenticated fan |
+| 11 | `POST /api/matches/:id/ask` | `question` | 200, `{answer:string}` | Authenticated user proposed |
+
+An authenticated write derives the user ID and role from a verified bearer token (`Authorization: Bearer <token>`). Never trust a caller-supplied user ID, score, points, role or round that bypasses service rules. The assignment explicitly requires the fan and admin roles, server-side authorization and admin-only simulation. Access conventions for public reads, Ask the Match and admin participation in fan features should be settled in the relevant phase. Public read access lets the 50-client evaluator connect without an extra login or custom socket command. Public sockets cannot submit mutations. See the [WebSocket protocol](WEBSOCKET_PROTOCOL.md).
+
+## Validation and errors
+
+Use JSON request bodies for body-bearing routes and validate them before business logic. Require the listed fields with the documented types. Reject malformed JSON, non-object payloads, invalid values and unauthorized additional fields using a strict DTO or schema at the boundary. The signup endpoint must reject or ignore attempts to set the role. Normalize email addresses consistently without changing password values. Reject empty text, question and name after trimming, and establish explicit bounded lengths when their feature is implemented. Require positive safe integers for innings and over after their indexing convention is agreed. Require a valid match identifier in the path and a decimal nonnegative safe-integer cursor in the query. Use parameterized repository calls and never include secrets or unvalidated user content in logs or error responses.
+
+| Condition | Status | Basis |
+|---|---:|---|
+| Malformed JSON, missing or invalid required field, invalid cursor | 400 | Project convention, invalid email specified in the plan |
+| Missing, invalid or expired bearer token on protected route, or incorrect credentials | 401 | Plan and API convention |
+| Valid identity with insufficient privileges, including a fan on simulate | 403 | Plan and required role separation |
+| Unknown match | 404 | Proposed |
+| Duplicate email | 409 | Plan |
+| Duplicate prediction or prediction window closed | 409 | Proposed, rejection and uniqueness are required |
+| Abusive chat | 422 | Assignment |
+| Rate limit exceeded, including sixth valid chat message inside the rolling window | 429 | Plan, assignment requires the chat limit |
+| Dependencies or moderation temporarily unavailable | 503 | Proposed, withhold unmoderated chat |
+| Unexpected internal failure | 500 | Proposed, generic message only |
+
+The proposed common error response is `{ "statusCode": 400, "message": "Bad Request" }` with the appropriate status and a safe description. Keep the HTTP status and body consistent. Health and every successful assignment envelope remain unchanged. Return no moderation prompts, tokens, database error details or stack traces. Exact validation limits, duplicate semantics and error messages are finalized and covered by tests in their owning phases.
 
 ## Phase 1 · Health
 
@@ -19,6 +58,8 @@ Return exactly this JSON object, without a wrapper, version, timestamp or depend
   "status": "ok"
 }
 ```
+
+The separately authorized Phase 1 work was paused before verification. Its provisional `GET /api/ready` endpoint checks dependencies while the liveness contract stays independent. Readiness and the `{ "type": "ready" }` message from the minimal `/ws` routing probe are infrastructure extensions only. They are not part of the assignment's ten HTTP operations or a substitute for actual ball replay. See the [probe and production distinction](WEBSOCKET_PROTOCOL.md).
 
 ## Phase 3 · Authentication
 
@@ -59,6 +100,7 @@ Use JWT bearer authentication on protected operations. Derive identity and role 
 | Duplicate email | 409 |
 | Wrong password, invalid or expired token | 401 |
 | Authenticated fan attempts an admin operation | 403 |
+| Login rate limit exceeded (proposed) | 429 |
 
 The assignment specifies the login body below. Both signup and login return an object containing `token` and `user`. The detailed user fields in the example are our planned schema. Success codes and error envelopes remain unspecified.
 
@@ -87,7 +129,7 @@ The assignment requires ball history to return an object with a `balls` array co
 }
 ```
 
-The matches-list envelope, omitted or invalid cursor behavior, and simulation request and response bodies remain unspecified. The following event is a live message example. The ball-history envelope is required independently of the event's additional fields.
+The matches-list envelope, omitted or invalid cursor behavior, and simulation request and response bodies remain unspecified by the assignment. Proposed Phase 5 conventions are a `{ "matches": [...] }` collection carrying the stable match ID, current round, committed score and snapshot sequence, `since=0` for the complete history, and HTTP 400 for malformed cursors. A simulation request should identify the match in the path and use the same transaction as the scheduled writer. It should return only once the simulated delivery or state transition has committed. The response format and manual trigger policy are finalized in Phase 5. The following event is a live message example. The ball-history envelope is required independently of the event's additional fields. Using the same ball record shape for history and streaming permits a single client reducer.
 
 ## Phase 6 · Native WebSocket
 
@@ -124,7 +166,7 @@ Ball event example
 }
 ```
 
-The assignment requires a JSON message for every ball with `type` equal to `ball` and an increasing integer `seq`. The plan's example adds `over` and `ball` to identify the delivery within the innings. `score.overs` is a display string. `seq` orders every delivery, including illegal ones. Do not sort by over notation. Authentication on subscription, heartbeat frames, invalid cursor handling, close codes and non-ball event schemas remain unspecified.
+The assignment requires a JSON message for every ball with `type` equal to `ball` and an increasing integer `seq`. The plan's example adds `over` and `ball` to identify the delivery within the innings. `score.overs` is a display string. `seq` orders every delivery, including illegal ones. Do not sort by over notation. Authentication on subscription, heartbeat frames, invalid cursor handling, close codes and non-ball event schemas remain unspecified by the assignment. Proposed implementation details and required replay guarantees are maintained in the [WebSocket protocol](WEBSOCKET_PROTOCOL.md).
 
 ## Phase 8 · Predictions and leaderboard
 
@@ -143,7 +185,7 @@ Authenticated fan request
 }
 ```
 
-Allowed bucket strings are `0-5`, `6-10` and `11+`. The assignment targets the next over. Resolve the current round server-side and reject submissions for other overs, duplicates and requests for an over that has started, including one opened by a wide or no-ball. The plan does not assign rejection codes, successful response shapes or ranking event names. See [scoring](../REQUIREMENTS.md).
+Allowed bucket strings are `0-5`, `6-10` and `11+`. The assignment targets the next over. Resolve the current round server-side and reject submissions for other overs, duplicates and requests for an over that has started, including one opened by a wide or no-ball. The proposed successful creation response carries the saved prediction identity, resolved round, innings, over and bucket without fabricated settlement points. The proposed leaderboard response carries the same round and a sorted entries array with public fan identity, rank, points and exact-prediction count. Finalize these shapes, ranking tie policy and update contract in Phase 8. Keep private emails and credentials out of rankings. See the [scoring rules](../REQUIREMENTS.md) and the [prediction decision](../decisions/0003-predictions.md).
 
 ## Phase 9 · Fan chat
 
@@ -159,7 +201,7 @@ Authenticated message example
 }
 ```
 
-Return 429 for a sixth message in a rolling ten-second window per user and 422 for abuse. Withhold messages that cannot be moderated. Only approved, persisted messages may reach the match room. Success, timeout, duplicate and history formats remain open.
+Return 429 for a sixth message in a rolling ten-second window per user and 422 for abuse. Withhold messages that cannot be moderated. Only approved, persisted messages may reach the match room. The proposed successful response carries the approved message's durable identity, match, public author identity, display text and timestamp. A timeout or provider failure uses the proposed unavailable response and does not persist or broadcast the unmoderated content. Exact success, duplicate and history formats remain open for Phase 9. Chat writes retain their own identities and do not consume ball sequence numbers.
 
 ## Phase 10 · Commentary job
 

@@ -1,6 +1,6 @@
 # System design
 
-**Phase 0 design** · [Decisions](../decisions/README.md) · [Wire contracts](../api/API_CONTRACT.md) · [Entity diagram](../database/DATABASE_DESIGN.md)
+**Phase 0 design** · [Low-level design](LOW_LEVEL_DESIGN.md) · [Decisions](../decisions/README.md) · [Wire contracts](../api/API_CONTRACT.md) · [Entity diagram](../database/DATABASE_DESIGN.md)
 
 The modular monolith owns the domain model. The web client, API, simulator and worker can run as separate processes. They share versioned contracts and business logic. PostgreSQL owns durable facts. Redis distributes notifications and coordinates throttling and jobs. A lost notification must be recoverable from history.
 

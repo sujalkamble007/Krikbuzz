@@ -2,14 +2,14 @@
 
 **Current phase** · 0, engineering documentation
 
-**Next action** · Begin Phase 1 after publishing the approved documentation baseline.
+**Next action** · Expanded multi-agent Phase 0 documentation is complete and verified. Stop and wait for explicit user approval before resuming Phase 1.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
-| 0 | Project analysis and documentation | Complete, approved for publication | Inventory, source comparisons, local checks and diagram review |
-| 1 | Monorepo and infrastructure | Approved to begin after Phase 0 publication | Local builds, services, CI, public health and native upgrade |
+| 0 | Project analysis and documentation | Complete, awaiting approval | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
+| 1 | Monorepo and infrastructure | Paused, awaits renewed approval | Local builds, services, CI, public health and native upgrade |
 | 2 | Persistence | Planned | Migrations, repeat seed, constraints and rollback |
 | 3 | Authentication | Planned | Auth contract, guard and browser tests |
 | 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
@@ -52,3 +52,21 @@ The separate-statement gap is resolved. Remaining API edge cases, tie-breaking a
 All five Phase 0 acceptance criteria are satisfied. Mandatory requirements are documented, supplied contracts are preserved, evaluation categories map to implementation phases, the original source file is intact, and architectural decisions are recorded. All 12 Mermaid diagrams rendered successfully in headless Chrome using Mermaid CLI and were visually inspected. The renderer was installed in a temporary npm cache outside the project and produced no tracked application dependencies or rendered assets. Remaining design choices are assigned to the phases that implement them.
 
 The user authorized publishing Phase 0 to the configured GitHub repository and proceeding to Phase 1 afterward.
+
+## Multi-agent workflow update
+
+The published Phase 0 revision is `8d26239` on `origin/main`. Phase 1 began after the push, with untracked workspace configuration, Next.js and NestJS foundation code, test drafts, a dependency lockfile, and isolated PostgreSQL and Redis containers that reached healthy status. No Phase 1 acceptance tests, builds, commits or deployments have completed. On the user's instruction, Phase 1 was paused and both containers were stopped without removing their volumes. The untracked work and `first` are preserved for a future approved phase.
+
+The user then supplied the principal engineer and multi-agent workflow prompt and explicitly requested Phase 0 only. The [task board](TASK_BOARD.md) records the specialist assignments and [agent responsibilities](AGENT_RESPONSIBILITIES.md) record the six execution waves and ownership. The new Phase 0 work is limited to documentation and its checks.
+
+## Expanded multi-agent Phase 0 completion · 21 December 2026
+
+Completed the remaining specialist documentation in parallel using native subagents:
+
+- **Subagent B (`Backend API Auditor`)**: audited `docs/api/API_CONTRACT.md` and `docs/api/WEBSOCKET_PROTOCOL.md` against `docs/ASSIGNMENT.md`; added proposed Phase 3 login `429` status row; zero JSON/link/fence/whitespace errors.
+- **Subagent D (`Frontend Product Designer`)**: created `docs/frontend/FRONTEND_DESIGN.md` (380 lines) covering mobile-first UI (320px/375px/768px/desktop), routes, component hierarchy, Zustand/TanStack Query boundaries, WS state machine, accessibility, and Phase 14 bonus readiness.
+- **Subagent E (`QA Verification Engineer`)**: created `docs/testing/TEST_STRATEGY.md` (225 lines) and `docs/testing/TEST_RESULTS.md` (70 lines) with M1–M7/G1/G2/Bonus traceability, 50-client × 100-delivery load test protocol, 19-row edge-case catalog, and actual Phase 0 check outputs.
+- **Subagent F (`DevOps Deployment Engineer`)**: created `docs/deployment/DEPLOYMENT.md` (213 lines) covering Vercel limits, single-origin HTTPS/WSS routing options, local Compose setup, env var reference, CI/CD, free-tier/sleep risks, and rollback procedures.
+- **Independent Reviewer (`phase-reviewer`)**: read-only review verdict **PASS** with zero blocking defects. Minor non-blocking polish items carried to their owning phases (`infrastructure/docker` vs root `compose.yaml`, Phase 15 doc link aliases, `TEST_RESULTS.md` line count snippet).
+
+**Verification.** `python3 docs/testing/verify_phase_0.py` and `python3 docs/testing/verify_phase_0.py first` both exited `0` (`PASS: 24 documents, 16 phases, 19 diagrams, 10 HTTP operations, WebSocket URL, 11 JSON examples`; `Source verified: unchanged input, contracts, 15 tables, 5 constraints`). Application scripts (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, integration/contract/e2e/load) remain pending for later phases. No application dependencies were installed and no application features were implemented. Paused Phase 1 drafts and `first` remain untouched and uncommitted.

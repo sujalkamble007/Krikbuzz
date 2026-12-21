@@ -6,6 +6,8 @@ The [original assignment](ASSIGNMENT.md), supplied after the initial baseline, i
 
 The assignment permits any stack. Next.js, NestJS, PostgreSQL, Prisma, Redis, BullMQ and Groq remain the implementation plan's choices. The plan also supplies the detailed schema, coverage targets, 12 question intents, 100-delivery test window and deployment providers. These are project decisions. G1 and G2 are good-to-have features. The explicit bonus features are offline scorecard PWA, wicket push notifications and voice questions.
 
+The subsequent engineering workflow also specifies strict TypeScript, Tailwind, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Jest, Supertest, Testcontainers, Playwright, k6, Pino, OpenTelemetry and Sentry. Adopt each where its owning phase needs it and verify compatible stable versions before dependency changes. The [agent responsibilities](AGENT_RESPONSIBILITIES.md) and [task board](TASK_BOARD.md) define how the specialists coordinate implementation and independent review.
+
 ## Evaluation map
 
 | Area | Points | Phases | Evidence |

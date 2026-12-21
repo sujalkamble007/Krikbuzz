@@ -4,7 +4,7 @@ A mobile-first cricket match centre built around one continuously running match,
 
 **Phase 0 · Engineering baseline** · [Progress and approval status](docs/PROGRESS.md)
 
-This repository currently contains the design and its checks. The web app, API, simulator, worker and infrastructure are scheduled for later phases. There is no server to start yet.
+The published baseline contains the design and its checks. The current local workspace also has paused, unverified Phase 1 drafts. Application acceptance, simulator, worker and infrastructure implementation remain subject to their phase gates.
 
 ## Start here
 
@@ -14,11 +14,14 @@ This repository currently contains the design and its checks. The web app, API, 
 | Understand the assignment, scoring and open questions | [Requirements](docs/REQUIREMENTS.md) |
 | Find a phase, its deliverables and exit criteria | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) |
 | Trace a delivery from the simulator to a reconnecting fan | [System design and diagrams](docs/architecture/SYSTEM_DESIGN.md) |
-| Check a URL, body, response or event example | [API contract](docs/api/API_CONTRACT.md) |
+| Check a URL, body, response or event example | [API contract](docs/api/API_CONTRACT.md) and [WebSocket protocol](docs/api/WEBSOCKET_PROTOCOL.md) |
 | Review table relationships, locks and constraints | [Database design](docs/database/DATABASE_DESIGN.md) |
+| Review mobile-first screens, state and accessibility | [Frontend design](docs/frontend/FRONTEND_DESIGN.md) |
+| Review hosting topology, CI/CD and rollback | [Deployment guide](docs/deployment/DEPLOYMENT.md) |
 | Understand why the system uses an outbox and replay | [Architecture decisions](docs/decisions/README.md) |
-| Reproduce verification or prepare a load test | [Testing guide](docs/testing/README.md) |
+| Reproduce verification or prepare a load test | [Testing guide](docs/testing/README.md), [strategy](docs/testing/TEST_STRATEGY.md) and [results](docs/testing/TEST_RESULTS.md) |
 | Continue development in a new session | [Engineering instructions](AGENTS.md) and [progress](docs/PROGRESS.md) |
+| Coordinate the engineering agents | [Agent responsibilities](docs/AGENT_RESPONSIBILITIES.md) and [task board](docs/TASK_BOARD.md) |
 
 ## Verify the baseline
 

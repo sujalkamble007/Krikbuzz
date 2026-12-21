@@ -1,0 +1,70 @@
+# Test results
+
+**Current phase:** 0 (Engineering documentation only — no application tests executed).
+
+## Status legend
+
+| Status | Meaning |
+|---|---|
+| **Verified** | Command or check was actually executed in this session and passed with recorded output below. |
+| **Pending** | Defined in [TEST_STRATEGY.md](TEST_STRATEGY.md) for a future phase; has **not** been executed yet. |
+| **Not Applicable** | Does not apply to the current phase or scope. |
+| **Blocked** | Cannot execute due to an external dependency, missing approval, or unresolved prerequisite. |
+
+## Phase 0 · Documentation verification
+
+Executed from repository root `/Users/sujalkamble/Desktop/Krikbuzz` using Python 3 standard library only (`docs/testing/verify_phase_0.py`).
+
+| Check | Command | Status | Notes |
+|---|---|---|---|
+| Repository documentation structure, links, fences, JSON examples, routes, diagrams | `python3 docs/testing/verify_phase_0.py` | **Verified** | Exit 0; exact output below |
+| Source comparison against original `first` file (SHA-256, headings, intents, HTTP ops, JSON examples, 15 tables, 5 constraints) | `python3 docs/testing/verify_phase_0.py first` | **Verified** | Exit 0; exact output below |
+| Relative links, balanced code fences, trailing whitespace (`docs/testing/`) | Local Python inspection | **Verified** | 0 trailing-whitespace lines, all fences balanced, all links resolved by verifier |
+
+### Recorded command output
+
+```text
+$ python3 docs/testing/verify_phase_0.py
+PASS: 24 documents, 16 phases, 19 diagrams, 10 HTTP operations, WebSocket URL, 11 JSON examples
+
+$ python3 docs/testing/verify_phase_0.py first
+Source verified: unchanged input, contracts, 15 tables, 5 constraints
+PASS: 24 documents, 16 phases, 19 diagrams, 10 HTTP operations, WebSocket URL, 11 JSON examples
+
+$ python3 -c '<check docs/testing/*.md fences & trailing whitespace>'
+docs/testing/README.md: lines=48, fences=2 (balanced=True), trailing_ws_lines=[]
+docs/testing/TEST_RESULTS.md: lines=60, fences=2 (balanced=True), trailing_ws_lines=[]
+docs/testing/TEST_STRATEGY.md: lines=225, fences=2 (balanced=True), trailing_ws_lines=[]
+```
+
+## Application test suites (not executed in Phase 0)
+
+Per Phase 0 scope rules, **no application packages were installed, no services were started, and no application tests or builds were executed**. All suites below remain **Pending** for their owning phases:
+
+| Suite / command | Status | Owning phase(s) |
+|---|---|---|
+| `pnpm lint` | **Pending** | Phase 1+ |
+| `pnpm typecheck` | **Pending** | Phase 1+ |
+| `pnpm test` (unit tests — Jest) | **Pending** | Phase 1+ (engine in Phase 4) |
+| `pnpm build` | **Pending** | Phase 1+ |
+| `test:integration` (Testcontainers PostgreSQL/Redis) | **Pending** | Phases 2, 5, 6, 8, 9, 10, 11, 12 |
+| `test:contract` (Supertest HTTP + WS contract) | **Pending** | Phases 1, 3, 5, 6, 8, 9, 11 |
+| `test:e2e` (Playwright + `@axe-core/playwright`) | **Pending** | Phases 3, 7, 8, 9, 11, 14 |
+| `test:load` (deployed 50-client × 100-delivery k6 / `ws` probe) | **Pending** | Phases 6, 12, 15 |
+| CI workflow execution (GitHub Actions) | **Pending** | Phase 1+ |
+| Deployed HTTPS / WSS origin verification | **Pending** | Phase 1 (probe), Phase 6 (stream), Phase 15 (submission) |
+
+## Historical / baseline notes
+
+- Baseline Phase 0 runs (prior to the multi-agent expansion) are recorded in [PROGRESS.md](../PROGRESS.md). That document also notes that Phase 1 work was paused without completed acceptance tests, builds, commits, or deployments.
+- This file intentionally records only checks directly executed during this QA documentation pass and does **not** claim runtime verification for any application feature.
+
+## Cross-document observations
+
+During the Phase 0 QA review of [ASSIGNMENT.md](../ASSIGNMENT.md), [REQUIREMENTS.md](../REQUIREMENTS.md), [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), [API_CONTRACT.md](../api/API_CONTRACT.md), [WEBSOCKET_PROTOCOL.md](../api/WEBSOCKET_PROTOCOL.md), [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), and [README.md](README.md), no blocking contradictions were found. The following minor specification boundaries should remain explicit as implementation proceeds:
+
+1. **Evaluation points:** M7 (Product quality) and G1 (2-instance Redis Pub/Sub) have no separate point values in the [ASSIGNMENT.md](../ASSIGNMENT.md) table; [REQUIREMENTS.md](../REQUIREMENTS.md) notes this correctly.
+2. **Test-window & receipt counts:** The assignment mandates 50 clients, `< 1 s` delivery, and reconnect replay. The **100 consecutive deliveries / 5,000 receipts** target and `<= 3 s` cadence window details are project choices from [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md).
+3. **API envelopes & status codes:** `GET /api/health`, signup/login envelopes, `{ balls: [...] }`, `/ws?matchId=<id>&since=<seq>`, `type: "ball"`, integer `seq`, and `{ answer: "..." }` are assignment-fixed. Specific success codes (`200` vs `201`), error envelopes (`{ statusCode, message }`), and public read access on `/api/matches`, `/api/matches/:id/balls`, `/api/matches/:id/leaderboard`, and `/ws` are proposed conventions documented in [API_CONTRACT.md](../api/API_CONTRACT.md).
+4. **Sequence width:** [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) stores `balls.seq` as `bigint`, while the JSON wire contract requires a safe integer. Range checking on serialization and cursor validation prevents silent precision loss.
+5. **Provisional Phase 1 probe:** [WEBSOCKET_PROTOCOL.md](../api/WEBSOCKET_PROTOCOL.md) documents a paused Phase 1 `/ws` probe emitting `{ "type": "ready" }`. That probe is connectivity-only and does not satisfy the Phase 6 ball-replay contract.

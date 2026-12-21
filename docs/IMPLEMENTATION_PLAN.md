@@ -25,9 +25,11 @@ flowchart TD
 
 Define acceptance tests before implementing each increment. Run applicable unit, integration, regression, lint, type and build checks. Demonstrate the result, record measured evidence, update documentation and make a focused commit. Report any missing or failed check. Each next phase requires explicit user approval. Phase 6 also requires deployed WebSocket results. Phase 14 is optional and requires the mandatory checks to pass first.
 
+Use the [six execution waves and agent ownership rules](AGENT_RESPONSIBILITIES.md) for each phase. Log assignments, dependencies, acceptance criteria, individual results and integration evidence in the [task board](TASK_BOARD.md). Independent specialists work concurrently within the phase, with shared contracts and package installation coordinated by the orchestrator.
+
 ## Phase 0 — Project analysis and engineering documentation
 
-**Deliver** a read-only inventory of the starting project, Git state and supplied material. Initialize Git only when absent. Preserve all existing files. Create the root instructions and README, requirements, this 16-phase plan, tracker, architecture diagrams, documented public contracts, database design, decision records and acceptance tests. Install no application packages and write no application features.
+**Deliver** a read-only inventory of the starting project, Git state and supplied material. Initialize Git only when absent. Preserve all existing files. Create the root instructions and README, requirements, this 16-phase plan, progress tracker, agent responsibilities and task board, high- and low-level architecture, API and WebSocket contracts, database design, frontend design, deployment feasibility, decision records, test strategy and actual verification results. Use independent specialist agents and document their outputs. Install no application packages and write no application features.
 
 **Verify** the [documentation checks](testing/README.md), original input, scoring map, exact paths and payloads, database constraints and links. Review unresolved details separately. Commit as `docs: define requirements architecture and implementation roadmap`.
 
