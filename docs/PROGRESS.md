@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 8, predictions and leaderboard
+**Current phase** · 9, fan chat and AI moderation
 
-**Next action** · Phase 8 is complete, verified against live PostgreSQL 17 (**228/228 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 9.
+**Next action** · Phase 9 is complete, verified against live PostgreSQL 17 & Redis 7 (**237/237 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 10.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -16,8 +16,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
 | 6 | WebSocket infrastructure | Locally verified (`8b14d35`, pushed); deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
 | 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
-| 8 | Predictions and rankings | Complete, verified locally | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
-| 9 | Fan chat | Planned | Throttling, moderation, persistence and room isolation |
+| 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
+| 9 | Fan chat | Complete, verified locally | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
 | 10 | Commentary | Planned | Grounding, deduplication and delay handling |
 | 11 | Ask the Match | Planned | Fixture answers, refusals and guardrails |
 | 12 | Distributed reliability | Planned | Two instances, interruption and recovery measurements |
@@ -182,3 +182,16 @@ Pushed `61de65b` to `origin/main` as authorized, then implemented Phase 8 with p
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`10/10` suites, **`228/228` tests**: `74` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 9 · Fan chat and AI moderation · 22 December 2026
+
+Pushed `04565a2` to `origin/main` as authorized, then implemented Phase 9 with parallel native subagents:
+
+- **Backend Chat, Redis & Moderation (Agent 2 & 6, `apps/api/src/`)**: added optional `GROQ_API_KEY` / `GROQ_MODEL` env config with Pino redaction; updated `SafeExceptionFilter` to surface safe single-line `<=160`-char messages strictly for `409`/`422`/`429` while keeping `5xx` and other `4xx` masked; built `modules/chat/` (`RedisChatRateLimiter` atomic Lua 5/10s sliding window failing closed `503`, `GroqModerationProvider` prompt-injection hardened with 4s timeout & Zod validation + `RuleBasedModerationProvider` dev fallback, `ChatService` enforcing `400` → `404` → idempotency → `429` → `503` fail-closed moderation → `422` pre-persist/pre-broadcast block → DB persist → room-scoped WS `chat` broadcast, and `ChatController` `POST`/`GET /api/matches/:id/chat`).
+- **Frontend Chat UI (Agent 3, `apps/web/src/`)**: created `chat-client.ts`, `chat-panel.tsx` (plain-text escaped JSX, draft preserved on `422`/`429`/`503`, inline alerts), and wired live WS chat with `message.id` dedup into `match-centre.tsx`.
+- **QA Tests (Agent 7, `apps/api/test/chat.spec.ts`)**: real PostgreSQL 17 + Redis 7 + native `ws` suite verifying `401`/`400`/`429` (5×201, 6th×429, Redis `ZCARD === 5`), `422` not stored/not broadcast, `503` fail-closed outage, cross-room isolation, idempotency, and privacy.
+- **Wave 4–5 Fixes & Reviews**: Aligned `chat-client.ts` to send `idempotencyKey` in JSON body and wrapped `moderationProvider.moderate` in `try/catch` (`503`) inside `ChatService`. Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) **PASS**.
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`11/11` suites, **`237/237` tests**: `83` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

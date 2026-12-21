@@ -10,6 +10,12 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  ChatApiError,
+  fetchChatHistory,
+  isChatEvent,
+  type ChatMessageDto,
+} from "../lib/chat-client";
+import {
   describeBall,
   fetchMatches,
   formatOverBallLabel,
@@ -33,6 +39,7 @@ import {
 } from "../lib/ws-client";
 import { useAuth } from "./auth-provider";
 import { BallFeed } from "./ball-feed";
+import { ChatPanel } from "./chat-panel";
 import { LeaderboardPanel } from "./leaderboard-panel";
 import { PredictionsPanel } from "./predictions-panel";
 import { ScoreboardHeader } from "./scoreboard-header";
@@ -233,12 +240,17 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [leaderboardLoading, setLeaderboardLoading] = useState(true);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
   const [leaderboardAttempt, setLeaderboardAttempt] = useState(0);
+  const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
+  const [chatLoading, setChatLoading] = useState(true);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [chatAttempt, setChatAttempt] = useState(0);
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
+  const chatMapRef = useRef<Map<string, ChatMessageDto>>(new Map());
   const highestSeqRef = useRef(0);
   const wsClientRef = useRef<MatchSocketClient | null>(null);
   const tabRefs = useRef<Partial<Record<MatchTabId, HTMLButtonElement | null>>>(
@@ -270,10 +282,40 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     setBalls(sorted);
   }, []);
 
+  const ingestChatMessage = useCallback(
+    (message: ChatMessageDto) => {
+      if (message.matchId !== matchId) {
+        return;
+      }
+      const map = chatMapRef.current;
+      if (map.has(message.id)) {
+        return;
+      }
+      map.set(message.id, message);
+      const sorted = [...map.values()].sort((a, b) => {
+        const timeA = Date.parse(a.createdAt);
+        const timeB = Date.parse(b.createdAt);
+        if (
+          Number.isFinite(timeA) &&
+          Number.isFinite(timeB) &&
+          timeA !== timeB
+        ) {
+          return timeA - timeB;
+        }
+        return (
+          a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+        );
+      });
+      setChatMessages(sorted);
+    },
+    [matchId],
+  );
+
   // Fetch match metadata via REST to verify the match exists and load header info.
   useEffect(() => {
     const controller = new AbortController();
     ballsMapRef.current = new Map();
+    chatMapRef.current = new Map();
     highestSeqRef.current = 0;
 
     void fetchMatches(controller.signal)
@@ -331,6 +373,38 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId, matchReady, leaderboardAttempt]);
 
+  // Fetch initial approved fan chat history once match metadata is ready.
+  useEffect(() => {
+    if (!matchReady) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    void fetchChatHistory(matchId, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        for (const msg of data.messages) {
+          ingestChatMessage(msg);
+        }
+        setChatLoading(false);
+        setChatError(null);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const message =
+          error instanceof ChatApiError
+            ? error.message
+            : "Unable to load chat messages. Please try again.";
+        setChatError(message);
+        setChatLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [matchId, matchReady, chatAttempt, ingestChatMessage]);
+
   useEffect(() => {
     if (!matchReady) {
       return;
@@ -346,6 +420,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         ingestBall(message);
       },
       onMessage: (message) => {
+        if (isChatEvent(message) && message.matchId === matchId) {
+          ingestChatMessage(message.message);
+          return;
+        }
         if (!isLeaderboardEvent(message) || message.matchId !== matchId) {
           return;
         }
@@ -370,7 +448,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         wsClientRef.current = null;
       }
     };
-  }, [matchId, matchReady, ingestBall]);
+  }, [matchId, matchReady, ingestBall, ingestChatMessage]);
 
   const latestBall =
     balls.length > 0 ? (balls[balls.length - 1] ?? null) : null;
@@ -570,10 +648,18 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           />
         )}
         {activeTab === "chat" && (
-          <UpcomingFeatureCard
-            title="Fan chat"
-            phase="Phase 9"
-            description="Rate-limited, moderated fan chat isolated per match arrives in Phase 9."
+          <ChatPanel
+            matchId={matchId}
+            messages={chatMessages}
+            loading={chatLoading}
+            error={chatError}
+            currentUserId={user?.id ?? null}
+            onRetry={() => {
+              setChatLoading(true);
+              setChatError(null);
+              setChatAttempt((value) => value + 1);
+            }}
+            onMessageSent={ingestChatMessage}
           />
         )}
         {activeTab === "ask" && (

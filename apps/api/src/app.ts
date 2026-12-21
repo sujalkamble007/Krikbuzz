@@ -30,6 +30,17 @@ import {
   TokenService,
 } from "./modules/auth";
 import {
+  CHAT_RATE_LIMITER,
+  ChatController,
+  type ChatRateLimiter,
+  ChatService,
+  GroqModerationProvider,
+  MODERATION_PROVIDER,
+  type ModerationProvider,
+  RedisChatRateLimiter,
+  RuleBasedModerationProvider,
+} from "./modules/chat";
+import {
   MatchesController,
   MatchesService,
   MatchSimulatorService,
@@ -43,6 +54,8 @@ import { RealtimeHubService } from "./modules/realtime";
 export interface ApplicationOverrides {
   prisma?: PrismaClient;
   loginRateLimiter?: LoginRateLimiter;
+  moderationProvider?: ModerationProvider;
+  chatRateLimiter?: ChatRateLimiter;
 }
 
 const OWNS_PRISMA_CLIENT = Symbol("OWNS_PRISMA_CLIENT");
@@ -72,6 +85,14 @@ class AppModule {
       overrides?.prisma ?? createPrismaClient(env.databaseUrl);
     const loginRateLimiter =
       overrides?.loginRateLimiter ?? new InMemoryLoginRateLimiter();
+    const moderationProvider =
+      overrides?.moderationProvider ??
+      (env.groqApiKey
+        ? new GroqModerationProvider(env.groqApiKey, env.groqModel)
+        : new RuleBasedModerationProvider());
+    const chatRateLimiterProvider = overrides?.chatRateLimiter
+      ? { provide: CHAT_RATE_LIMITER, useValue: overrides.chatRateLimiter }
+      : { provide: CHAT_RATE_LIMITER, useClass: RedisChatRateLimiter };
 
     return {
       module: AppModule,
@@ -114,6 +135,10 @@ class AppModule {
               "*.redis_url",
               "REDIS_URL",
               "*.REDIS_URL",
+              "groqApiKey",
+              "*.groqApiKey",
+              "GROQ_API_KEY",
+              "*.GROQ_API_KEY",
             ],
             serializers: {
               req: (req) => ({
@@ -130,12 +155,15 @@ class AppModule {
         AuthController,
         MatchesController,
         PredictionsController,
+        ChatController,
       ],
       providers: [
         { provide: APP_ENV, useValue: env },
         { provide: PRISMA_CLIENT, useValue: prismaClient },
         { provide: OWNS_PRISMA_CLIENT, useValue: ownsPrisma },
         { provide: LOGIN_RATE_LIMITER, useValue: loginRateLimiter },
+        { provide: MODERATION_PROVIDER, useValue: moderationProvider },
+        chatRateLimiterProvider,
         PrismaLifecycle,
         Dependencies,
         PasswordService,
@@ -145,6 +173,7 @@ class AppModule {
         RolesGuard,
         MatchesService,
         PredictionsService,
+        ChatService,
         RealtimeHubService,
         MatchSimulatorService,
       ],
