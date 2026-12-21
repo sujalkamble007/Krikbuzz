@@ -1,17 +1,69 @@
 import "reflect-metadata";
-import { type DynamicModule, Module } from "@nestjs/common";
+import {
+  type DynamicModule,
+  Inject,
+  Injectable,
+  Module,
+  type OnModuleDestroy,
+} from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Logger, LoggerModule } from "nestjs-pino";
-import { APP_ENV, parseEnvironment } from "./config/environment";
+import { createPrismaClient, type PrismaClient } from "@krikbuzz/database";
+import {
+  APP_ENV,
+  type AppEnvironment,
+  parseEnvironment,
+} from "./config/environment";
 import { HealthController } from "./health/health.controller";
 import { SafeExceptionFilter } from "./http/exception.filter";
 import { Dependencies } from "./infrastructure/dependencies";
+import {
+  AuthController,
+  AuthService,
+  InMemoryLoginRateLimiter,
+  JwtAuthGuard,
+  LOGIN_RATE_LIMITER,
+  type LoginRateLimiter,
+  PRISMA_CLIENT,
+  PasswordService,
+  RolesGuard,
+  TokenService,
+} from "./modules/auth";
 import { SocketProbe } from "./realtime/socket-probe";
+
+export interface ApplicationOverrides {
+  prisma?: PrismaClient;
+  loginRateLimiter?: LoginRateLimiter;
+}
+
+const OWNS_PRISMA_CLIENT = Symbol("OWNS_PRISMA_CLIENT");
+
+@Injectable()
+class PrismaLifecycle implements OnModuleDestroy {
+  constructor(
+    @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(OWNS_PRISMA_CLIENT) private readonly ownsClient: boolean,
+  ) {}
+
+  async onModuleDestroy() {
+    if (this.ownsClient) {
+      await this.prisma.$disconnect();
+    }
+  }
+}
 
 @Module({})
 class AppModule {
-  static register(input: Record<string, string | undefined>): DynamicModule {
-    const env = parseEnvironment(input);
+  static register(
+    env: AppEnvironment,
+    overrides?: ApplicationOverrides,
+  ): DynamicModule {
+    const ownsPrisma = overrides?.prisma === undefined;
+    const prismaClient =
+      overrides?.prisma ?? createPrismaClient(env.databaseUrl);
+    const loginRateLimiter =
+      overrides?.loginRateLimiter ?? new InMemoryLoginRateLimiter();
+
     return {
       module: AppModule,
       imports: [
@@ -21,13 +73,26 @@ class AppModule {
             redact: [
               "req.headers.authorization",
               "req.headers.cookie",
+              'req.headers["x-admin-provision-secret"]',
               "res.headers.set-cookie",
+              "authorization",
+              "*.authorization",
               "password",
               "*.password",
+              "passwordHash",
+              "*.passwordHash",
               "token",
               "*.token",
               "secret",
               "*.secret",
+              "jwtSecret",
+              "*.jwtSecret",
+              "JWT_SECRET",
+              "*.JWT_SECRET",
+              "adminProvisionSecret",
+              "*.adminProvisionSecret",
+              "ADMIN_PROVISION_SECRET",
+              "*.ADMIN_PROVISION_SECRET",
               "databaseUrl",
               "*.databaseUrl",
               "database_url",
@@ -51,11 +116,20 @@ class AppModule {
           },
         }),
       ],
-      controllers: [HealthController],
+      controllers: [HealthController, AuthController],
       providers: [
         { provide: APP_ENV, useValue: env },
+        { provide: PRISMA_CLIENT, useValue: prismaClient },
+        { provide: OWNS_PRISMA_CLIENT, useValue: ownsPrisma },
+        { provide: LOGIN_RATE_LIMITER, useValue: loginRateLimiter },
+        PrismaLifecycle,
         Dependencies,
         SocketProbe,
+        PasswordService,
+        TokenService,
+        AuthService,
+        JwtAuthGuard,
+        RolesGuard,
       ],
     };
   }
@@ -63,9 +137,10 @@ class AppModule {
 
 export async function createApplication(
   input: Record<string, string | undefined>,
+  overrides?: ApplicationOverrides,
 ) {
   const env = parseEnvironment(input);
-  const app = await NestFactory.create(AppModule.register(input), {
+  const app = await NestFactory.create(AppModule.register(env, overrides), {
     bufferLogs: true,
   });
   app.useLogger(app.get(Logger));

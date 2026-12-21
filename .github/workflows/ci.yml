@@ -26,6 +26,8 @@ jobs:
       BACKEND_ORIGIN: http://127.0.0.1:3001
       PORT: "3001"
       LOG_LEVEL: info
+      JWT_SECRET: ci_only_non_secret_jwt_signing_key_32plus_chars
+      JWT_EXPIRES_IN: 1h
 
     services:
       postgres:

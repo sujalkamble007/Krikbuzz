@@ -26,6 +26,12 @@ const schema = z.object({
   LOG_LEVEL: z
     .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
     .default("info"),
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(/^\d+(ms|s|m|h|d)?$/)
+    .default("1h"),
+  ADMIN_PROVISION_SECRET: z.string().min(24).optional(),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {
@@ -42,6 +48,9 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     redisUrl: parsed.data.REDIS_URL,
     origins: parsed.data.CORS_ORIGINS,
     logLevel: parsed.data.LOG_LEVEL,
+    jwtSecret: parsed.data.JWT_SECRET,
+    jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
+    adminProvisionSecret: parsed.data.ADMIN_PROVISION_SECRET,
   };
 }
 export type AppEnvironment = ReturnType<typeof parseEnvironment>;

@@ -15,6 +15,7 @@ describe("Phase 1 API contract", () => {
       REDIS_URL: "redis://127.0.0.1:16379",
       CORS_ORIGINS: "http://localhost:3000",
       LOG_LEVEL: "silent",
+      JWT_SECRET: "test_only_jwt_secret_for_jest_suites_1234567890",
     });
     await app.listen(0, "127.0.0.1");
     const serverAddress = app.getHttpServer().address() as AddressInfo;

@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 2, database design and persistence
+**Current phase** · 3, authentication and authorization
 
-**Next action** · Phase 2 is complete, verified against live PostgreSQL 17, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 3.
+**Next action** · Phase 3 is complete, verified against live PostgreSQL 17, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 4.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -10,8 +10,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 |---:|---|---|---|
 | 0 | Project analysis and documentation | Complete (`58e4488`, pushed) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
 | 1 | Monorepo and infrastructure | Locally verified (`75a7b21`, pushed); deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
-| 2 | Persistence | Complete, verified locally | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
-| 3 | Authentication | Planned | Auth contract, guard and browser tests |
+| 2 | Persistence | Complete (`be8c1a7`, pushed) | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
+| 3 | Authentication | Complete, verified locally | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
 | 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
 | 5 | Simulator | Planned | Cadence, concurrency, restart and round continuity |
 | 6 | WebSocket infrastructure | Planned | Deployed 50-client test, ordering and recovery |
@@ -104,3 +104,16 @@ Pushed `58e4488` and `75a7b21` to `origin/main` as authorized, then built `packa
 - Repeat seed (`db:seed` × 2) → `2` teams, `22` players, `1` `demo` match, `1` active round, `1` innings, `1` over.
 - `pnpm test` → **PASS** (`4/4` suites, `45/45` tests: `26/26` `@krikbuzz/database` + `19/19` `@krikbuzz/api` + `verify_phase_0.py`).
 - `pnpm format:check`, `pnpm lint` (`3/3`), `pnpm typecheck` (`3/3`), `pnpm build` (`3/3`) → **PASS**.
+
+## Phase 3 · Authentication and authorization · 21 December 2026
+
+Pushed `be8c1a7` to `origin/main` as authorized, installed `@krikbuzz/database`, `argon2`, `jsonwebtoken`, and `@types/jsonwebtoken` in `apps/api/`, and implemented Phase 3 with parallel native subagents:
+
+- **Backend Auth & RBAC (Agent 2, `apps/api/src/`)**: added `JWT_SECRET` (min 32 chars), `JWT_EXPIRES_IN`, and optional `ADMIN_PROVISION_SECRET` (min 24 chars) to Zod env validation; built `PasswordService` (Argon2id), `TokenService` (HS256 pinned), `InMemoryLoginRateLimiter` (10/60s), `AuthService` (server-forced `fan` role, generic `401` login error, timing-safe admin provisioning), `JwtAuthGuard`, `RolesGuard`, and `AuthController` (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/admin/provision`, `GET /api/auth/admin/ping`). Expanded Pino redaction and wired `PRISMA_CLIENT` with clean shutdown lifecycle.
+- **Frontend Auth UI (Agent 3, `apps/web/src/`)**: built `auth-client.ts`, `AuthProvider` (session hydration, expiry cleanup), `AuthNav`, `HomeAuthCta`, and accessible mobile-first `/login` and `/signup` pages aligned to the backend 80-char name limit.
+- **QA Tests (Agent 7, `apps/api/test/`)**: updated `config.spec.ts` and `health.spec.ts` with synthetic `JWT_SECRET`; created `auth.spec.ts` verifying signup/Argon2id storage, duplicate email `409`, self-promotion blocked, login `200`/`401`/`429`, JWT guard `401`/`200`, `RolesGuard` `403`, and protected admin provisioning.
+- **Independent Reviews**: Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) **PASS**. Fixed the test assertion status alignment (`login` & `admin/provision` → `200`, `signup` → `201`) and frontend name max-length (`100` → `80`).
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`3/3`), `pnpm typecheck` (`3/3`), `pnpm build` (`3/3`, including `/`, `/login`, `/signup`) → **PASS**.
+- `pnpm test` → **PASS** (`5/5` suites, **`65/65` tests**: `39/39` `@krikbuzz/api` + `26/26` `@krikbuzz/database` + `verify_phase_0.py`).

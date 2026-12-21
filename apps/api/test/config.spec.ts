@@ -1,9 +1,12 @@
 import { parseEnvironment } from "../src/config/environment";
 
+const testJwtSecret = "test_only_jwt_secret_for_jest_suites_1234567890";
+
 const valid = {
   DATABASE_URL: "postgresql://local:local@localhost:15432/krikbuzz",
   REDIS_URL: "redis://localhost:16379",
   CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000",
+  JWT_SECRET: testJwtSecret,
 };
 
 describe("environment", () => {
@@ -22,6 +25,8 @@ describe("environment", () => {
     { CORS_ORIGINS: "*" },
     { CORS_ORIGINS: "https://example.com/path" },
     { LOG_LEVEL: "verbose" },
+    { JWT_SECRET: undefined },
+    { JWT_SECRET: "too-short-secret" },
   ])("rejects invalid configuration (%j)", (override) => {
     expect(() => parseEnvironment({ ...valid, ...override })).toThrow(
       "Invalid environment",
@@ -41,5 +46,31 @@ describe("environment", () => {
     }
     expect(caught).toBe("Invalid environment: DATABASE_URL");
     expect(caught).not.toContain(secret);
+  });
+
+  it("redacts short or missing JWT_SECRET values from validation error messages", () => {
+    const shortSecret = "short_secret_value_123";
+    let caughtShort = "";
+    try {
+      parseEnvironment({
+        ...valid,
+        JWT_SECRET: shortSecret,
+      });
+    } catch (error) {
+      caughtShort = error instanceof Error ? error.message : String(error);
+    }
+    expect(caughtShort).toBe("Invalid environment: JWT_SECRET");
+    expect(caughtShort).not.toContain(shortSecret);
+
+    let caughtMissing = "";
+    try {
+      parseEnvironment({
+        ...valid,
+        JWT_SECRET: undefined,
+      });
+    } catch (error) {
+      caughtMissing = error instanceof Error ? error.message : String(error);
+    }
+    expect(caughtMissing).toBe("Invalid environment: JWT_SECRET");
   });
 });
