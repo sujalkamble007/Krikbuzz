@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 3, authentication and authorization
+**Current phase** · 4, cricket scoring engine
 
-**Next action** · Phase 3 is complete, verified against live PostgreSQL 17, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 4.
+**Next action** · Phase 4 is complete, verified with 96.81% branch coverage and 193/193 monorepo tests, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 5.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -11,8 +11,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 0 | Project analysis and documentation | Complete (`58e4488`, pushed) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
 | 1 | Monorepo and infrastructure | Locally verified (`75a7b21`, pushed); deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
 | 2 | Persistence | Complete (`be8c1a7`, pushed) | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
-| 3 | Authentication | Complete, verified locally | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
-| 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
+| 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
+| 4 | Cricket engine | Complete, verified locally | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
 | 5 | Simulator | Planned | Cadence, concurrency, restart and round continuity |
 | 6 | WebSocket infrastructure | Planned | Deployed 50-client test, ordering and recovery |
 | 7 | Match centre | Planned | Responsive and accessible live experience |
@@ -117,3 +117,16 @@ Pushed `be8c1a7` to `origin/main` as authorized, installed `@krikbuzz/database`,
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`3/3`), `pnpm typecheck` (`3/3`), `pnpm build` (`3/3`, including `/`, `/login`, `/signup`) → **PASS**.
 - `pnpm test` → **PASS** (`5/5` suites, **`65/65` tests**: `39/39` `@krikbuzz/api` + `26/26` `@krikbuzz/database` + `verify_phase_0.py`).
+
+## Phase 4 · Cricket scoring engine · 21 December 2026
+
+Pushed `c54b7f1` to `origin/main` as authorized, scaffolded `packages/cricket-engine/`, defined the immutable `src/types.ts` contract, and implemented Phase 4 with parallel native subagents:
+
+- **Cricket Engine Engineer (Agent 5, `packages/cricket-engine/src/`)**: pure zero-network/zero-DB immutable engine (`format.ts`, `engine.ts`, `index.ts`) covering `formatOvers`, `computeCurrentRunRate`, `computeRequiredRunRate`, `computeScoreRates`, `classifyRunsBucket`, `scorePrediction` (3×3 matrix), `createInnings`, `applyDelivery` (dots–sixes, wides/no-balls/byes/leg-byes, free-hit arm/retain/consume, bowler wicket credit, partnership reset, strike rotation + end-of-over swap, chase win/defense win/tie, completed-innings rejection), `startSecondInnings`, and deterministic `replayDeliveries`.
+- **Cricket Engine QA (Agent 7, `packages/cricket-engine/test/`)**: table-driven `format.spec.ts` and `engine.spec.ts` (128 tests).
+- **Independent Code Reviewer (Agent 10)**: **PASS** (0 blocking defects).
+
+**Verification Results:**
+- `@krikbuzz/cricket-engine` coverage → **100% statements, 96.81% branches, 100% functions, 100% lines** (threshold >=95% enforced by Jest).
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`7/7` suites, **`193/193` tests**: `128` cricket-engine + `26` database + `39` API + `verify_phase_0.py`).
