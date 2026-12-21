@@ -2,14 +2,14 @@
 
 **Current phase** · 0, engineering documentation
 
-**Next action** · User review and explicit approval to begin Phase 1. No application work has started.
+**Next action** · Begin Phase 1 after publishing the approved documentation baseline.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
-| 0 | Project analysis and documentation | Complete, awaiting user review | Inventory, source comparisons and local checks below |
-| 1 | Monorepo and infrastructure | Awaiting approval | Local builds, services, CI, public health and native upgrade |
+| 0 | Project analysis and documentation | Complete, approved for publication | Inventory, source comparisons, local checks and diagram review |
+| 1 | Monorepo and infrastructure | Approved to begin after Phase 0 publication | Local builds, services, CI, public health and native upgrade |
 | 2 | Persistence | Planned | Migrations, repeat seed, constraints and rollback |
 | 3 | Authentication | Planned | Auth contract, guard and browser tests |
 | 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
@@ -46,3 +46,9 @@ The user supplied the [original assignment](ASSIGNMENT.md) after the baseline co
 The separate-statement gap is resolved. Remaining API edge cases, tie-breaking and shortened-over policy are still unspecified by the assignment. Diagram rendering and application verification remain future work. Phase 1 still awaits approval.
 
 **Verification.** Both documentation-check commands passed with 15 Markdown documents, 16 phases, 12 diagram sources, ten HTTP operations and 11 JSON examples. The comparison against `first` preserved all original examples, table constraints and source bytes. `git diff --check` passed. No application tests apply to this documentation update.
+
+## Phase 0 final review
+
+All five Phase 0 acceptance criteria are satisfied. Mandatory requirements are documented, supplied contracts are preserved, evaluation categories map to implementation phases, the original source file is intact, and architectural decisions are recorded. All 12 Mermaid diagrams rendered successfully in headless Chrome using Mermaid CLI and were visually inspected. The renderer was installed in a temporary npm cache outside the project and produced no tracked application dependencies or rendered assets. Remaining design choices are assigned to the phases that implement them.
+
+The user authorized publishing Phase 0 to the configured GitHub repository and proceeding to Phase 1 afterward.
