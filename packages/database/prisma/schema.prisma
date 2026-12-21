@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  fan
+  admin
+
+  @@map("user_role")
+}
+
+enum MatchRoundStatus {
+  active
+  completed
+
+  @@map("match_round_status")
+}
+
+enum InningsStatus {
+  pending
+  active
+  completed
+
+  @@map("innings_status")
+}
+
+enum OverStatus {
+  upcoming
+  active
+  closed
+
+  @@map("over_status")
+}
+
+enum ExtraType {
+  wide
+  no_ball
+  bye
+  leg_bye
+
+  @@map("extra_type")
+}
+
+enum PredictionBucket {
+  ZERO_FIVE   @map("0-5")
+  SIX_TEN     @map("6-10")
+  ELEVEN_PLUS @map("11+")
+
+  @@map("prediction_bucket")
+}
+
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  emailNormalized String   @unique @map("email_normalized")
+  name            String
+  passwordHash    String   @map("password_hash")
+  role            UserRole @default(fan)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  predictions        Prediction[]
+  leaderboardEntries LeaderboardEntry[]
+  chatMessages       ChatMessage[]
+
+  @@map("users")
+}
+
+model Team {
+  id        String @id
+  name      String
+  shortName String @map("short_name")
+
+  players        Player[]
+  homeMatches    Match[]   @relation("HomeTeam")
+  awayMatches    Match[]   @relation("AwayTeam")
+  battingInnings Innings[]
+
+  @@map("teams")
+}
+
+model Player {
+  id     String @id @default(uuid()) @db.Uuid
+  teamId String @map("team_id")
+  name   String
+  role   String
+
+  team            Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  strikerBalls    Ball[] @relation("Striker")
+  nonStrikerBalls Ball[] @relation("NonStriker")
+  bowlerBalls     Ball[] @relation("Bowler")
+  dismissedBalls  Ball[] @relation("DismissedPlayer")
+
+  @@map("players")
+}
+
+model Match {
+  id         String    @id
+  homeTeamId String    @map("home_team_id")
+  awayTeamId String    @map("away_team_id")
+  lastSeq    BigInt    @default(0) @map("last_seq")
+  nextDueAt  DateTime? @map("next_due_at") @db.Timestamptz
+
+  homeTeam     Team          @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Restrict)
+  awayTeam     Team          @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Restrict)
+  rounds       MatchRound[]
+  balls        Ball[]
+  chatMessages ChatMessage[]
+  outboxEvents OutboxEvent[]
+
+  @@map("matches")
+}
+
+model MatchRound {
+  id          String           @id @default(uuid()) @db.Uuid
+  matchId     String           @map("match_id")
+  roundNo     Int              @map("round_no")
+  status      MatchRoundStatus
+  startedAt   DateTime         @map("started_at") @db.Timestamptz
+  completedAt DateTime?        @map("completed_at") @db.Timestamptz
+  result      String?
+
+  match              Match              @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  innings            Innings[]
+  leaderboardEntries LeaderboardEntry[]
+
+  @@unique([matchId, roundNo])
+  @@map("match_rounds")
+}
+
+model Innings {
+  id            String        @id @default(uuid()) @db.Uuid
+  roundId       String        @map("round_id") @db.Uuid
+  inningsNo     Int           @map("innings_no")
+  battingTeamId String        @map("batting_team_id")
+  runs          Int           @default(0)
+  wickets       Int           @default(0)
+  legalBalls    Int           @default(0) @map("legal_balls")
+  target        Int?
+  status        InningsStatus @default(pending)
+  stateJson     Json?         @map("state_json")
+
+  round       MatchRound      @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  battingTeam Team            @relation(fields: [battingTeamId], references: [id], onDelete: Restrict)
+  overs       Over[]
+  summary     InningsSummary?
+
+  @@unique([roundId, inningsNo])
+  @@map("innings")
+}
+
+model Over {
+  id         String     @id @default(uuid()) @db.Uuid
+  inningsId  String     @map("innings_id") @db.Uuid
+  overNo     Int        @map("over_no")
+  runs       Int        @default(0)
+  legalBalls Int        @default(0) @map("legal_balls")
+  startedAt  DateTime?  @map("started_at") @db.Timestamptz
+  closedAt   DateTime?  @map("closed_at") @db.Timestamptz
+  status     OverStatus @default(upcoming)
+
+  innings     Innings      @relation(fields: [inningsId], references: [id], onDelete: Restrict)
+  balls       Ball[]
+  predictions Prediction[]
+
+  @@unique([inningsId, overNo])
+  @@map("overs")
+}
+
+model Ball {
+  id                String     @id @default(uuid()) @db.Uuid
+  matchId           String     @map("match_id")
+  overId            String     @map("over_id") @db.Uuid
+  seq               BigInt
+  strikerId         String     @map("striker_id") @db.Uuid
+  nonStrikerId      String     @map("non_striker_id") @db.Uuid
+  bowlerId          String     @map("bowler_id") @db.Uuid
+  dismissedPlayerId String?    @map("dismissed_player_id") @db.Uuid
+  batRuns           Int        @map("bat_runs")
+  extraRuns         Int        @default(0) @map("extra_runs")
+  extraType         ExtraType? @map("extra_type")
+  isLegal           Boolean    @map("is_legal")
+  isWicket          Boolean    @default(false) @map("is_wicket")
+  dismissalKind     String?    @map("dismissal_kind")
+  scoreRuns         Int        @map("score_runs")
+  scoreWickets      Int        @map("score_wickets")
+  scoreLegalBalls   Int        @map("score_legal_balls")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  match           Match       @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  over            Over        @relation(fields: [overId], references: [id], onDelete: Restrict)
+  striker         Player      @relation("Striker", fields: [strikerId], references: [id], onDelete: Restrict)
+  nonStriker      Player      @relation("NonStriker", fields: [nonStrikerId], references: [id], onDelete: Restrict)
+  bowler          Player      @relation("Bowler", fields: [bowlerId], references: [id], onDelete: Restrict)
+  dismissedPlayer Player?     @relation("DismissedPlayer", fields: [dismissedPlayerId], references: [id], onDelete: Restrict)
+  commentary      Commentary?
+
+  @@unique([matchId, seq])
+  @@index([overId, seq])
+  @@map("balls")
+}
+
+model Prediction {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  overId    String           @map("over_id") @db.Uuid
+  bucket    PredictionBucket
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  over       Over                  @relation(fields: [overId], references: [id], onDelete: Restrict)
+  settlement PredictionSettlement?
+
+  @@unique([userId, overId])
+  @@index([overId])
+  @@map("predictions")
+}
+
+model PredictionSettlement {
+  id           String           @id @default(uuid()) @db.Uuid
+  predictionId String           @unique @map("prediction_id") @db.Uuid
+  actualBucket PredictionBucket @map("actual_bucket")
+  points       Int
+  settledAt    DateTime         @default(now()) @map("settled_at") @db.Timestamptz
+
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Restrict)
+
+  @@map("prediction_settlements")
+}
+
+model LeaderboardEntry {
+  id         String @id @default(uuid()) @db.Uuid
+  roundId    String @map("round_id") @db.Uuid
+  userId     String @map("user_id") @db.Uuid
+  points     Int    @default(0)
+  exactCount Int    @default(0) @map("exact_count")
+
+  round MatchRound @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([roundId, userId])
+  @@index([roundId, points(sort: Desc), exactCount(sort: Desc)])
+  @@map("leaderboard_entries")
+}
+
+model ChatMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  matchId        String   @map("match_id")
+  userId         String   @map("user_id") @db.Uuid
+  text           String
+  moderatedAt    DateTime @map("moderated_at") @db.Timestamptz
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, userId, idempotencyKey])
+  @@index([matchId, createdAt, id])
+  @@map("chat_messages")
+}
+
+model Commentary {
+  id        String   @id @default(uuid()) @db.Uuid
+  ballId    String   @unique @map("ball_id") @db.Uuid
+  text      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  ball Ball @relation(fields: [ballId], references: [id], onDelete: Restrict)
+
+  @@map("commentaries")
+}
+
+model InningsSummary {
+  id         String   @id @default(uuid()) @db.Uuid
+  inningsId  String   @unique @map("innings_id") @db.Uuid
+  summary    String
+  highlights String[]
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  innings Innings @relation(fields: [inningsId], references: [id], onDelete: Restrict)
+
+  @@map("innings_summaries")
+}
+
+model OutboxEvent {
+  id             String    @id @default(uuid()) @db.Uuid
+  matchId        String    @map("match_id")
+  eventId        String    @map("event_id")
+  eventType      String    @map("event_type")
+  payload        Json
+  destination    String
+  attemptCount   Int       @default(0) @map("attempt_count")
+  nextAttemptAt  DateTime  @map("next_attempt_at") @db.Timestamptz
+  claimToken     String?   @map("claim_token")
+  claimExpiresAt DateTime? @map("claim_expires_at") @db.Timestamptz
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz
+  lastError      String?   @map("last_error")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, destination])
+  @@map("outbox_events")
+}

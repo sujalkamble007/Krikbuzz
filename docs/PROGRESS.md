@@ -1,16 +1,16 @@
 # Phase progress
 
-**Current phase** · 1, monorepo and infrastructure setup
+**Current phase** · 2, database design and persistence
 
-**Next action** · Local Phase 1 verification and independent reviews are complete. Deployed HTTPS health + public WSS upgrade verification awaits hosting credentials/authorization. Stop and wait for explicit approval before Phase 2.
+**Next action** · Phase 2 is complete, verified against live PostgreSQL 17, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 3.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
-| 0 | Project analysis and documentation | Complete (`58e4488`) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
-| 1 | Monorepo and infrastructure | Locally verified, deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
-| 2 | Persistence | Planned | Migrations, repeat seed, constraints and rollback |
+| 0 | Project analysis and documentation | Complete (`58e4488`, pushed) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
+| 1 | Monorepo and infrastructure | Locally verified (`75a7b21`, pushed); deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
+| 2 | Persistence | Complete, verified locally | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
 | 3 | Authentication | Planned | Auth contract, guard and browser tests |
 | 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
 | 5 | Simulator | Planned | Cadence, concurrency, restart and round continuity |
@@ -90,3 +90,17 @@ Executed concurrently with native specialized subagents (`code-specialist` for `
 - Live smoke test against running containers → `GET /api/health` (`200 {"status":"ok"}`), `GET /api/ready` (`200 {"status":"ok"}`), native `WS /ws?matchId=demo&since=0` (`{"type":"ready"}`).
 
 **Pending / Blocked (external hosting):** Deployed HTTPS health and public native WSS upgrade verification require user authorization and hosting credentials (no paid resources created, no push or deploy performed).
+
+## Phase 2 · Database design and persistence · 21 December 2026
+
+Pushed `58e4488` and `75a7b21` to `origin/main` as authorized, then built `packages/database/` using parallel native subagents:
+
+- **Agent 4A (`DB Schema Migrations Engineer`)**: created `prisma/schema.prisma` (6 enums, 15 domain tables, `snake_case` mapping, `TIMESTAMPTZ`, `onDelete: Restrict` on all 23 FKs, 12 unique constraints including all 5 required, 4 query-driven indexes) and initial forward migration `20261221000000_init/migration.sql` with 2 PostgreSQL partial indexes (`match_rounds_one_active_per_match`, `outbox_events_pending_idx`) and 22 CHECK constraints. Validated, generated Prisma Client v6.19.3, and deployed to live PostgreSQL 17.
+- **Agent 4B (`DB Repositories Seed Engineer`)**: created `src/client.ts` (`createPrismaClient`, `runInTransaction`, `safeSeqToNumber`, `parseSeqCursor`), `src/types.ts`, 5 DI repositories (`match`, `ball`, `prediction` with `ON CONFLICT DO NOTHING RETURNING`, `leaderboard` atomic upsert increment, `outbox` `FOR UPDATE SKIP LOCKED` lease fencing), `src/seed.ts` (idempotent `demo` match, 2 teams, 22 players, conditional round 1/innings 1/over 1 preserving existing state), and `src/index.ts`.
+- **Agent 7 (`DB Integration QA Engineer`)**: created `test/schema-contract.spec.ts` (4 unit tests) and `test/database.integration.spec.ts` (22 live PostgreSQL 17 tests covering all 15 tables, both partial indexes, all 5 required + additional uniqueness constraints, CHECK constraints, FK `Restrict`, tx rollback, concurrent duplicate races via `Promise.allSettled`, and idempotent upsert).
+- **Independent Reviews**: Security Reviewer (Agent 9) **PASS** (0 blockers); Code Reviewer (Agent 10) **PASS** (0 blockers).
+
+**Verification Results:**
+- Repeat seed (`db:seed` × 2) → `2` teams, `22` players, `1` `demo` match, `1` active round, `1` innings, `1` over.
+- `pnpm test` → **PASS** (`4/4` suites, `45/45` tests: `26/26` `@krikbuzz/database` + `19/19` `@krikbuzz/api` + `verify_phase_0.py`).
+- `pnpm format:check`, `pnpm lint` (`3/3`), `pnpm typecheck` (`3/3`), `pnpm build` (`3/3`) → **PASS**.
