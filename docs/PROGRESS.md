@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 6, real-time WebSocket infrastructure
+**Current phase** · 7, frontend live match centre
 
-**Next action** · Local Phase 6 verification (50×100 = 5,000 receipts, max 58ms) and independent reviews are complete. Deployed 50-client WSS test awaits hosting credentials/authorization. Stop and wait for explicit approval before Phase 7.
+**Next action** · Phase 7 is complete, verified locally (`format:check`, `lint`, `typecheck`, Turbopack `build` with `/matches/[id]`, `verify_phase_0.py`), independently reviewed with both A11y defects fixed & re-verified, and committed locally. Stop and wait for explicit approval before Phase 8.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -14,8 +14,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
 | 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
 | 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
-| 6 | WebSocket infrastructure | Locally verified; deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
-| 7 | Match centre | Planned | Responsive and accessible live experience |
+| 6 | WebSocket infrastructure | Locally verified (`8b14d35`, pushed); deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
+| 7 | Match centre | Complete, verified locally | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
 | 8 | Predictions and rankings | Planned | Cutoff race, scoring matrix, settlement and ties |
 | 9 | Fan chat | Planned | Throttling, moderation, persistence and room isolation |
 | 10 | Commentary | Planned | Grounding, deduplication and delay handling |
@@ -158,3 +158,14 @@ Pushed `69fb8a3` to `origin/main` as authorized, then built Phase 6 with paralle
 - `pnpm test` → **PASS** (`9/9` suites, **`213/213` tests**: `59` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
 
 **Pending / Blocked (external hosting):** Deployed public WSS 50-client test awaits hosting credentials/authorization (no paid resources created, no push or deploy performed).
+
+## Phase 7 · Frontend live match centre · 22 December 2026
+
+Pushed `8b14d35` to `origin/main` as authorized, added typed client `apps/web/src/lib/matches-client.ts`, and implemented Phase 7 with parallel native subagents:
+
+- **UI Components (Agent 3A)**: `match-list.tsx` (loading skeletons, empty/error/retry, live match cards), `scoreboard-header.tsx` (live score/overs/CRR/target, connection pill + reconnect, admin-only `Simulate ball`, recent 12 balls strip, reduced-motion flash overlay), `ball-feed.tsx` (over-grouped newest-first deliveries with zero invented data), and `globals.css` (`prefers-reduced-motion` + boundary/wicket flash).
+- **Routes & Container (Agent 3B)**: `match-centre.tsx` (live WS via `createMatchSocketClient`, `Map<seq>` dedup, anti-flood ARIA live region, keyboard `role="tablist"` with `ArrowLeft`/`ArrowRight`/`Home`/`End`, honest over-by-over scorecard & upcoming phase placeholders for Phases 8/9/11), `/matches/[id]/page.tsx`, and updated Home `/`.
+- **Wave 4–5 Review & Fixes**: Fixed 3 React 19 `react-hooks/set-state-in-effect` lint errors (`match-list.tsx`, `match-centre.tsx`). Agent 10 Code & A11y Reviewer caught duplicate `aria-live` region and `<section key={latestBall.seq}>` focus-loss remount in `scoreboard-header.tsx` → removed duplicate live region and moved flash onto a decorative `aria-hidden` overlay span.
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm --filter @krikbuzz/web lint`, `pnpm --filter @krikbuzz/web typecheck`, `pnpm --filter @krikbuzz/web build` (Turbopack prerendered `/`, `/login`, `/signup`, dynamic `/matches/[id]`), and `verify_phase_0.py` → **PASS**.

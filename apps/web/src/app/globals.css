@@ -10,3 +10,47 @@
 body {
   margin: 0;
 }
+
+@keyframes event-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+    border-color: rgba(52, 211, 153, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes event-flash-wicket {
+  0% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5);
+    border-color: rgba(251, 113, 133, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(244, 63, 94, 0);
+  }
+}
+
+.event-flash {
+  animation: event-flash 900ms ease-out 1;
+}
+
+.event-flash-wicket {
+  animation: event-flash-wicket 900ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .event-flash,
+  .event-flash-wicket {
+    animation: none !important;
+  }
+}
