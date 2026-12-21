@@ -6,6 +6,7 @@ import {
   type OnModuleInit,
 } from "@nestjs/common";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import { RealtimeHubService } from "../realtime";
 import { MatchesService } from "./matches.service";
 
 @Injectable()
@@ -17,6 +18,7 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnvironment,
     private readonly matches: MatchesService,
+    private readonly realtimeHub: RealtimeHubService,
   ) {}
 
   onModuleInit(): void {
@@ -50,7 +52,12 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     try {
-      await this.matches.advanceDelivery("demo", { enforceDueSlot: true });
+      const result = await this.matches.advanceDelivery("demo", {
+        enforceDueSlot: true,
+      });
+      if (result.advanced) {
+        this.realtimeHub.broadcastBall("demo", result.ball);
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Unknown simulator error";

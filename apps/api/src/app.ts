@@ -34,7 +34,7 @@ import {
   MatchesService,
   MatchSimulatorService,
 } from "./modules/matches";
-import { SocketProbe } from "./realtime/socket-probe";
+import { RealtimeHubService } from "./modules/realtime";
 
 export interface ApplicationOverrides {
   prisma?: PrismaClient;
@@ -129,13 +129,13 @@ class AppModule {
         { provide: LOGIN_RATE_LIMITER, useValue: loginRateLimiter },
         PrismaLifecycle,
         Dependencies,
-        SocketProbe,
         PasswordService,
         TokenService,
         AuthService,
         JwtAuthGuard,
         RolesGuard,
         MatchesService,
+        RealtimeHubService,
         MatchSimulatorService,
       ],
     };
@@ -158,6 +158,6 @@ export async function createApplication(
     allowedHeaders: ["Content-Type", "Authorization"],
   });
   app.useGlobalFilters(new SafeExceptionFilter());
-  app.get(SocketProbe).attach(app.getHttpServer());
+  app.get(RealtimeHubService).attach(app.getHttpServer());
   return app;
 }

@@ -202,6 +202,11 @@ export class MatchesService {
     return { matches };
   }
 
+  async matchExists(matchId: string): Promise<boolean> {
+    const match = await matchRepository.findById(this.prisma, matchId);
+    return match !== null;
+  }
+
   async getBallsSince(
     matchId: string,
     sinceRaw?: string,

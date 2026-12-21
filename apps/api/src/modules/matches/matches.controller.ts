@@ -10,11 +10,15 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { JwtAuthGuard, Roles, RolesGuard } from "../auth";
+import { RealtimeHubService } from "../realtime";
 import { MatchesService } from "./matches.service";
 
 @Controller("matches")
 export class MatchesController {
-  constructor(private readonly matches: MatchesService) {}
+  constructor(
+    private readonly matches: MatchesService,
+    private readonly realtimeHub: RealtimeHubService,
+  ) {}
 
   @Get()
   listMatches() {
@@ -37,6 +41,7 @@ export class MatchesController {
     if (!result.advanced) {
       throw new ConflictException("Match delivery is not ready to advance");
     }
+    this.realtimeHub.broadcastBall(id, result.ball);
     return {
       ball: result.ball,
       roundRolledOver: result.roundRolledOver,

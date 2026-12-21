@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 5, always-live ball simulator and match APIs
+**Current phase** · 6, real-time WebSocket infrastructure
 
-**Next action** · Phase 5 is complete, verified against live PostgreSQL 17 (208/208 tests), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 6.
+**Next action** · Local Phase 6 verification (50×100 = 5,000 receipts, max 58ms) and independent reviews are complete. Deployed 50-client WSS test awaits hosting credentials/authorization. Stop and wait for explicit approval before Phase 7.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -13,8 +13,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 2 | Persistence | Complete (`be8c1a7`, pushed) | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
 | 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
 | 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
-| 5 | Simulator | Complete, verified locally | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
-| 6 | WebSocket infrastructure | Planned | Deployed 50-client test, ordering and recovery |
+| 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
+| 6 | WebSocket infrastructure | Locally verified; deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
 | 7 | Match centre | Planned | Responsive and accessible live experience |
 | 8 | Predictions and rankings | Planned | Cutoff race, scoring matrix, settlement and ties |
 | 9 | Fan chat | Planned | Throttling, moderation, persistence and room isolation |
@@ -142,3 +142,19 @@ Pushed `5c08182` to `origin/main` as authorized, linked `@krikbuzz/cricket-engin
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`8/8` suites, **`208/208` tests**: `54` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 6 · Real-time WebSocket infrastructure · 21 December 2026
+
+Pushed `69fb8a3` to `origin/main` as authorized, then built Phase 6 with parallel native subagents:
+
+- **Realtime WS Hub (Agent 5, `apps/api/src/`)**: replaced `SocketProbe` registration in `app.ts` with `RealtimeHubService` (`ws` `noServer`, `maxPayload: 16 KiB`, exact `/ws` path, Origin allowlist, `matchId` regex, `parseSeqCursor`, `404` unknown match, pre-upgrade error guard). Guarantees ordered replay-before-live (registers & buffers FIRST → DB replay ascending → sorted deduped drain → flips `live` synchronously), single `JSON.stringify` per room, bounded backpressure (`1 MiB` / `512` pending, close `1013`), `25s` heartbeat, and `1001 Going Away` shutdown. Wired post-commit `broadcastBall` from `MatchesController` and `MatchSimulatorService`.
+- **Frontend WS Client (Agent 3, `apps/web/src/`)**: updated `connection-status.tsx` for the real `/ws?matchId=demo&since=0` endpoint and created reusable `lib/ws-client.ts` (exponential backoff with jitter, `lastSeq` cursor, dedup, gap detection, clean teardown).
+- **QA & Load Test (Agent 7, `apps/api/test/`)**: updated `health.spec.ts` WS tests and created `realtime.spec.ts` running **50 concurrent native `ws` clients × 100 deliveries = 5,000 receipts** (per-client missing/dup/out-of-order checks), offline replay-before-live overlapping test (`since=5` + dup `8`, live `11`, dup `11`, live `12` → exact `[6..12]`), and disconnect room cleanup.
+- **Independent Reviews**: Security Reviewer (Agent 9) **PASS** (0 blockers); Code Reviewer (Agent 10) **PASS** (0 blockers).
+
+**Local Verification Results:**
+- `[50x100 WS Fan-Out]` → **`receipts=5000 p50=26ms p95=49ms max=58ms`** (`0` missing, `0` duplicate, `0` out-of-order per client; `< 1000ms` limit).
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`9/9` suites, **`213/213` tests**: `59` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+**Pending / Blocked (external hosting):** Deployed public WSS 50-client test awaits hosting credentials/authorization (no paid resources created, no push or deploy performed).

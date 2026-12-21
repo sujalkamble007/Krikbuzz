@@ -1,0 +1,405 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleDestroy,
+} from "@nestjs/common";
+import type { IncomingMessage, Server } from "node:http";
+import type { Duplex } from "node:stream";
+import { WebSocket, WebSocketServer } from "ws";
+import { parseSeqCursor } from "@krikbuzz/database";
+import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import { MatchesService } from "../matches/matches.service";
+import type { BallEventPayload } from "../matches/matches.types";
+import type { RealtimeClientState, RealtimeHubStats } from "./realtime.types";
+
+const MATCH_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+const MAX_PAYLOAD_BYTES = 16 * 1024;
+const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MiB per socket
+const MAX_PENDING_LIVE = 512;
+const HEARTBEAT_INTERVAL_MS = 25_000;
+
+interface ConnectedClient {
+  ws: WebSocket;
+  matchId: string;
+  mode: RealtimeClientState;
+  lastSentSeq: bigint;
+  pendingLive: BallEventPayload[];
+  isAlive: boolean;
+  closed: boolean;
+}
+
+@Injectable()
+export class RealtimeHubService implements OnModuleDestroy {
+  private readonly logger = new Logger(RealtimeHubService.name);
+  private readonly wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_PAYLOAD_BYTES,
+  });
+  private readonly rooms = new Map<string, Set<ConnectedClient>>();
+  private server?: Server;
+  private heartbeatTimer: NodeJS.Timeout | null = null;
+  private shuttingDown = false;
+
+  constructor(
+    @Inject(APP_ENV) private readonly env: AppEnvironment,
+    private readonly matches: MatchesService,
+  ) {}
+
+  attach(server: Server): void {
+    if (this.server === server) {
+      return;
+    }
+    this.server?.off("upgrade", this.handleUpgrade);
+    this.server = server;
+    this.shuttingDown = false;
+    server.on("upgrade", this.handleUpgrade);
+    this.startHeartbeat();
+  }
+
+  getStats(): RealtimeHubStats {
+    const rooms: Record<string, number> = {};
+    let totalClients = 0;
+
+    for (const [matchId, clients] of this.rooms) {
+      if (clients.size > 0) {
+        rooms[matchId] = clients.size;
+        totalClients += clients.size;
+      }
+    }
+
+    return { totalClients, rooms };
+  }
+
+  broadcastBall(matchId: string, ball: BallEventPayload): void {
+    const room = this.rooms.get(matchId);
+    if (!room || room.size === 0) {
+      return;
+    }
+
+    // Serialize once per room rather than per client for efficient fan-out.
+    const serialized = JSON.stringify(ball);
+    const ballSeq = BigInt(ball.seq);
+
+    for (const client of room) {
+      if (client.closed) {
+        continue;
+      }
+
+      if (client.mode === "replaying") {
+        if (ballSeq <= client.lastSentSeq) {
+          continue;
+        }
+        if (client.pendingLive.length >= MAX_PENDING_LIVE) {
+          this.disconnectSlowClient(client);
+          continue;
+        }
+        client.pendingLive.push(ball);
+        continue;
+      }
+
+      this.sendBallIfNew(client, ballSeq, serialized);
+    }
+  }
+
+  onModuleDestroy(): void {
+    this.shuttingDown = true;
+
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+
+    this.server?.off("upgrade", this.handleUpgrade);
+    this.server = undefined;
+
+    for (const room of this.rooms.values()) {
+      for (const client of room) {
+        client.closed = true;
+        client.pendingLive.length = 0;
+        if (
+          client.ws.readyState === WebSocket.OPEN ||
+          client.ws.readyState === WebSocket.CONNECTING
+        ) {
+          client.ws.close(1001, "Going Away");
+        }
+      }
+      room.clear();
+    }
+    this.rooms.clear();
+
+    this.wss.close();
+  }
+
+  private readonly handleUpgrade = (
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+  ): void => {
+    void this.processUpgrade(request, socket, head);
+  };
+
+  private async processUpgrade(
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+  ): Promise<void> {
+    // Guard pre-upgrade socket errors so abrupt client disconnects never crash the process.
+    const onPreUpgradeError = () => {};
+    socket.on("error", onPreUpgradeError);
+
+    if (this.shuttingDown) {
+      this.reject(socket, 503, "Service Unavailable");
+      return;
+    }
+
+    let url: URL;
+    try {
+      url = new URL(request.url ?? "/", "http://localhost");
+    } catch {
+      this.reject(socket, 400, "Bad Request");
+      return;
+    }
+
+    if (url.pathname !== "/ws") {
+      this.reject(socket, 404, "Not Found");
+      return;
+    }
+
+    const origin = request.headers.origin;
+    if (origin && !this.env.origins.includes(origin)) {
+      this.reject(socket, 403, "Forbidden");
+      return;
+    }
+
+    const matchIdRaw = url.searchParams.get("matchId");
+    const matchId = matchIdRaw?.trim() ?? "";
+    if (!matchId || !MATCH_ID_PATTERN.test(matchId)) {
+      this.reject(socket, 400, "Bad Request");
+      return;
+    }
+
+    const sinceRaw = url.searchParams.get("since");
+    let sinceSeq: bigint;
+    try {
+      sinceSeq = parseSeqCursor(sinceRaw ?? "0");
+    } catch {
+      this.reject(socket, 400, "Bad Request");
+      return;
+    }
+
+    let exists: boolean;
+    try {
+      exists = await this.matches.matchExists(matchId);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Database lookup failed";
+      this.logger.warn(
+        `Failed to verify match ${matchId} during WS upgrade: ${message}`,
+      );
+      this.reject(socket, 503, "Service Unavailable");
+      return;
+    }
+
+    if (!exists) {
+      this.reject(socket, 404, "Not Found");
+      return;
+    }
+
+    if (this.shuttingDown || socket.destroyed) {
+      this.reject(socket, 503, "Service Unavailable");
+      return;
+    }
+
+    socket.off("error", onPreUpgradeError);
+
+    this.wss.handleUpgrade(request, socket, head, (ws) => {
+      void this.onConnection(ws, matchId, sinceSeq);
+    });
+  }
+
+  private async onConnection(
+    ws: WebSocket,
+    matchId: string,
+    sinceSeq: bigint,
+  ): Promise<void> {
+    const client: ConnectedClient = {
+      ws,
+      matchId,
+      mode: "replaying",
+      lastSentSeq: sinceSeq,
+      pendingLive: [],
+      isAlive: true,
+      closed: false,
+    };
+
+    // Register before reading history so concurrent commits buffer instead of slipping past replay.
+    this.addClient(client);
+
+    ws.on("pong", () => {
+      client.isAlive = true;
+    });
+    ws.on("close", () => {
+      this.removeClient(client);
+    });
+    ws.on("error", () => {
+      this.removeClient(client);
+    });
+
+    try {
+      const { balls } = await this.matches.getBallsSince(
+        matchId,
+        sinceSeq.toString(),
+      );
+
+      if (client.closed) {
+        return;
+      }
+
+      for (const ball of balls) {
+        if (client.closed) {
+          return;
+        }
+        const ballSeq = BigInt(ball.seq);
+        if (ballSeq <= client.lastSentSeq) {
+          continue;
+        }
+        if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball))) {
+          return;
+        }
+      }
+
+      // Drain buffered live events in ascending sequence order until empty before flipping to live.
+      while (!client.closed && client.pendingLive.length > 0) {
+        const batch = client.pendingLive.splice(0);
+        batch.sort((a, b) => a.seq - b.seq);
+        for (const ball of batch) {
+          if (client.closed) {
+            return;
+          }
+          const ballSeq = BigInt(ball.seq);
+          if (ballSeq <= client.lastSentSeq) {
+            continue;
+          }
+          if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball))) {
+            return;
+          }
+        }
+      }
+
+      if (!client.closed) {
+        client.mode = "live";
+      }
+    } catch (error) {
+      if (client.closed) {
+        return;
+      }
+      if (error instanceof NotFoundException) {
+        this.closeWithCleanup(client, 1008, "Match not found");
+      } else {
+        const message =
+          error instanceof Error ? error.message : "Replay failed";
+        this.logger.warn(
+          `WS replay failed for match ${matchId} since ${sinceSeq.toString()}: ${message}`,
+        );
+        this.closeWithCleanup(client, 1011, "Replay failed");
+      }
+    }
+  }
+
+  private sendBallIfNew(
+    client: ConnectedClient,
+    ballSeq: bigint,
+    serialized: string,
+  ): boolean {
+    if (client.closed || client.ws.readyState !== WebSocket.OPEN) {
+      return false;
+    }
+    if (ballSeq <= client.lastSentSeq) {
+      return true;
+    }
+    if (client.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+      this.disconnectSlowClient(client);
+      return false;
+    }
+    client.ws.send(serialized);
+    client.lastSentSeq = ballSeq;
+    return true;
+  }
+
+  private disconnectSlowClient(client: ConnectedClient): void {
+    this.closeWithCleanup(client, 1013, "Slow consumer");
+  }
+
+  private closeWithCleanup(
+    client: ConnectedClient,
+    code: number,
+    reason: string,
+  ): void {
+    const wasClosed = client.closed;
+    this.removeClient(client);
+    if (
+      !wasClosed &&
+      (client.ws.readyState === WebSocket.OPEN ||
+        client.ws.readyState === WebSocket.CONNECTING)
+    ) {
+      client.ws.close(code, reason);
+    }
+  }
+
+  private addClient(client: ConnectedClient): void {
+    let room = this.rooms.get(client.matchId);
+    if (!room) {
+      room = new Set<ConnectedClient>();
+      this.rooms.set(client.matchId, room);
+    }
+    room.add(client);
+  }
+
+  private removeClient(client: ConnectedClient): void {
+    client.closed = true;
+    client.pendingLive.length = 0;
+
+    const room = this.rooms.get(client.matchId);
+    if (!room) {
+      return;
+    }
+    room.delete(client);
+    if (room.size === 0) {
+      this.rooms.delete(client.matchId);
+    }
+  }
+
+  private startHeartbeat(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+    }
+    this.heartbeatTimer = setInterval(() => {
+      for (const room of this.rooms.values()) {
+        for (const client of room) {
+          if (client.closed || client.ws.readyState !== WebSocket.OPEN) {
+            this.removeClient(client);
+            continue;
+          }
+          if (!client.isAlive) {
+            this.removeClient(client);
+            client.ws.terminate();
+            continue;
+          }
+          client.isAlive = false;
+          client.ws.ping();
+        }
+      }
+    }, HEARTBEAT_INTERVAL_MS);
+    this.heartbeatTimer.unref?.();
+  }
+
+  private reject(socket: Duplex, status: number, reason: string): void {
+    if (!socket.destroyed) {
+      socket.end(
+        `HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+      );
+    }
+  }
+}

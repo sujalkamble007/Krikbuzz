@@ -6,13 +6,18 @@ import { createApplication } from "../src/app";
 import { SafeExceptionFilter } from "../src/http/exception.filter";
 import { Dependencies } from "../src/infrastructure/dependencies";
 
+const TEST_DATABASE_URL =
+  process.env.DATABASE_URL ??
+  "postgresql://krikbuzz:krikbuzz_local@127.0.0.1:15432/krikbuzz";
+const TEST_REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:16379";
+
 describe("Phase 1 API contract", () => {
   let app: INestApplication;
   let address: string;
   beforeAll(async () => {
     app = await createApplication({
-      DATABASE_URL: "postgresql://local:local@127.0.0.1:15432/krikbuzz",
-      REDIS_URL: "redis://127.0.0.1:16379",
+      DATABASE_URL: TEST_DATABASE_URL,
+      REDIS_URL: TEST_REDIS_URL,
       CORS_ORIGINS: "http://localhost:3000",
       LOG_LEVEL: "silent",
       JWT_SECRET: "test_only_jwt_secret_for_jest_suites_1234567890",
@@ -66,24 +71,26 @@ describe("Phase 1 API contract", () => {
       origin: "http://localhost:3000",
     });
     try {
-      const message = await new Promise<string>((resolve, reject) => {
-        socket.once("message", (data) => resolve(data.toString()));
+      await new Promise<void>((resolve, reject) => {
+        socket.once("open", () => resolve());
         socket.once("error", reject);
       });
-      expect(JSON.parse(message)).toEqual({ type: "ready" });
+      expect(socket.readyState).toBe(WebSocket.OPEN);
     } finally {
+      socket.on("error", () => {});
       socket.terminate();
     }
   });
   it("permits a native WebSocket upgrade without an Origin header", async () => {
     const socket = new WebSocket(address + "/ws?matchId=demo&since=0");
     try {
-      const message = await new Promise<string>((resolve, reject) => {
-        socket.once("message", (data) => resolve(data.toString()));
+      await new Promise<void>((resolve, reject) => {
+        socket.once("open", () => resolve());
         socket.once("error", reject);
       });
-      expect(JSON.parse(message)).toEqual({ type: "ready" });
+      expect(socket.readyState).toBe(WebSocket.OPEN);
     } finally {
+      socket.on("error", () => {});
       socket.terminate();
     }
   });
@@ -105,7 +112,13 @@ describe("Phase 1 API contract", () => {
   });
   it.each([
     ["/ws?matchId=demo&since=-1", "http://localhost:3000", 400],
-    ["/ws?matchId=unknown&since=0", "http://localhost:3000", 400],
+    ["/ws?matchId=demo&since=abc", "http://localhost:3000", 400],
+    [
+      "/ws?matchId=demo&since=99999999999999999999",
+      "http://localhost:3000",
+      400,
+    ],
+    ["/ws?matchId=unknown&since=0", "http://localhost:3000", 404],
     ["/ws?matchId=demo&since=0", "https://unknown.example", 403],
     ["/other?matchId=demo&since=0", "http://localhost:3000", 404],
   ])("rejects invalid upgrades for %s", async (path, origin, status) => {

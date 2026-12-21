@@ -10,6 +10,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isValidBallMessage(payload: unknown): boolean {
+  return (
+    isRecord(payload) &&
+    payload.type === "ball" &&
+    typeof payload.seq === "number" &&
+    Number.isSafeInteger(payload.seq) &&
+    payload.seq >= 1
+  );
+}
+
 function getWebSocketProbeUrl(): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/ws?matchId=demo&since=0`;
@@ -115,20 +125,18 @@ export function ConnectionStatus() {
 
     try {
       socket = new WebSocket(getWebSocketProbeUrl());
+      socket.onopen = () => {
+        finishWs("ready");
+      };
       socket.onmessage = (event) => {
-        if (typeof event.data !== "string") {
-          finishWs("unavailable");
-          return;
-        }
+        if (typeof event.data !== "string") return;
         try {
           const payload: unknown = JSON.parse(event.data);
-          finishWs(
-            isRecord(payload) && payload.type === "ready"
-              ? "ready"
-              : "unavailable",
-          );
+          if (isValidBallMessage(payload)) {
+            finishWs("ready");
+          }
         } catch {
-          finishWs("unavailable");
+          // Ignore malformed payloads while waiting for open/valid ball frame.
         }
       };
       socket.onerror = () => finishWs("unavailable");
