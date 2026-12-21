@@ -2,7 +2,9 @@
 
 Krikbuzz Live is a mobile-first match centre for a simulated cricket match. A fan should see the same score after a reconnect as a fan who stayed online. AI delays must never hold up a ball.
 
-This baseline uses the supplied implementation plan and engineering instructions. There was no separate original assignment statement in the workspace. Reconcile any later statement before changing a contract. The [API reference](api/API_CONTRACT.md) preserves the supplied wire examples. The [decision records](decisions/README.md) distinguish design choices from required behavior.
+The [original assignment](ASSIGNMENT.md), supplied after the initial baseline, is the primary source of truth. The [API reference](api/API_CONTRACT.md) now includes its confirmed login body, ball-history envelope and answer envelope. The [decision records](decisions/README.md) distinguish design choices from required behavior.
+
+The assignment permits any stack. Next.js, NestJS, PostgreSQL, Prisma, Redis, BullMQ and Groq remain the implementation plan's choices. The plan also supplies the detailed schema, coverage targets, 12 question intents, 100-delivery test window and deployment providers. These are project decisions. G1 and G2 are good-to-have features. The explicit bonus features are offline scorecard PWA, wicket push notifications and voice questions.
 
 ## Evaluation map
 
@@ -10,7 +12,7 @@ This baseline uses the supplied implementation plan and engineering instructions
 |---|---:|---|---|
 | M1 · Authentication | 10 | 3 | Contract, guard and browser tests for fans and admins |
 | M2 · Live feed and data model | 12 | 2, 4, 5 | Durable history, reconstructed scores, uptime, cadence and loop tests |
-| M3 · Real-time infrastructure | 20 | 6, 12 | Deployed delivery timings, replay and multi-instance recovery |
+| M3 · Real-time infrastructure | 20 | 6 | Deployed delivery timings and reconnect replay |
 | M4 · Predictions and leaderboard | 15 | 8 | All nine scoring cases, racing writes, cutoff, settlement and rankings |
 | M5 · Fan chat | 10 | 9 | Rate-window, abuse, isolation and persistence tests |
 | M6(a) and M6(b) · AI | 18 combined | 10, 11 | Grounding, refusal, retry and provider-outage tests |
@@ -44,7 +46,7 @@ The stated maximum is **130**. M7 product quality belongs to Phase 7 and G1 dist
 
 One public origin must serve HTTP and accept native WebSocket upgrades. Subscribe to the match first, buffer notifications, read the committed high-water mark, replay in ascending sequence, deduplicate and fill gaps before releasing live traffic. Store the last processed sequence on the client. Reconnect with exponential backoff and jitter.
 
-The deployed test requires **50 concurrent clients × 100 deliveries = 5,000 receipts**. Every live ball must reach every client in **under one second**. Allow zero missing, duplicate processed or out-of-order processed balls. Phase 6 requires deployed evidence before advancing.
+The assignment tests 50 concurrent clients on the live link and requires every ball within one second, with ordered reconnect replay. Our implementation plan chooses **100 deliveries per client = 5,000 receipts** and a strict under-one-second target. Allow zero missing, duplicate processed or out-of-order processed balls. The plan's Phase 6 gate requires deployed evidence before advancing.
 
 Use bounded queues, heartbeat, cleanup, slow-client isolation and graceful shutdown. In Phase 12, verify two instances, Redis interruption, recovery after a restart and convergence to durable history. Follow the [test protocol](testing/README.md).
 
@@ -56,7 +58,7 @@ Use a dark navy or charcoal sports dashboard, emerald accents, high contrast, co
 
 ## M4 · Predictions and rankings
 
-An authenticated fan can predict once for an eligible upcoming over in the current round. Serialize submission against the first delivery on the same over record. Even an opening wide or no-ball closes the window. Reject late and duplicate entries. Classify the actual total including extras, settle once, update round totals and publish rankings. Keep previous rounds isolated.
+An authenticated fan can predict once for the next over in the current round. Reject predictions for more distant overs. Serialize submission against the first delivery on the same over record. Even an opening wide or no-ball closes the window. Reject late and duplicate entries. Classify the actual total including extras, settle once, update round totals and publish rankings. Keep previous rounds isolated. The plan interprets the assignment's three points for the next bucket as either immediately adjacent bucket in the ordered list below.
 
 | Predicted ↓ / Actual → | `0-5` | `6-10` | `11+` |
 |---|---:|---:|---:|
@@ -64,7 +66,7 @@ An authenticated fan can predict once for an eligible upcoming over in the curre
 | `6-10` | 3 | 10 | 3 |
 | `11+` | 0 | 3 | 10 |
 
-Test totals 0, 5, 6, 10 and 11. A deterministic tie-breaker and a policy for a shortened final over are required. The [prediction decision](decisions/0003-predictions.md) records proposed defaults for review.
+Test totals 0, 5, 6, 10 and 11. The plan calls for a deterministic tie-breaker and a shortened-over policy. The assignment leaves those choices unspecified. The [prediction decision](decisions/0003-predictions.md) records proposed defaults for review.
 
 ## M5 · Chat
 
@@ -88,15 +90,15 @@ Authenticate, validate and rate-limit each user across instances with an atomic 
 
 Use strict typing, input validation, structured redacted logs, safe errors, migrations, transactional writes and idempotent consumers. Test throughout the project. Phase 13 consolidates coverage, security and observability. Phase 15 must demonstrate a publicly accessible submission, working HTTPS and WSS, reproducible deployment and rollback, full contract checks and measured load results.
 
-Only pursue Phase 14 after mandatory checks pass. Priority is offline PWA, then G2 verified innings summary with exactly three highlights, voice questions with text fallback and opt-in wicket notifications without duplicates.
+Only pursue Phase 14 after mandatory checks pass. Its planned priority is offline PWA, then the good-to-have G2 innings summary with exactly three highlights, voice questions with text fallback and opt-in wicket notifications without duplicates. Phase 12 retains G1 scaling as planned additional scope. Neither G1 nor G2 is an M1–M7 acceptance requirement.
 
 ## Unresolved details from the supplied material
 
 | Resolve by | Detail | Why it matters |
 |---|---|---|
 | Phase 1 | Public routing topology and actual provider capabilities | Test HTTP and a native upgrade on the same deployed origin before committing to routing |
-| Phases 3–11 | Missing request, response and error shapes in the [contract](api/API_CONTRACT.md) | Avoid inventing evaluator requirements |
+| Phases 3–11 | Matches and leaderboard response shapes, success codes, error envelopes and operational edge cases in the [contract](api/API_CONTRACT.md) | Login input, ball-history wrapper and answer wrapper are now confirmed |
 | Phase 4 | Innings length, playing conditions and exceptional dismissal rules | Define fixture boundaries before implementing scoring |
 | Phases 5–6 | Agreed cadence window, latency measurement origin and clock method | Make timing claims repeatable |
-| Phase 8 | Eligible over range, stale requests after rollover, tie-breaker and partial over policy | Avoid cross-round submissions and inconsistent awards |
+| Phase 8 | First-over and innings-transition windows, stale requests after rollover, tie-breaker and partial over policy | The target is confirmed as the next over. Resolve boundary behavior without changing the request shape. |
 | Phase 11 | Definition of best bowler and scope of aggregate questions | Keep answers consistent with fixtures and the assignment |

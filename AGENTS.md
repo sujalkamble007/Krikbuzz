@@ -7,7 +7,7 @@ Work inside this repository unless the user explicitly authorizes an external op
 1. Read [the plan](docs/IMPLEMENTATION_PLAN.md), [progress](docs/PROGRESS.md) and the applicable [requirements](docs/REQUIREMENTS.md), [contracts](docs/api/API_CONTRACT.md) and [decisions](docs/decisions/README.md).
 2. Inspect Git status, staged and unstaged changes, existing code, dependencies and available commands before editing. Preserve user work, including the original local file `first`.
 3. Work on **one explicitly approved phase**. A pending review means stop at that phase. Only advance after the user verifies the result and explicitly approves the next phase. Create packages and directories when their phase needs them. Phase 0 is documentation and verification only. Do not install application dependencies or implement features in Phase 0.
-4. Resolve conflicts in this order. The original assignment statement comes first, followed by `docs/IMPLEMENTATION_PLAN.md`, this file, recorded architectural decisions and verified existing behavior. Identify any missing contract details before implementing affected behavior. Distinguish proposals from assignment requirements.
+4. Resolve conflicts in this order. The [original assignment statement](docs/ASSIGNMENT.md) comes first, followed by `docs/IMPLEMENTATION_PLAN.md`, this file, recorded architectural decisions and verified existing behavior. Identify any missing contract details before implementing affected behavior. Distinguish proposals from assignment requirements.
 
 ## Build and verify
 

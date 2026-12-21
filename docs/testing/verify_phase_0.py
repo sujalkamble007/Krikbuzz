@@ -52,6 +52,21 @@ def main():
     check(len(examples) >= 9 and examples[0] == {"status": "ok"}, "health or examples")
     operations = re.findall(r"^(?:GET|POST) /api/\S+", api, re.M)
     check(len(set(operations)) >= 10 and "/ws?matchId=demo&since=<seq>" in api, "API routes")
+    assignment = pages["docs/ASSIGNMENT.md"]
+    for operation in re.findall(r"`((?:GET|POST) /api/[^`]+)`", assignment):
+        check(operation in operations, f"assignment route missing: {operation}")
+    check("/ws?matchId=<id>&since=<seq>" in api, "general socket URL missing")
+    auth_examples = [json.loads(value) for value in blocks(
+        api.split("## Phase 3")[1].split("## Phase 5")[0], "json")]
+    check(any(set(value) == {"email", "password"} for value in auth_examples),
+          "assignment login body missing")
+    history_examples = [json.loads(value) for value in blocks(
+        api.split("## Phase 5")[1].split("## Phase 6")[0], "json")]
+    check({"balls": []} in history_examples, "assignment ball-history envelope missing")
+    answer_examples = [json.loads(value) for value in blocks(
+        api.split("## Phase 11")[1], "json")]
+    check(any(set(value) == {"answer"} and isinstance(value["answer"], str)
+              for value in answer_examples), "assignment answer envelope missing")
 
     if len(sys.argv) == 2:
         data = Path(sys.argv[1]).read_bytes()

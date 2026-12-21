@@ -10,6 +10,7 @@ This repository currently contains the design and its checks. The web app, API, 
 
 | If you want to… | Read |
 |---|---|
+| Read the original evaluator requirements | [Assignment](docs/ASSIGNMENT.md) |
 | Understand the assignment, scoring and open questions | [Requirements](docs/REQUIREMENTS.md) |
 | Find a phase, its deliverables and exit criteria | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) |
 | Trace a delivery from the simulator to a reconnecting fan | [System design and diagrams](docs/architecture/SYSTEM_DESIGN.md) |

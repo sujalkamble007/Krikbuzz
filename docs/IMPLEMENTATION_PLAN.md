@@ -1,6 +1,6 @@
 # Krikbuzz Live implementation plan
 
-Use this document for scope and acceptance criteria. Use [progress](PROGRESS.md) for actual results and approvals. [Requirements](REQUIREMENTS.md) define the scoring rubric and business rules. [Contracts](api/API_CONTRACT.md) preserve the wire examples. [Engineering guidance](../AGENTS.md) applies in every phase.
+Use this document for scope and acceptance criteria. The [original assignment](ASSIGNMENT.md) takes precedence. Use [progress](PROGRESS.md) for actual results and approvals. [Requirements](REQUIREMENTS.md) define the scoring rubric and business rules. [Contracts](api/API_CONTRACT.md) preserve the required payloads and plan examples. [Engineering guidance](../AGENTS.md) applies in every phase. Phase 12 implements good-to-have G1, and Phase 14 includes good-to-have G2 alongside the explicit bonus features. The remaining detailed design and verification targets come from our implementation plan.
 
 ## Delivery workflow
 
@@ -69,7 +69,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 5 — Always-live ball simulator
 
-**Deliver** match listing, cursor-based ball reads and admin-only simulation. Coordinate a persistent scheduler and manual writes using a match lock, shared due time, durable sequence, score and outbox transaction. Run with no connected clients. Start a new round without resetting `seq`.
+**Deliver** match listing, cursor-based ball reads returning `{ "balls": [...] }` with every ball after the cursor, and admin-only simulation. Coordinate a persistent scheduler and manual writes using a match lock, shared due time, durable sequence, score and outbox transaction. Run with no connected clients. Start a new round without resetting `seq`.
 
 **Verify** every generated delivery is stored, target spacing is about two seconds and no interval exceeds three seconds in the agreed test window. Race competing schedulers, restart mid-innings, roll into another round and compare history, scores and sequence continuity. Check fan rejection and admin success.
 
@@ -87,7 +87,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 8 — Predictions and leaderboard
 
-**Deliver** authenticated over predictions, database-coordinated closure on the first delivery, idempotent scoring and live round rankings. Confirm tie-breaking and shortened-over rules from the [decision record](decisions/0003-predictions.md). Integrate both screens.
+**Deliver** authenticated next-over predictions, database-coordinated closure on the first delivery, idempotent scoring and live round rankings. Confirm tie-breaking and shortened-over rules from the [decision record](decisions/0003-predictions.md). Integrate both screens.
 
 **Verify** simultaneous submissions, a prediction racing an opening wide or no-ball, all bucket boundaries and all nine point combinations. Retry settlement and confirm one award. Exercise incomplete overs, ties, live ranking changes, stale submissions and round isolation.
 
@@ -105,7 +105,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 11 — Ask the Match
 
-**Deliver** validated questions, structured intent classification, the [12 allowed intents](REQUIREMENTS.md), approved query handlers, consistent snapshots, deterministic answer formatting and a grounded refusal. Integrate the questions panel.
+**Deliver** validated questions, structured intent classification, the [12 allowed intents](REQUIREMENTS.md), approved query handlers, consistent snapshots, deterministic answer formatting and a grounded refusal. Return the required `{ "answer": "..." }` envelope for answers and refusals. Integrate the questions panel.
 
 **Verify** against seeded fixtures for every intent, including ties, empty data, prior rounds, unsupported questions, instruction overrides and provider failures. Ensure no model-generated SQL executes and no statistic is generated without supporting data.
 

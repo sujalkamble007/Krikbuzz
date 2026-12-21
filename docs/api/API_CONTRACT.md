@@ -1,6 +1,6 @@
 # Public HTTP and WebSocket contracts
 
-This is a design reference for the [implementation plan](../IMPLEMENTATION_PLAN.md). No routes are running in Phase 0. The supplied plan specifies ten HTTP operations, a native WebSocket URL, selected status codes and the examples below. Keep paths, field names, case, types and query parameters intact. Only health has an explicitly fixed success body. Example values illustrate shape.
+This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). No routes are running in Phase 0. Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope and the answer envelope. Examples from the plan add illustrative values and fields. The detailed user and ball fields, refusal wording and status codes below come from the plan unless explicitly required by the assignment.
 
 ## Public origin
 
@@ -60,7 +60,14 @@ Use JWT bearer authentication on protected operations. Derive identity and role 
 | Wrong password, invalid or expired token | 401 |
 | Authenticated fan attempts an admin operation | 403 |
 
-The login request body, signup and login success codes and error envelopes are unspecified.
+The assignment specifies the login body below. Both signup and login return an object containing `token` and `user`. The detailed user fields in the example are our planned schema. Success codes and error envelopes remain unspecified.
+
+```json
+{
+  "email": "sujal@example.com",
+  "password": "ExamplePassword123!"
+}
+```
 
 ## Phase 5 · Matches and deliveries
 
@@ -72,11 +79,20 @@ POST /api/matches/:id/simulate
 
 Read missed deliveries after the cursor in increasing sequence order. The cursor belongs to the match and survives a new round. Only an admin can trigger manual simulation. Preserve the same write safeguards as the scheduled path.
 
-The plan does not specify list envelopes, paging, omitted or invalid cursor behavior, or simulation request and response bodies. The following event is a live message example. Do not infer the REST collection shape from it.
+The assignment requires ball history to return an object with a `balls` array containing every delivery whose `seq` is greater than the requested cursor. Return them in ascending sequence order. Do not silently truncate the result or require an additional paging parameter. When there are no later deliveries, return the following object.
+
+```json
+{
+  "balls": []
+}
+```
+
+The matches-list envelope, omitted or invalid cursor behavior, and simulation request and response bodies remain unspecified. The following event is a live message example. The ball-history envelope is required independently of the event's additional fields.
 
 ## Phase 6 · Native WebSocket
 
 ```text
+/ws?matchId=<id>&since=<seq>
 /ws?matchId=demo&since=<seq>
 /ws?matchId=demo&since=145
 ```
@@ -108,7 +124,7 @@ Ball event example
 }
 ```
 
-Here `over` and `ball` identify the delivery within the innings. `score.overs` is a display string. `seq` orders every delivery, including illegal ones. Do not sort by over notation. Authentication on subscription, heartbeat frames, invalid cursor handling, close codes and non-ball event schemas remain unspecified.
+The assignment requires a JSON message for every ball with `type` equal to `ball` and an increasing integer `seq`. The plan's example adds `over` and `ball` to identify the delivery within the innings. `score.overs` is a display string. `seq` orders every delivery, including illegal ones. Do not sort by over notation. Authentication on subscription, heartbeat frames, invalid cursor handling, close codes and non-ball event schemas remain unspecified.
 
 ## Phase 8 · Predictions and leaderboard
 
@@ -127,7 +143,7 @@ Authenticated fan request
 }
 ```
 
-Allowed bucket strings are `0-5`, `6-10` and `11+`. Resolve the current round server-side. Reject duplicates and requests for an over that has started, including one opened by a wide or no-ball. The plan does not assign rejection codes, successful response shapes or ranking event names. See [scoring](../REQUIREMENTS.md).
+Allowed bucket strings are `0-5`, `6-10` and `11+`. The assignment targets the next over. Resolve the current round server-side and reject submissions for other overs, duplicates and requests for an over that has started, including one opened by a wide or no-ball. The plan does not assign rejection codes, successful response shapes or ranking event names. See [scoring](../REQUIREMENTS.md).
 
 ## Phase 9 · Fan chat
 
@@ -186,8 +202,8 @@ For the unsupported question “What is the weather at the stadium?” the suppl
 }
 ```
 
-Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md). Successful answer examples, provider error handling on the wire and access rules for this operation are unspecified.
+The assignment requires every supported answer and refusal to use an object with an `answer` string. The refusal above is our planned wording. Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md). Exact answer wording, provider error handling on the wire and access rules for this operation remain unspecified.
 
 ## Contract review
 
-Before implementing an underspecified exchange, check the original assignment statement if available. Record the confirmed behavior or explicitly identify the chosen convention, then write contract tests. Do not silently add required fields, routes, response wrappers or status codes.
+Before implementing an underspecified exchange, check the [assignment](../ASSIGNMENT.md). Record the confirmed behavior or explicitly identify the chosen convention, then write contract tests. Do not silently add required fields, routes, response wrappers or status codes.

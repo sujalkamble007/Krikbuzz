@@ -38,3 +38,11 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 **Review.** Traced the replay boundary, prediction lock and AI failure paths against the plan. Diagram checks covered source structure only. No application test, lint, typecheck or build commands exist yet. Find the local documentation commit with `git log -1 --format="%h %s" --grep="^docs: define requirements architecture and implementation roadmap$"`.
 
 **Open items.** User verification and approval remain pending. See [unresolved requirements](REQUIREMENTS.md) for contract gaps, routing and proposed policies that need review in their owning phases.
+
+## Assignment reconciliation · 21 December 2026
+
+The user supplied the [original assignment](ASSIGNMENT.md) after the baseline commit. Updated the contract, requirements, roadmap and prediction decision to reflect the login body, the ball-history `balls` array, the `answer` string envelope, the general socket URL and the next-over restriction. Distinguished mandatory M1–M7 from good-to-have G1/G2 and the three bonus features. Kept stack, coverage and test-window choices attributed to the implementation plan.
+
+The separate-statement gap is resolved. Remaining API edge cases, tie-breaking and shortened-over policy are still unspecified by the assignment. Diagram rendering and application verification remain future work. Phase 1 still awaits approval.
+
+**Verification.** Both documentation-check commands passed with 15 Markdown documents, 16 phases, 12 diagram sources, ten HTTP operations and 11 JSON examples. The comparison against `first` preserved all original examples, table constraints and source bytes. `git diff --check` passed. No application tests apply to this documentation update.

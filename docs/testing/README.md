@@ -19,7 +19,7 @@ git diff --cached --check
 | Navigation | Relative links resolve, code fences close, JSON parses and the diagram set covers all supplied workflows. |
 | Review | Trace a committed ball through replay, a racing prediction through settlement and a provider failure through chat and commentary. Check omissions against the source. |
 
-The script checks structure, references and examples. Review semantics and diagram layout separately in a Mermaid-capable Markdown preview. A document check cannot demonstrate a running endpoint, deployed latency or an accepted assignment.
+The script checks structure, references and examples, including the original assignment's login fields, ball-history wrapper, answer wrapper and general WebSocket URL. Review semantics and diagram layout separately in a Mermaid-capable Markdown preview. A document check cannot demonstrate a running endpoint, deployed latency or an accepted assignment.
 
 ## Application phases
 
