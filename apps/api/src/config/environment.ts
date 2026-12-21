@@ -1,0 +1,48 @@
+import { z } from "zod";
+
+const origin = z
+  .string()
+  .url()
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && url.origin === value;
+  }, "Expected an HTTP(S) origin with no path");
+
+const schema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .refine((value) => /^postgres(ql)?:\/\//.test(value)),
+  REDIS_URL: z
+    .string()
+    .url()
+    .refine((value) => /^rediss?:\/\//.test(value)),
+  CORS_ORIGINS: z
+    .string()
+    .transform((value) => value.split(",").map((item) => item.trim()))
+    .pipe(z.array(origin).min(1)),
+  LOG_LEVEL: z
+    .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
+    .default("info"),
+});
+
+export function parseEnvironment(input: Record<string, string | undefined>) {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    const fields = [
+      ...new Set(parsed.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error("Invalid environment: " + fields.join(", "));
+  }
+  return {
+    port: parsed.data.PORT,
+    databaseUrl: parsed.data.DATABASE_URL,
+    redisUrl: parsed.data.REDIS_URL,
+    origins: parsed.data.CORS_ORIGINS,
+    logLevel: parsed.data.LOG_LEVEL,
+  };
+}
+export type AppEnvironment = ReturnType<typeof parseEnvironment>;
+export const APP_ENV = Symbol("APP_ENV");

@@ -1,15 +1,15 @@
 # Phase progress
 
-**Current phase** · 0, engineering documentation
+**Current phase** · 1, monorepo and infrastructure setup
 
-**Next action** · Expanded multi-agent Phase 0 documentation is complete and verified. Stop and wait for explicit user approval before resuming Phase 1.
+**Next action** · Local Phase 1 verification and independent reviews are complete. Deployed HTTPS health + public WSS upgrade verification awaits hosting credentials/authorization. Stop and wait for explicit approval before Phase 2.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
-| 0 | Project analysis and documentation | Complete, awaiting approval | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
-| 1 | Monorepo and infrastructure | Paused, awaits renewed approval | Local builds, services, CI, public health and native upgrade |
+| 0 | Project analysis and documentation | Complete (`58e4488`) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
+| 1 | Monorepo and infrastructure | Locally verified, deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
 | 2 | Persistence | Planned | Migrations, repeat seed, constraints and rollback |
 | 3 | Authentication | Planned | Auth contract, guard and browser tests |
 | 4 | Cricket engine | Planned | Replay fixtures and branch coverage |
@@ -70,3 +70,23 @@ Completed the remaining specialist documentation in parallel using native subage
 - **Independent Reviewer (`phase-reviewer`)**: read-only review verdict **PASS** with zero blocking defects. Minor non-blocking polish items carried to their owning phases (`infrastructure/docker` vs root `compose.yaml`, Phase 15 doc link aliases, `TEST_RESULTS.md` line count snippet).
 
 **Verification.** `python3 docs/testing/verify_phase_0.py` and `python3 docs/testing/verify_phase_0.py first` both exited `0` (`PASS: 24 documents, 16 phases, 19 diagrams, 10 HTTP operations, WebSocket URL, 11 JSON examples`; `Source verified: unchanged input, contracts, 15 tables, 5 constraints`). Application scripts (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, integration/contract/e2e/load) remain pending for later phases. No application dependencies were installed and no application features were implemented. Paused Phase 1 drafts and `first` remain untouched and uncommitted.
+
+## Phase 1 · Monorepo and infrastructure setup · 21 December 2026
+
+Executed concurrently with native specialized subagents (`code-specialist` for `apps/api/`, `apps/web/`, `.github/workflows/`, and read-only `phase-reviewer` for Security & Code reviews).
+
+- **Backend & Realtime (`apps/api/`)**: expanded Pino redaction (`password`, `token`, `secret`, DB/Redis URLs), added `response.headersSent` guard in `SafeExceptionFilter`, wrapped WS upgrade URL parsing in `try/catch` (`400`) + `socket.destroyed` check, and added tests for `LOG_LEVEL` validation, secret redaction, missing WS `Origin`, non-`/ws` `404`, and safe `500` masking.
+- **Frontend (`apps/web/`)**: added native WebSocket `/ws?matchId=demo&since=0` probe verifying `{ "type": "ready" }`, 5s timeouts with `AbortController` and timer/socket cleanup, retry control, `role="status"` ARIA live region, and mobile-first responsive polish (`320px`–desktop).
+- **DevOps (`.github/workflows/ci.yml`)**: created least-privilege GitHub Actions CI workflow with `postgres:17-alpine` and `redis:7-alpine` service containers, Node 22 + pnpm 10.20.0, frozen install, format check, lint, typecheck, test (including `verify_phase_0.py`), and build.
+- **Independent Reviews**: Security Reviewer (Agent 9) **PASS** (no blockers); Code Reviewer (Agent 10) **PASS** (no blockers).
+
+**Local Verification Results:**
+- `docker compose up -d` → `postgres:17-alpine` (`127.0.0.1:15432`) and `redis:7-alpine` (`127.0.0.1:16379`) **healthy**.
+- `pnpm format:check` → **PASS** (after formatting 19 files with `pnpm format`).
+- `pnpm lint` → **PASS** (`2/2` packages).
+- `pnpm typecheck` → **PASS** (`2/2` packages).
+- `pnpm test` → **PASS** (`2/2` Jest suites, `19/19` tests + `verify_phase_0.py` PASS).
+- `pnpm build` → **PASS** (`@krikbuzz/api` tsc + `@krikbuzz/web` Next.js 16.5.3 Turbopack in 649ms).
+- Live smoke test against running containers → `GET /api/health` (`200 {"status":"ok"}`), `GET /api/ready` (`200 {"status":"ok"}`), native `WS /ws?matchId=demo&since=0` (`{"type":"ready"}`).
+
+**Pending / Blocked (external hosting):** Deployed HTTPS health and public native WSS upgrade verification require user authorization and hosting credentials (no paid resources created, no push or deploy performed).

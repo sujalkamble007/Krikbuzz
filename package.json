@@ -1,0 +1,26 @@
+{
+  "name": "krikbuzz",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && python3 docs/testing/verify_phase_0.py",
+    "format": "prettier --write apps .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json",
+    "format:check": "prettier --check apps .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.0",
+    "turbo": "^2.6.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0"
+  }
+}
