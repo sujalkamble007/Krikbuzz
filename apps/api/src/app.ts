@@ -29,6 +29,11 @@ import {
   RolesGuard,
   TokenService,
 } from "./modules/auth";
+import {
+  MatchesController,
+  MatchesService,
+  MatchSimulatorService,
+} from "./modules/matches";
 import { SocketProbe } from "./realtime/socket-probe";
 
 export interface ApplicationOverrides {
@@ -116,7 +121,7 @@ class AppModule {
           },
         }),
       ],
-      controllers: [HealthController, AuthController],
+      controllers: [HealthController, AuthController, MatchesController],
       providers: [
         { provide: APP_ENV, useValue: env },
         { provide: PRISMA_CLIENT, useValue: prismaClient },
@@ -130,6 +135,8 @@ class AppModule {
         AuthService,
         JwtAuthGuard,
         RolesGuard,
+        MatchesService,
+        MatchSimulatorService,
       ],
     };
   }

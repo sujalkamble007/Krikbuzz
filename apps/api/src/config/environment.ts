@@ -32,6 +32,17 @@ const schema = z.object({
     .regex(/^\d+(ms|s|m|h|d)?$/)
     .default("1h"),
   ADMIN_PROVISION_SECRET: z.string().min(24).optional(),
+  SIMULATOR_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  SIMULATOR_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(250)
+    .max(3000)
+    .default(2000),
+  MATCH_MAX_OVERS: z.coerce.number().int().min(1).max(50).default(5),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {
@@ -51,6 +62,9 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     adminProvisionSecret: parsed.data.ADMIN_PROVISION_SECRET,
+    simulatorEnabled: parsed.data.SIMULATOR_ENABLED,
+    simulatorIntervalMs: parsed.data.SIMULATOR_INTERVAL_MS,
+    matchMaxOvers: parsed.data.MATCH_MAX_OVERS,
   };
 }
 export type AppEnvironment = ReturnType<typeof parseEnvironment>;

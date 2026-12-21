@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 4, cricket scoring engine
+**Current phase** · 5, always-live ball simulator and match APIs
 
-**Next action** · Phase 4 is complete, verified with 96.81% branch coverage and 193/193 monorepo tests, independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 5.
+**Next action** · Phase 5 is complete, verified against live PostgreSQL 17 (208/208 tests), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 6.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -12,8 +12,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 1 | Monorepo and infrastructure | Locally verified (`75a7b21`, pushed); deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
 | 2 | Persistence | Complete (`be8c1a7`, pushed) | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
 | 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
-| 4 | Cricket engine | Complete, verified locally | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
-| 5 | Simulator | Planned | Cadence, concurrency, restart and round continuity |
+| 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
+| 5 | Simulator | Complete, verified locally | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
 | 6 | WebSocket infrastructure | Planned | Deployed 50-client test, ordering and recovery |
 | 7 | Match centre | Planned | Responsive and accessible live experience |
 | 8 | Predictions and rankings | Planned | Cutoff race, scoring matrix, settlement and ties |
@@ -130,3 +130,15 @@ Pushed `c54b7f1` to `origin/main` as authorized, scaffolded `packages/cricket-en
 - `@krikbuzz/cricket-engine` coverage → **100% statements, 96.81% branches, 100% functions, 100% lines** (threshold >=95% enforced by Jest).
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`7/7` suites, **`193/193` tests**: `128` cricket-engine + `26` database + `39` API + `verify_phase_0.py`).
+
+## Phase 5 · Always-live ball simulator and match APIs · 21 December 2026
+
+Pushed `5c08182` to `origin/main` as authorized, linked `@krikbuzz/cricket-engine` into `apps/api/`, and implemented Phase 5 with parallel native subagents:
+
+- **Matches & Simulator (Agent 2 & 5, `apps/api/src/`)**: added `SIMULATOR_ENABLED`, `SIMULATOR_INTERVAL_MS` (`250..3000`, default `2000`), and `MATCH_MAX_OVERS` (default `5`) to env validation; built `delivery-generator.ts`, `matches.types.ts`, `matches.service.ts` (`listMatches`, `getBallsSince` with zero truncation, and shared `FOR UPDATE` transactional `advanceDelivery` preserving `seq` across rounds and writing `outbox_events`), `match-simulator.service.ts` (chained `setTimeout` loop running with zero viewers), and `matches.controller.ts` (`GET /api/matches`, `GET /api/matches/:id/balls?since=<seq>`, admin-only `POST /api/matches/:id/simulate`).
+- **QA Tests (Agent 7, `apps/api/test/`)**: updated `config/health/auth.spec.ts` with `SIMULATOR_ENABLED: "false"` and created `matches.spec.ts` covering match listing, cursor replay, invalid/overflow cursors (`400`), unknown match (`404`), admin/fan RBAC (`401`/`403`/`200`), outbox persistence, 1-over full-round rollover `seq` continuity, and competing-scheduler `Promise.all` race.
+- **Wave 4–5 Reviews & Fix**: Code Reviewer (Agent 10) **PASS**; Security Reviewer (Agent 9) caught unsafe/overflow string cursor handling in `parseSeqCursor` (`packages/database/src/client.ts`) → fixed to reject `> MAX_SAFE_SEQ` with `RangeError` (`400`) and added `"9007199254740992"` and `"99999999999999999999"` test cases.
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`8/8` suites, **`208/208` tests**: `54` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

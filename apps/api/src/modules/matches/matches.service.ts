@@ -1,0 +1,592 @@
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  type DeliveryInput,
+  type DismissalKind,
+  type ExtraType,
+  type InningsState,
+  applyDelivery,
+  computeCurrentRunRate,
+  createInnings,
+  formatOvers,
+  startSecondInnings,
+} from "@krikbuzz/cricket-engine";
+import {
+  type Prisma,
+  type PrismaClient,
+  matchRepository,
+  outboxRepository,
+  parseSeqCursor,
+  runInTransaction,
+  safeSeqToNumber,
+} from "@krikbuzz/database";
+import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import { PRISMA_CLIENT } from "../auth";
+import { generateDeliveryInput } from "./delivery-generator";
+import type {
+  AdvanceOptions,
+  AdvanceResult,
+  BallEventPayload,
+  MatchSummaryDto,
+} from "./matches.types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isInningsState(value: unknown): value is InningsState {
+  if (!isRecord(value)) return false;
+  return (
+    (value.inningsNo === 1 || value.inningsNo === 2) &&
+    typeof value.battingTeamId === "string" &&
+    typeof value.bowlingTeamId === "string" &&
+    typeof value.maxOvers === "number" &&
+    typeof value.maxWickets === "number" &&
+    (value.target === null || typeof value.target === "number") &&
+    typeof value.runs === "number" &&
+    typeof value.wickets === "number" &&
+    typeof value.legalBalls === "number" &&
+    typeof value.extrasTotal === "number" &&
+    isRecord(value.extrasBreakdown) &&
+    typeof value.currentOverRuns === "number" &&
+    typeof value.currentOverLegalBalls === "number" &&
+    typeof value.strikerId === "string" &&
+    typeof value.nonStrikerId === "string" &&
+    typeof value.bowlerId === "string" &&
+    typeof value.isFreeHit === "boolean" &&
+    (value.status === "active" || value.status === "completed") &&
+    isRecord(value.batters) &&
+    isRecord(value.bowlers) &&
+    isRecord(value.currentPartnership) &&
+    Array.isArray(value.completedOvers) &&
+    typeof value.deliveryCount === "number"
+  );
+}
+
+function toJsonValue(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+function ballNumberInOver(scoreLegalBalls: number, isLegal: boolean): number {
+  if (isLegal) {
+    if (scoreLegalBalls <= 0) return 0;
+    return ((scoreLegalBalls - 1) % 6) + 1;
+  }
+  return (scoreLegalBalls % 6) + 1;
+}
+
+function selectOpenersAndBowler(
+  battingPlayerIds: readonly string[],
+  bowlingPlayerIds: readonly string[],
+): { strikerId: string; nonStrikerId: string; bowlerId: string } {
+  const strikerId = battingPlayerIds[0];
+  const nonStrikerId = battingPlayerIds[1];
+  const bowlerId = bowlingPlayerIds[0];
+  if (!strikerId || !nonStrikerId || !bowlerId) {
+    throw new Error(
+      "Teams must have at least two batters and one bowler to initialize innings",
+    );
+  }
+  return { strikerId, nonStrikerId, bowlerId };
+}
+
+function toBallEventPayload(params: {
+  seq: bigint;
+  matchId: string;
+  roundNo: number;
+  inningsNo: number;
+  overNo: number;
+  batRuns: number;
+  extraRuns: number;
+  extraType: ExtraType | null;
+  isLegal: boolean;
+  isWicket: boolean;
+  dismissalKind: string | null;
+  scoreRuns: number;
+  scoreWickets: number;
+  scoreLegalBalls: number;
+  createdAt: Date;
+}): BallEventPayload {
+  return {
+    type: "ball",
+    seq: safeSeqToNumber(params.seq),
+    matchId: params.matchId,
+    roundNo: params.roundNo,
+    innings: params.inningsNo,
+    over: params.overNo,
+    ball: ballNumberInOver(params.scoreLegalBalls, params.isLegal),
+    batRuns: params.batRuns,
+    extraRuns: params.extraRuns,
+    extraType: params.extraType,
+    isLegal: params.isLegal,
+    isWicket: params.isWicket,
+    dismissalKind: params.dismissalKind,
+    score: {
+      runs: params.scoreRuns,
+      wickets: params.scoreWickets,
+      overs: formatOvers(params.scoreLegalBalls),
+      runRate: computeCurrentRunRate(params.scoreRuns, params.scoreLegalBalls),
+    },
+    createdAt: params.createdAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class MatchesService {
+  constructor(
+    @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(APP_ENV) private readonly env: AppEnvironment,
+  ) {}
+
+  async listMatches(): Promise<{ matches: MatchSummaryDto[] }> {
+    const rows = await this.prisma.match.findMany({
+      orderBy: { id: "asc" },
+      include: {
+        homeTeam: true,
+        awayTeam: true,
+        rounds: {
+          where: { status: "active" },
+          orderBy: { roundNo: "desc" },
+          take: 1,
+          include: {
+            innings: {
+              orderBy: { inningsNo: "desc" },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+
+    const matches: MatchSummaryDto[] = rows.map((match) => {
+      const activeRound = match.rounds[0] ?? null;
+      const latestInnings = activeRound?.innings[0] ?? null;
+
+      return {
+        id: match.id,
+        homeTeam: {
+          id: match.homeTeam.id,
+          name: match.homeTeam.name,
+          shortName: match.homeTeam.shortName,
+        },
+        awayTeam: {
+          id: match.awayTeam.id,
+          name: match.awayTeam.name,
+          shortName: match.awayTeam.shortName,
+        },
+        lastSeq: safeSeqToNumber(match.lastSeq),
+        roundNo: activeRound?.roundNo ?? null,
+        roundStatus: activeRound?.status ?? null,
+        innings: latestInnings
+          ? {
+              inningsNo: latestInnings.inningsNo,
+              battingTeamId: latestInnings.battingTeamId,
+              runs: latestInnings.runs,
+              wickets: latestInnings.wickets,
+              overs: formatOvers(latestInnings.legalBalls),
+              runRate: computeCurrentRunRate(
+                latestInnings.runs,
+                latestInnings.legalBalls,
+              ),
+              status: latestInnings.status,
+              target: latestInnings.target,
+            }
+          : null,
+      };
+    });
+
+    return { matches };
+  }
+
+  async getBallsSince(
+    matchId: string,
+    sinceRaw?: string,
+  ): Promise<{ balls: BallEventPayload[] }> {
+    let sinceSeq: bigint;
+    try {
+      sinceSeq = parseSeqCursor(sinceRaw ?? "0");
+    } catch {
+      throw new BadRequestException("Invalid since cursor");
+    }
+
+    const match = await matchRepository.findById(this.prisma, matchId);
+    if (!match) {
+      throw new NotFoundException("Match not found");
+    }
+
+    // Read all deliveries strictly after the cursor in ascending sequence order (no silent truncation).
+    const rows = await this.prisma.ball.findMany({
+      where: {
+        matchId,
+        seq: { gt: sinceSeq },
+      },
+      orderBy: { seq: "asc" },
+      include: {
+        over: {
+          select: {
+            overNo: true,
+            innings: {
+              select: {
+                inningsNo: true,
+                round: {
+                  select: {
+                    roundNo: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const balls: BallEventPayload[] = rows.map((row) =>
+      toBallEventPayload({
+        seq: row.seq,
+        matchId: row.matchId,
+        roundNo: row.over.innings.round.roundNo,
+        inningsNo: row.over.innings.inningsNo,
+        overNo: row.over.overNo,
+        batRuns: row.batRuns,
+        extraRuns: row.extraRuns,
+        extraType: row.extraType,
+        isLegal: row.isLegal,
+        isWicket: row.isWicket,
+        dismissalKind: row.dismissalKind,
+        scoreRuns: row.scoreRuns,
+        scoreWickets: row.scoreWickets,
+        scoreLegalBalls: row.scoreLegalBalls,
+        createdAt: row.createdAt,
+      }),
+    );
+
+    return { balls };
+  }
+
+  async advanceDelivery(
+    matchId: string,
+    options: AdvanceOptions = {},
+  ): Promise<AdvanceResult> {
+    const maxOvers = options.maxOvers ?? this.env.matchMaxOvers;
+
+    return runInTransaction(this.prisma, async (tx) => {
+      const match = await matchRepository.lockMatchForUpdate(tx, matchId);
+      if (!match) {
+        throw new NotFoundException("Match not found");
+      }
+
+      const now = new Date();
+      if (
+        options.enforceDueSlot &&
+        match.nextDueAt !== null &&
+        match.nextDueAt.getTime() > now.getTime()
+      ) {
+        return { advanced: false, reason: "not_due" } as const;
+      }
+
+      // Load active round, or initialize round 1 if none exists.
+      let round = await tx.matchRound.findFirst({
+        where: { matchId, status: "active" },
+        orderBy: { roundNo: "desc" },
+      });
+      if (!round) {
+        const latestRound = await tx.matchRound.findFirst({
+          where: { matchId },
+          orderBy: { roundNo: "desc" },
+        });
+        round = await tx.matchRound.create({
+          data: {
+            matchId,
+            roundNo: (latestRound?.roundNo ?? 0) + 1,
+            status: "active",
+            startedAt: now,
+          },
+        });
+      }
+
+      const [homePlayers, awayPlayers] = await Promise.all([
+        tx.player.findMany({
+          where: { teamId: match.homeTeamId },
+          orderBy: { id: "asc" },
+          select: { id: true },
+        }),
+        tx.player.findMany({
+          where: { teamId: match.awayTeamId },
+          orderBy: { id: "asc" },
+          select: { id: true },
+        }),
+      ]);
+      const homePlayerIds = homePlayers.map((p) => p.id);
+      const awayPlayerIds = awayPlayers.map((p) => p.id);
+
+      // Load active/pending innings, or create innings 1 for the round.
+      let innings = await tx.innings.findFirst({
+        where: { roundId: round.id, status: { in: ["active", "pending"] } },
+        orderBy: { inningsNo: "desc" },
+      });
+      if (!innings) {
+        const starters = selectOpenersAndBowler(homePlayerIds, awayPlayerIds);
+        const initialState = createInnings({
+          inningsNo: 1,
+          battingTeamId: match.homeTeamId,
+          bowlingTeamId: match.awayTeamId,
+          maxOvers,
+          ...starters,
+        });
+        innings = await tx.innings.create({
+          data: {
+            roundId: round.id,
+            inningsNo: 1,
+            battingTeamId: match.homeTeamId,
+            status: "active",
+            stateJson: toJsonValue(initialState),
+          },
+        });
+      }
+
+      const battingTeamId = innings.battingTeamId;
+      const bowlingTeamId =
+        battingTeamId === match.homeTeamId
+          ? match.awayTeamId
+          : match.homeTeamId;
+      const battingPlayerIds =
+        battingTeamId === match.homeTeamId ? homePlayerIds : awayPlayerIds;
+      const bowlingPlayerIds =
+        bowlingTeamId === match.homeTeamId ? homePlayerIds : awayPlayerIds;
+
+      let state: InningsState;
+      if (isInningsState(innings.stateJson)) {
+        state = innings.stateJson;
+      } else {
+        const starters = selectOpenersAndBowler(
+          battingPlayerIds,
+          bowlingPlayerIds,
+        );
+        state = createInnings({
+          inningsNo: innings.inningsNo === 2 ? 2 : 1,
+          battingTeamId,
+          bowlingTeamId,
+          maxOvers,
+          target: innings.inningsNo === 2 ? (innings.target ?? 1) : null,
+          ...starters,
+        });
+      }
+
+      // Load active/upcoming over, or create the current over row.
+      let over = await tx.over.findFirst({
+        where: {
+          inningsId: innings.id,
+          status: { in: ["active", "upcoming"] },
+        },
+        orderBy: { overNo: "asc" },
+      });
+      if (!over) {
+        const currentOverNo = Math.floor(state.legalBalls / 6) + 1;
+        over = await tx.over.create({
+          data: {
+            inningsId: innings.id,
+            overNo: currentOverNo,
+            status: "upcoming",
+          },
+        });
+      }
+
+      const delivery: DeliveryInput =
+        options.delivery ??
+        generateDeliveryInput(state, battingPlayerIds, bowlingPlayerIds);
+
+      const applied = applyDelivery(state, delivery);
+      const nextState = applied.state;
+      const nextSeq = match.lastSeq + 1n;
+
+      // Opening delivery (even if illegal wide/no-ball) starts and locks the over.
+      const overStartedAt = over.startedAt ?? now;
+      const overRuns = over.runs + applied.totalRuns;
+      const overLegalBalls = over.legalBalls + (applied.isLegal ? 1 : 0);
+      const shouldCloseOver = applied.overCompleted || applied.inningsCompleted;
+
+      await tx.ball.create({
+        data: {
+          matchId,
+          overId: over.id,
+          seq: nextSeq,
+          strikerId: state.strikerId,
+          nonStrikerId: state.nonStrikerId,
+          bowlerId: state.bowlerId,
+          dismissedPlayerId: applied.wicketRecorded
+            ? (delivery.dismissedPlayerId ?? state.strikerId)
+            : null,
+          batRuns: delivery.batRuns,
+          extraRuns: delivery.extraRuns,
+          extraType: delivery.extraType ?? null,
+          isLegal: applied.isLegal,
+          isWicket: applied.wicketRecorded,
+          dismissalKind: applied.wicketRecorded
+            ? ((delivery.dismissalKind ?? null) as DismissalKind | null)
+            : null,
+          scoreRuns: nextState.runs,
+          scoreWickets: nextState.wickets,
+          scoreLegalBalls: nextState.legalBalls,
+          createdAt: now,
+        },
+      });
+
+      await tx.over.update({
+        where: { id: over.id },
+        data: {
+          runs: overRuns,
+          legalBalls: overLegalBalls,
+          startedAt: overStartedAt,
+          status: shouldCloseOver ? "closed" : "active",
+          closedAt: shouldCloseOver ? now : null,
+        },
+      });
+
+      await tx.innings.update({
+        where: { id: innings.id },
+        data: {
+          runs: nextState.runs,
+          wickets: nextState.wickets,
+          legalBalls: nextState.legalBalls,
+          status: applied.inningsCompleted ? "completed" : "active",
+          stateJson: toJsonValue(nextState),
+        },
+      });
+
+      let roundRolledOver = false;
+
+      if (applied.overCompleted && !applied.inningsCompleted) {
+        await tx.over.create({
+          data: {
+            inningsId: innings.id,
+            overNo: over.overNo + 1,
+            status: "upcoming",
+          },
+        });
+      } else if (applied.inningsCompleted && innings.inningsNo === 1) {
+        const secondInningsStarters = selectOpenersAndBowler(
+          bowlingPlayerIds,
+          battingPlayerIds,
+        );
+        const secondInningsState = startSecondInnings(nextState, {
+          maxOvers,
+          ...secondInningsStarters,
+        });
+        const secondInnings = await tx.innings.create({
+          data: {
+            roundId: round.id,
+            inningsNo: 2,
+            battingTeamId: bowlingTeamId,
+            target: nextState.runs + 1,
+            status: "active",
+            stateJson: toJsonValue(secondInningsState),
+          },
+        });
+        await tx.over.create({
+          data: {
+            inningsId: secondInnings.id,
+            overNo: 1,
+            status: "upcoming",
+          },
+        });
+      } else if (applied.inningsCompleted && innings.inningsNo === 2) {
+        roundRolledOver = true;
+        await tx.matchRound.update({
+          where: { id: round.id },
+          data: {
+            status: "completed",
+            completedAt: now,
+            result: nextState.result?.summary ?? null,
+          },
+        });
+
+        const nextRound = await tx.matchRound.create({
+          data: {
+            matchId,
+            roundNo: round.roundNo + 1,
+            status: "active",
+            startedAt: now,
+          },
+        });
+        const nextRoundStarters = selectOpenersAndBowler(
+          homePlayerIds,
+          awayPlayerIds,
+        );
+        const nextRoundInningsState = createInnings({
+          inningsNo: 1,
+          battingTeamId: match.homeTeamId,
+          bowlingTeamId: match.awayTeamId,
+          maxOvers,
+          ...nextRoundStarters,
+        });
+        const nextRoundInnings = await tx.innings.create({
+          data: {
+            roundId: nextRound.id,
+            inningsNo: 1,
+            battingTeamId: match.homeTeamId,
+            status: "active",
+            stateJson: toJsonValue(nextRoundInningsState),
+          },
+        });
+        await tx.over.create({
+          data: {
+            inningsId: nextRoundInnings.id,
+            overNo: 1,
+            status: "upcoming",
+          },
+        });
+      }
+
+      // Preserve strictly increasing match sequence across rounds.
+      await tx.match.update({
+        where: { id: matchId },
+        data: {
+          lastSeq: nextSeq,
+          nextDueAt: new Date(now.getTime() + this.env.simulatorIntervalMs),
+        },
+      });
+
+      const ball = toBallEventPayload({
+        seq: nextSeq,
+        matchId,
+        roundNo: round.roundNo,
+        inningsNo: innings.inningsNo,
+        overNo: over.overNo,
+        batRuns: delivery.batRuns,
+        extraRuns: delivery.extraRuns,
+        extraType: delivery.extraType ?? null,
+        isLegal: applied.isLegal,
+        isWicket: applied.wicketRecorded,
+        dismissalKind: applied.wicketRecorded
+          ? (delivery.dismissalKind ?? null)
+          : null,
+        scoreRuns: nextState.runs,
+        scoreWickets: nextState.wickets,
+        scoreLegalBalls: nextState.legalBalls,
+        createdAt: now,
+      });
+
+      await outboxRepository.enqueue(tx, {
+        matchId,
+        eventId: `ball:${matchId}:${nextSeq.toString()}`,
+        eventType: "ball",
+        destination: "realtime",
+        payload: toJsonValue(ball),
+        nextAttemptAt: now,
+      });
+
+      return {
+        advanced: true,
+        ball,
+        roundNo: round.roundNo,
+        roundRolledOver,
+        inningsCompleted: applied.inningsCompleted,
+        overCompleted: applied.overCompleted,
+      } as const;
+    });
+  }
+}

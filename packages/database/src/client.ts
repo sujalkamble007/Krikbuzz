@@ -72,5 +72,11 @@ export function parseSeqCursor(raw: string | number): bigint {
     );
   }
 
-  return BigInt(raw);
+  const value = BigInt(raw);
+  if (value > MAX_SAFE_SEQ) {
+    throw new RangeError(
+      `Invalid sequence cursor string: "${raw}". Expected a safe non-negative integer <= ${MAX_SAFE_SEQ.toString()}.`,
+    );
+  }
+  return value;
 }

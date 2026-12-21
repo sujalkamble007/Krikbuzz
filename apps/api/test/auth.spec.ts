@@ -65,6 +65,7 @@ describe("Phase 3 Authentication and Authorization contract", () => {
       LOG_LEVEL: "silent",
       JWT_SECRET: TEST_JWT_SECRET,
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
+      SIMULATOR_ENABLED: "false",
     });
     await app.init();
   });
