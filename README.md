@@ -1,0 +1,32 @@
+# Krikbuzz Live
+
+A mobile-first cricket match centre built around one continuously running match, `demo`. Fans will follow each delivery, reconnect without losing balls, predict the next over, chat and ask questions about recorded play.
+
+**Phase 0 · Engineering baseline** · [Progress and approval status](docs/PROGRESS.md)
+
+This repository currently contains the design and its checks. The web app, API, simulator, worker and infrastructure are scheduled for later phases. There is no server to start yet.
+
+## Start here
+
+| If you want to… | Read |
+|---|---|
+| Understand the assignment, scoring and open questions | [Requirements](docs/REQUIREMENTS.md) |
+| Find a phase, its deliverables and exit criteria | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) |
+| Trace a delivery from the simulator to a reconnecting fan | [System design and diagrams](docs/architecture/SYSTEM_DESIGN.md) |
+| Check a URL, body, response or event example | [API contract](docs/api/API_CONTRACT.md) |
+| Review table relationships, locks and constraints | [Database design](docs/database/DATABASE_DESIGN.md) |
+| Understand why the system uses an outbox and replay | [Architecture decisions](docs/decisions/README.md) |
+| Reproduce verification or prepare a load test | [Testing guide](docs/testing/README.md) |
+| Continue development in a new session | [Engineering instructions](AGENTS.md) and [progress](docs/PROGRESS.md) |
+
+## Verify the baseline
+
+Run from the repository root with Python 3. No package installation is needed.
+
+```sh
+python3 docs/testing/verify_phase_0.py
+```
+
+Expect a `PASS` summary covering the documentation, 16 phases, diagrams, 10 HTTP operations, the WebSocket URL and JSON examples. In the original workspace, append `first` to compare the contract and database inventory with the supplied plan.
+
+The first implementation phase will set up pnpm, Turborepo, Next.js, NestJS, local PostgreSQL and Redis, CI and a routing test. It requires separate approval.
