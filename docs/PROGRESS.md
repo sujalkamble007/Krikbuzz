@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 13, engineering verification, security hardening and observability
+**Current phase** · 14, good-to-have (G2) and bonus features
 
-**Next action** · Phase 13 is complete, locally verified (**15/15 suites, 296/296 tests**, `format:check`, `lint`, `typecheck`, `build`), independently reviewed (**Security PASS, Code PASS**), and committed locally. Stop and wait for explicit approval before Phase 14 (optional bonus) or Phase 15 (production deployment).
+**Next action** · Phase 14 is complete, locally verified (**16/16 suites, 300/300 tests**, `format:check`, `lint`, `typecheck`, `build`), independently reviewed (Security **PASS**, Code Review blocking fixes applied & re-verified), and committed locally. Stop and wait for explicit approval before Phase 15 (production deployment & submission).
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -21,8 +21,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 10 | Commentary | Complete (`9dd6b77`, pushed) | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
 | 11 | Ask the Match | Complete (`b7abf28`, `1373281`, pushed) | 12 allow-listed intents, zero AI SQL, consistent DB snapshot, tie handling, prompt/SQL injection refusal, multi-key Groq failover, over-upsert & `qwen/qwen3.8-27b` fixes, 271/271 tests, Security & Code reviews PASS |
 | 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
-| 13 | Engineering verification | Complete, verified locally | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
-| 14 | Bonus features | Conditional | Mandatory suite passes before optional work |
+| 13 | Engineering verification | Complete (`59be517`, pushed) | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
+| 14 | Bonus features | Complete, verified locally | G2 `GET /api/matches/:id/summaries` (3 grounded highlights, `P2002` dedup), offline PWA (`manifest.webmanifest`, `icon.svg`, `sw.js`, cached scorecard), Voice Ask (Web Speech API mic + read-aloud), opt-in wicket notifications (deduped per `seq`), **300/300 tests** PASS, Security PASS & Code Review fixes verified |
 | 15 | Deployment and submission | Planned | Public contracts, access, mobile, load and rollback |
 
 ## Phase 0 · 21 December 2026
@@ -247,3 +247,17 @@ Pushed `f1b02fb`, `5c4d9df`, and `c8c0e95` to `origin/main` as authorized, then 
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`, Next.js 16.5.3 Turbopack) → **PASS**.
 - `pnpm test` → **PASS** (`15/15` suites, **`296/296` tests**: `142` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
 - Local 50×100 WS fan-out inside `realtime.spec.ts` → **`receipts=5000 p50=48ms p95=53ms max=59ms`**.
+
+## Phase 14 · Good-to-have (G2) & bonus features · 22 December 2026
+
+Pushed `59be517` to `origin/main` as authorized, then implemented Phase 14 concurrently with native subagents:
+
+- **Backend G2 Innings Summary (Agent 6, `apps/api/src/modules/ai/`)**: added `InningsSummaryService` and `InningsSummaryController` (`GET /api/matches/:id/summaries`) using the existing `innings_summaries` table (`UNIQUE (innings_id)` + `P2002` race handling), computing deterministic grounded summaries with **exact 3 highlights** from stored deliveries and `@krikbuzz/cricket-engine` helpers (`formatOvers`, `computeCurrentRunRate`).
+- **Frontend Bonus Features (Agent 3, `apps/web/`)**: added installable PWA (`manifest.webmanifest`, `icon.svg`, `sw.js` bypassing `/api/` and `/ws`, `pwa-register.tsx`, `layout.tsx` metadata/viewport); added Voice Ask the Match (`SpeechRecognition`/`webkitSpeechRecognition` mic + `speechSynthesis` Listen/Stop) in `ask-panel.tsx`; added offline `localStorage` scorecard caching + offline banner, opt-in `Notification` API wicket alerts (deduped per `seq`), and Scorecard innings summaries section in `match-centre.tsx`.
+- **QA Tests (Agent 7, `apps/api/test/innings-summary.spec.ts`)**: `404` unknown match, `0` completed innings, grounded `13/1` summary with 3 highlights, sequential & concurrent `Promise.all` idempotency (`COUNT(*) === 1`).
+- **Wave 4–5 Reviews & Fixes**: Security Reviewer (Agent 9) **PASS** (0 blockers). Code Reviewer (Agent 10) caught `parseSummaryItem` field mismatch (`inningsId`/`inningsNo` vs `id`/`innings`) in `match-centre.tsx` and missing `[matchId]` cleanup dependency in `ask-panel.tsx` → fixed both (plus `try/catch` around `speechSynthesis.cancel()` on cleanup) and re-verified `@krikbuzz/web` (`format:check`, `lint`, `typecheck`, `build`).
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`, Next.js 16.5.3 Turbopack) → **PASS**.
+- `pnpm test` → **PASS** (`16/16` suites, **`300/300` tests**: `146` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+- Local 50×100 WS fan-out inside `realtime.spec.ts` → **`receipts=5000 p50=42ms p95=74ms max=87ms`**.

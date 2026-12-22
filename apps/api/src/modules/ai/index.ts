@@ -40,3 +40,9 @@ export {
   normalizeGroqApiKeys,
 } from "./groq-client";
 export type { GroqCallOptions, GroqChatMessage } from "./groq-client";
+export { InningsSummaryController } from "./innings-summary.controller";
+export { InningsSummaryService } from "./innings-summary.service";
+export type {
+  InningsSummariesResponseDto,
+  InningsSummaryItemDto,
+} from "./innings-summary.service";

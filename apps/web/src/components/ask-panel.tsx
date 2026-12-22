@@ -1,11 +1,76 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import {
   AskApiError,
   MAX_ASK_QUESTION_LENGTH,
   askMatch,
 } from "../lib/ask-client";
+
+interface BrowserSpeechRecognitionAlternative {
+  readonly transcript: string;
+}
+
+interface BrowserSpeechRecognitionResult {
+  readonly 0: BrowserSpeechRecognitionAlternative;
+  readonly length: number;
+}
+
+interface BrowserSpeechRecognitionResultList {
+  readonly 0: BrowserSpeechRecognitionResult;
+  readonly length: number;
+}
+
+interface BrowserSpeechRecognitionEvent {
+  readonly results: BrowserSpeechRecognitionResultList;
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+};
+
+const NOOP_SUBSCRIBE = () => () => {};
+
+function getSpeechRecognitionConstructor(): BrowserSpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const speechWindow = window as SpeechWindow;
+  return (
+    speechWindow.SpeechRecognition ??
+    speechWindow.webkitSpeechRecognition ??
+    null
+  );
+}
+
+function getSpeechRecognitionSupported(): boolean {
+  return getSpeechRecognitionConstructor() !== null;
+}
+
+function getSpeechSynthesisSupported(): boolean {
+  return typeof window !== "undefined" && "speechSynthesis" in window;
+}
 
 export interface AskPanelProps {
   matchId: string;
@@ -43,21 +108,44 @@ function formatTimestamp(isoTimestamp: string): string {
 export function AskPanel({ matchId }: AskPanelProps) {
   const [question, setQuestion] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [entriesState, setEntriesState] = useState<{
     matchId: string;
     items: AskTranscriptEntry[];
   }>({ matchId, items: [] });
 
+  const canRecognizeSpeech = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    getSpeechRecognitionSupported,
+    () => false,
+  );
+  const canSpeak = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    getSpeechSynthesisSupported,
+    () => false,
+  );
+
   const abortRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const entryCounterRef = useRef(0);
 
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+      try {
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {
+        // Ignore speech synthesis cleanup errors in restricted browsers.
+      }
     };
-  }, []);
+  }, [matchId]);
 
   const entries = entriesState.matchId === matchId ? entriesState.items : [];
   const trimmedQuestion = question.trim();
@@ -140,6 +228,81 @@ export function AskPanel({ matchId }: AskPanelProps) {
     void submitQuestion(trimmedQuestion);
   };
 
+  const handleToggleVoiceInput = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const RecognitionCtor = getSpeechRecognitionConstructor();
+    if (!RecognitionCtor || submitting) {
+      return;
+    }
+
+    setError(null);
+    const recognition = new RecognitionCtor();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript =
+        event.results[0]?.[0]?.transcript
+          ?.trim()
+          .slice(0, MAX_ASK_QUESTION_LENGTH) ?? "";
+      if (transcript.length > 0) {
+        setQuestion(transcript);
+        void submitQuestion(transcript);
+      }
+    };
+
+    recognition.onerror = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      setListening(true);
+      recognition.start();
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+    }
+  };
+
+  const handleSpeakAnswer = (entryId: string, text: string) => {
+    if (!canSpeak) {
+      return;
+    }
+
+    try {
+      window.speechSynthesis.cancel();
+      if (speakingId === entryId) {
+        setSpeakingId(null);
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.onend = () => {
+        setSpeakingId((current) => (current === entryId ? null : current));
+      };
+      utterance.onerror = () => {
+        setSpeakingId((current) => (current === entryId ? null : current));
+      };
+      setSpeakingId(entryId);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setSpeakingId(null);
+    }
+  };
+
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
@@ -199,26 +362,60 @@ export function AskPanel({ matchId }: AskPanelProps) {
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
-          <input
-            ref={inputRef}
-            id="ask-question-input"
-            type="text"
-            value={question}
-            maxLength={MAX_ASK_QUESTION_LENGTH}
-            disabled={submitting}
-            onChange={(event) => {
-              setQuestion(event.target.value);
-              if (error) {
-                setError(null);
+          <div className="flex flex-1 gap-2">
+            <input
+              ref={inputRef}
+              id="ask-question-input"
+              type="text"
+              value={question}
+              maxLength={MAX_ASK_QUESTION_LENGTH}
+              disabled={submitting}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                if (error) {
+                  setError(null);
+                }
+              }}
+              placeholder="e.g., Who hit the most boundaries?"
+              aria-describedby={
+                error ? "ask-char-counter ask-error-banner" : "ask-char-counter"
               }
-            }}
-            placeholder="e.g., Who hit the most boundaries?"
-            aria-describedby={
-              error ? "ask-char-counter ask-error-banner" : "ask-char-counter"
-            }
-            autoComplete="off"
-            className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-          />
+              autoComplete="off"
+              className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            {canRecognizeSpeech && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleToggleVoiceInput}
+                aria-label={
+                  listening ? "Stop voice input" : "Ask with voice input"
+                }
+                aria-pressed={listening}
+                title={listening ? "Listening… tap to stop" : "Voice question"}
+                className={
+                  listening
+                    ? "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-rose-400/60 bg-rose-500/20 text-rose-200 transition-colors hover:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    : "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950 text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-400/10 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                }
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+              </button>
+            )}
+          </div>
           <button
             type="submit"
             disabled={submitting || trimmedQuestion.length === 0}
@@ -320,9 +517,42 @@ export function AskPanel({ matchId }: AskPanelProps) {
                     {entry.question}
                   </p>
                   <div className="mt-3 border-t border-slate-800/80 pt-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Verified answer
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        Verified answer
+                      </p>
+                      {canSpeak && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSpeakAnswer(entry.id, entry.answer)
+                          }
+                          aria-label={
+                            speakingId === entry.id
+                              ? "Stop reading answer"
+                              : "Listen to answer"
+                          }
+                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                        >
+                          <svg
+                            className="h-3.5 w-3.5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                          </svg>
+                          <span>
+                            {speakingId === entry.id ? "Stop" : "Listen"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
                       {entry.answer}
                     </p>

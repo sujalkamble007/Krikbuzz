@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
 import {
@@ -67,7 +68,178 @@ type LoadState =
   | { status: "loading" }
   | { status: "not_found" }
   | { status: "error"; message: string }
-  | { status: "ready"; match: MatchSummaryDto };
+  | { status: "ready"; match: MatchSummaryDto; fromCache?: boolean };
+
+interface ScorecardCacheSnapshot {
+  match: MatchSummaryDto;
+  balls: BallEventPayload[];
+}
+
+interface InningsSummaryDto {
+  id: string;
+  roundNo: number | null;
+  innings: number | null;
+  highlights: string[];
+  summaryText: string | null;
+}
+
+const NOOP_SUBSCRIBE = () => () => {};
+const MAX_CACHED_BALLS = 60;
+
+function getScorecardCacheKey(matchId: string): string {
+  return `krikbuzz:scorecard:${matchId}`;
+}
+
+function readScorecardCache(matchId: string): ScorecardCacheSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(getScorecardCacheKey(matchId));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const record = parsed as Record<string, unknown>;
+    if (typeof record.match !== "object" || record.match === null) return null;
+    const match = record.match as MatchSummaryDto;
+    if (typeof match.id !== "string" || match.id !== matchId) return null;
+    const cachedBalls = Array.isArray(record.balls)
+      ? record.balls.filter(isBallEventPayload)
+      : [];
+    return { match, balls: cachedBalls };
+  } catch {
+    return null;
+  }
+}
+
+function writeScorecardCache(
+  matchId: string,
+  match: MatchSummaryDto,
+  balls: BallEventPayload[],
+): void {
+  try {
+    const snapshot: ScorecardCacheSnapshot = {
+      match,
+      balls: balls.slice(-MAX_CACHED_BALLS),
+    };
+    window.localStorage.setItem(
+      getScorecardCacheKey(matchId),
+      JSON.stringify(snapshot),
+    );
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function subscribeOnlineStatus(onStoreChange: () => void): () => void {
+  window.addEventListener("online", onStoreChange);
+  window.addEventListener("offline", onStoreChange);
+  return () => {
+    window.removeEventListener("online", onStoreChange);
+    window.removeEventListener("offline", onStoreChange);
+  };
+}
+
+function getIsOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+function getNotificationsSupported(): boolean {
+  return typeof window !== "undefined" && "Notification" in window;
+}
+
+function parseSummaryItem(
+  value: unknown,
+  index: number,
+): InningsSummaryDto | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const roundNo =
+    typeof record.roundNo === "number" && Number.isFinite(record.roundNo)
+      ? record.roundNo
+      : typeof record.round_no === "number" && Number.isFinite(record.round_no)
+        ? record.round_no
+        : null;
+  const innings =
+    typeof record.inningsNo === "number" && Number.isFinite(record.inningsNo)
+      ? record.inningsNo
+      : typeof record.innings === "number" && Number.isFinite(record.innings)
+        ? record.innings
+        : null;
+
+  const rawHighlights = Array.isArray(record.highlights)
+    ? record.highlights
+    : Array.isArray(record.bullets)
+      ? record.bullets
+      : [];
+  const highlights = rawHighlights
+    .filter(
+      (item): item is string =>
+        typeof item === "string" && item.trim().length > 0,
+    )
+    .map((item) => item.trim());
+
+  const summaryText =
+    typeof record.summary === "string" && record.summary.trim().length > 0
+      ? record.summary.trim()
+      : typeof record.text === "string" && record.text.trim().length > 0
+        ? record.text.trim()
+        : null;
+
+  if (highlights.length === 0 && !summaryText) {
+    return null;
+  }
+
+  const id =
+    typeof record.inningsId === "string" && record.inningsId.length > 0
+      ? record.inningsId
+      : typeof record.id === "string" && record.id.length > 0
+        ? record.id
+        : `${roundNo ?? "x"}-${innings ?? "x"}-${index}`;
+
+  return { id, roundNo, innings, highlights, summaryText };
+}
+
+async function fetchInningsSummaries(
+  matchId: string,
+  signal?: AbortSignal,
+): Promise<InningsSummaryDto[]> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `/api/matches/${encodeURIComponent(matchId)}/summaries`,
+      {
+        method: "GET",
+        cache: "no-store",
+        signal,
+      },
+    );
+  } catch {
+    return [];
+  }
+
+  if (!response.ok) {
+    return [];
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    return [];
+  }
+
+  const rawList = Array.isArray(data)
+    ? data
+    : typeof data === "object" && data !== null
+      ? Array.isArray((data as Record<string, unknown>).summaries)
+        ? ((data as Record<string, unknown>).summaries as unknown[])
+        : Array.isArray((data as Record<string, unknown>).items)
+          ? ((data as Record<string, unknown>).items as unknown[])
+          : []
+      : [];
+
+  return rawList
+    .map((item, index) => parseSummaryItem(item, index))
+    .filter((item): item is InningsSummaryDto => item !== null);
+}
 
 function buildAriaAnnouncement(
   ball: BallEventPayload,
@@ -123,83 +295,136 @@ function MatchCentreSkeleton() {
 
 function ScorecardTable({
   overGroups,
+  summaries,
 }: {
   overGroups: ReturnType<typeof groupBallsByOver>;
+  summaries: InningsSummaryDto[];
 }) {
+  const summariesSection =
+    summaries.length > 0 ? (
+      <section className="rounded-2xl border border-emerald-400/25 bg-slate-900/90 p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-100">
+            Innings Summaries (3 Highlights)
+          </h2>
+          <span className="text-xs text-emerald-300">Grounded recap</span>
+        </div>
+        <div className="mt-3 space-y-3">
+          {summaries.map((item) => {
+            const labelParts: string[] = [];
+            if (item.roundNo !== null) labelParts.push(`Round ${item.roundNo}`);
+            if (item.innings !== null)
+              labelParts.push(`Innings ${item.innings}`);
+            const label =
+              labelParts.length > 0 ? labelParts.join(" · ") : "Innings recap";
+            return (
+              <article
+                key={item.id}
+                className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                  {label}
+                </p>
+                {item.highlights.length > 0 ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-200">
+                    {item.highlights.slice(0, 3).map((highlight, idx) => (
+                      <li key={`${item.id}-${idx}`}>{highlight}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  item.summaryText && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                      {item.summaryText}
+                    </p>
+                  )
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
   if (overGroups.length === 0) {
     return (
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center">
-        <h2 className="text-base font-semibold text-slate-100">
-          Over-by-over summary
-        </h2>
-        <p className="mt-2 text-sm text-slate-300">
-          Scorecard populates after the first delivery is recorded.
-        </p>
-      </section>
+      <div className="space-y-4">
+        {summariesSection}
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center">
+          <h2 className="text-base font-semibold text-slate-100">
+            Over-by-over summary
+          </h2>
+          <p className="mt-2 text-sm text-slate-300">
+            Scorecard populates after the first delivery is recorded.
+          </p>
+        </section>
+      </div>
     );
   }
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-100">
-          Over-by-over summary
-        </h2>
-        <p className="text-xs text-slate-400">
-          Derived strictly from recorded deliveries
-        </p>
-      </div>
+    <div className="space-y-4">
+      {summariesSection}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-100">
+            Over-by-over summary
+          </h2>
+          <p className="text-xs text-slate-400">
+            Derived strictly from recorded deliveries
+          </p>
+        </div>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[320px] border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-400">
-              <th scope="col" className="py-2.5 pr-3">
-                Round
-              </th>
-              <th scope="col" className="px-3 py-2.5">
-                Innings
-              </th>
-              <th scope="col" className="px-3 py-2.5">
-                Over
-              </th>
-              <th scope="col" className="px-3 py-2.5 text-right">
-                Runs
-              </th>
-              <th scope="col" className="px-3 py-2.5 text-right">
-                Wickets
-              </th>
-              <th scope="col" className="py-2.5 pl-3 text-right">
-                Deliveries
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/80 tabular-nums text-slate-200">
-            {overGroups.map((group) => (
-              <tr
-                key={`${group.roundNo}:${group.innings}:${group.over}`}
-                className="hover:bg-slate-800/40"
-              >
-                <td className="py-2.5 pr-3 font-medium text-slate-100">
-                  {group.roundNo}
-                </td>
-                <td className="px-3 py-2.5">{group.innings}</td>
-                <td className="px-3 py-2.5">{group.over}</td>
-                <td className="px-3 py-2.5 text-right font-semibold text-emerald-300">
-                  {group.totalRuns}
-                </td>
-                <td className="px-3 py-2.5 text-right text-rose-300">
-                  {group.wickets}
-                </td>
-                <td className="py-2.5 pl-3 text-right text-slate-300">
-                  {group.balls.length}
-                </td>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[320px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <th scope="col" className="py-2.5 pr-3">
+                  Round
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Innings
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Over
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-right">
+                  Runs
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-right">
+                  Wickets
+                </th>
+                <th scope="col" className="py-2.5 pl-3 text-right">
+                  Deliveries
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+            </thead>
+            <tbody className="divide-y divide-slate-800/80 tabular-nums text-slate-200">
+              {overGroups.map((group) => (
+                <tr
+                  key={`${group.roundNo}:${group.innings}:${group.over}`}
+                  className="hover:bg-slate-800/40"
+                >
+                  <td className="py-2.5 pr-3 font-medium text-slate-100">
+                    {group.roundNo}
+                  </td>
+                  <td className="px-3 py-2.5">{group.innings}</td>
+                  <td className="px-3 py-2.5">{group.over}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold text-emerald-300">
+                    {group.totalRuns}
+                  </td>
+                  <td className="px-3 py-2.5 text-right text-rose-300">
+                    {group.wickets}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right text-slate-300">
+                    {group.balls.length}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -231,6 +456,22 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [simulateError, setSimulateError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [prevMatchId, setPrevMatchId] = useState(matchId);
+  const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState(false);
+  const [summariesState, setSummariesState] = useState<{
+    matchId: string;
+    items: InningsSummaryDto[];
+  }>({ matchId, items: [] });
+
+  const isOffline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getIsOffline,
+    () => false,
+  );
+  const notificationsSupported = useSyncExternalStore(
+    NOOP_SUBSCRIBE,
+    getNotificationsSupported,
+    () => false,
+  );
 
   if (prevMatchId !== matchId) {
     setPrevMatchId(matchId);
@@ -244,35 +485,64 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
   const chatMapRef = useRef<Map<string, ChatMessageDto>>(new Map());
   const highestSeqRef = useRef(0);
+  const notifiedWicketsRef = useRef<Set<number>>(new Set());
+  const wicketAlertsEnabledRef = useRef(false);
   const wsClientRef = useRef<MatchSocketClient | null>(null);
   const tabRefs = useRef<Partial<Record<MatchTabId, HTMLButtonElement | null>>>(
     {},
   );
 
-  const ingestBall = useCallback((ball: BallEventPayload) => {
-    const map = ballsMapRef.current;
-    if (map.has(ball.seq)) {
-      return;
-    }
+  useEffect(() => {
+    wicketAlertsEnabledRef.current = wicketAlertsEnabled;
+  }, [wicketAlertsEnabled]);
 
-    const previousHighestBall =
-      highestSeqRef.current > 0
-        ? (map.get(highestSeqRef.current) ?? null)
-        : null;
-
-    map.set(ball.seq, ball);
-
-    if (ball.seq > highestSeqRef.current) {
-      highestSeqRef.current = ball.seq;
-      const announcement = buildAriaAnnouncement(ball, previousHighestBall);
-      if (announcement) {
-        setLiveAnnouncement(announcement);
+  const ingestBall = useCallback(
+    (ball: BallEventPayload) => {
+      const map = ballsMapRef.current;
+      if (map.has(ball.seq)) {
+        return;
       }
-    }
 
-    const sorted = [...map.values()].sort((a, b) => a.seq - b.seq);
-    setBalls(sorted);
-  }, []);
+      const previousHighestBall =
+        highestSeqRef.current > 0
+          ? (map.get(highestSeqRef.current) ?? null)
+          : null;
+
+      map.set(ball.seq, ball);
+
+      if (ball.seq > highestSeqRef.current) {
+        highestSeqRef.current = ball.seq;
+        const announcement = buildAriaAnnouncement(ball, previousHighestBall);
+        if (announcement) {
+          setLiveAnnouncement(announcement);
+        }
+
+        if (
+          ball.isWicket &&
+          wicketAlertsEnabledRef.current &&
+          !notifiedWicketsRef.current.has(ball.seq) &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          notifiedWicketsRef.current.add(ball.seq);
+          try {
+            new Notification(`WICKET! ${describeBall(ball)}`, {
+              body: `${formatOverBallLabel(ball)} · Score ${ball.score.runs}/${ball.score.wickets}`,
+              icon: "/icon.svg",
+              tag: `wicket-${matchId}-${ball.seq}`,
+            });
+          } catch {
+            // Ignore notification errors in restricted browser contexts.
+          }
+        }
+      }
+
+      const sorted = [...map.values()].sort((a, b) => a.seq - b.seq);
+      setBalls(sorted);
+    },
+    [matchId],
+  );
 
   const ingestChatMessage = useCallback(
     (message: ChatMessageDto) => {
@@ -308,6 +578,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     const controller = new AbortController();
     ballsMapRef.current.clear();
     chatMapRef.current.clear();
+    notifiedWicketsRef.current.clear();
     highestSeqRef.current = 0;
 
     void fetchMatches(controller.signal)
@@ -318,10 +589,28 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           setLoadState({ status: "not_found" });
           return;
         }
-        setLoadState({ status: "ready", match: found });
+        setLoadState({ status: "ready", match: found, fromCache: false });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        const cached = readScorecardCache(matchId);
+        if (cached) {
+          for (const cachedBall of cached.balls) {
+            ballsMapRef.current.set(cachedBall.seq, cachedBall);
+            if (cachedBall.seq > highestSeqRef.current) {
+              highestSeqRef.current = cachedBall.seq;
+            }
+          }
+          setBalls(
+            [...ballsMapRef.current.values()].sort((a, b) => a.seq - b.seq),
+          );
+          setLoadState({
+            status: "ready",
+            match: cached.match,
+            fromCache: true,
+          });
+          return;
+        }
         const message =
           error instanceof MatchesApiError
             ? error.message
@@ -490,6 +779,34 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
   const latestBall =
     balls.length > 0 ? (balls[balls.length - 1] ?? null) : null;
+  const inningsKey = latestBall
+    ? `${latestBall.roundNo}:${latestBall.innings}`
+    : "none";
+
+  // Persist lightweight scorecard snapshot for offline viewing.
+  useEffect(() => {
+    if (loadState.status !== "ready" || loadState.fromCache) {
+      return;
+    }
+    writeScorecardCache(matchId, loadState.match, balls);
+  }, [matchId, loadState, balls]);
+
+  // Fetch grounded innings summaries on load and whenever a new innings/round begins.
+  useEffect(() => {
+    if (!matchReady) {
+      return;
+    }
+    const controller = new AbortController();
+
+    void fetchInningsSummaries(matchId, controller.signal).then((items) => {
+      if (controller.signal.aborted) return;
+      setSummariesState({ matchId, items });
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [matchId, matchReady, inningsKey]);
 
   const recentBalls = useMemo(() => {
     if (balls.length <= 12) return [...balls].reverse();
@@ -498,10 +815,45 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
   const overGroups = useMemo(() => groupBallsByOver(balls), [balls]);
 
+  const inningsSummaries = useMemo(
+    () => (summariesState.matchId === matchId ? summariesState.items : []),
+    [summariesState, matchId],
+  );
+
   const commentaryBySeq = useMemo(
     () => (commentaryState.matchId === matchId ? commentaryState.entries : {}),
     [commentaryState, matchId],
   );
+
+  const handleToggleWicketAlerts = useCallback(async () => {
+    if (!notificationsSupported) {
+      return;
+    }
+
+    if (wicketAlertsEnabled) {
+      setWicketAlertsEnabled(false);
+      return;
+    }
+
+    let permission = Notification.permission;
+    if (permission === "default") {
+      try {
+        permission = await Notification.requestPermission();
+      } catch {
+        permission = "denied";
+      }
+    }
+
+    if (permission === "granted") {
+      // Seed already-seen wickets so enabling alerts mid-match only notifies new wickets.
+      for (const ball of ballsMapRef.current.values()) {
+        if (ball.isWicket) {
+          notifiedWicketsRef.current.add(ball.seq);
+        }
+      }
+      setWicketAlertsEnabled(true);
+    }
+  }, [notificationsSupported, wicketAlertsEnabled]);
 
   const handleReconnect = useCallback(() => {
     wsClientRef.current?.reconnect();
@@ -610,6 +962,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
   return (
     <div className="space-y-5">
+      {(isOffline || loadState.fromCache) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-sm font-medium text-amber-200"
+        >
+          Offline mode — showing cached scorecard.
+        </div>
+      )}
+
       <ScoreboardHeader
         match={loadState.match}
         latestBall={latestBall}
@@ -623,6 +985,40 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         }}
         onReconnect={handleReconnect}
       />
+
+      {notificationsSupported && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              void handleToggleWicketAlerts();
+            }}
+            aria-pressed={wicketAlertsEnabled}
+            className={
+              wicketAlertsEnabled
+                ? "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-400/15 px-3.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                : "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            }
+          >
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            <span>
+              {wicketAlertsEnabled ? "Wicket alerts on" : "Wicket alerts"}
+            </span>
+          </button>
+        </div>
+      )}
 
       <div
         className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/80 p-1"
@@ -670,7 +1066,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           <BallFeed groups={overGroups} commentaryBySeq={commentaryBySeq} />
         )}
         {activeTab === "scorecard" && (
-          <ScorecardTable overGroups={overGroups} />
+          <ScorecardTable
+            overGroups={overGroups}
+            summaries={inningsSummaries}
+          />
         )}
         {activeTab === "predictions" && (
           <PredictionsPanel

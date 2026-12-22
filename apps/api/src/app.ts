@@ -30,6 +30,8 @@ import {
   GroqCommentaryGenerator,
   GroqIntentClassifier,
   INTENT_CLASSIFIER,
+  InningsSummaryController,
+  InningsSummaryService,
   type IntentClassifier,
 } from "./modules/ai";
 import {
@@ -192,6 +194,7 @@ class AppModule {
         PredictionsController,
         ChatController,
         CommentaryController,
+        InningsSummaryController,
         AskController,
       ],
       providers: [
@@ -217,6 +220,7 @@ class AppModule {
         RealtimeHubService,
         CommentaryService,
         CommentaryQueueService,
+        InningsSummaryService,
         AskService,
         MatchSimulatorService,
       ],

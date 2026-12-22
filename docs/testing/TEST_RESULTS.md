@@ -1,6 +1,6 @@
 # Test results
 
-**Current phase:** 13 (Engineering verification, security hardening & observability — locally verified).
+**Current phase:** 14 (Good-to-have G2 & bonus features — locally verified).
 
 ## Status legend
 
@@ -10,6 +10,23 @@
 | **Pending** | Defined in [TEST_STRATEGY.md](TEST_STRATEGY.md) for a future phase; has **not** been executed yet. |
 | **Not Applicable** | Does not apply to the current phase or scope. |
 | **Blocked** | Cannot execute due to an external dependency, missing approval, or unresolved prerequisite. |
+
+## Phase 14 · Full monorepo verification summary (22 December 2026)
+
+| Suite / command | Status | Verified result |
+|---|---|---|
+| `pnpm format:check` | **Verified** | Exit 0 — all matched files Prettier-formatted |
+| `pnpm lint` | **Verified** | Exit 0 — `4/4` packages pass |
+| `pnpm typecheck` | **Verified** | Exit 0 — `6/6` tasks pass |
+| `pnpm test` (`@krikbuzz/cricket-engine`) | **Verified** | `2/2` suites, **`128/128`** tests (100% stmt/fn/line, 96.81% branch) |
+| `pnpm test` (`@krikbuzz/database`) | **Verified** | `2/2` suites, **`26/26`** live PostgreSQL 17 integration/concurrency tests |
+| `pnpm test` (`@krikbuzz/api`) | **Verified** | `12/12` suites, **`146/146`** tests (incl. `innings-summary.spec.ts`, `hardening.spec.ts`, `distributed-realtime.spec.ts`, `ask.spec.ts`, `commentary.spec.ts`, `chat.spec.ts`, `predictions.spec.ts`, `matches.spec.ts`, `auth.spec.ts`, `realtime.spec.ts`, `health.spec.ts`, `config.spec.ts`) |
+| `python3 docs/testing/verify_phase_0.py` | **Verified** | `PASS: 24 documents, 16 phases, 19 diagrams, 10 HTTP operations, WebSocket URL, 11 JSON examples` |
+| `pnpm build` | **Verified** | Exit 0 — `4/4` packages (incl. Next.js 16.5.3 Turbopack) |
+| Local 50-client × 100-delivery WS load (`realtime.spec.ts`) | **Verified** | `receipts=5000 p50=42ms p95=74ms max=87ms` (`0` missing/dup/reordered) |
+| Deployed 50-client WSS load test | **Pending** | Awaits production hosting authorization (Phase 15) |
+
+Total verified tests: **16/16 Jest suites, 300/300 tests** + `verify_phase_0.py`.
 
 ## Phase 13 · Full monorepo verification summary (22 December 2026)
 
