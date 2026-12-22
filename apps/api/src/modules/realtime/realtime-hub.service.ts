@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   type OnModuleDestroy,
+  type OnModuleInit,
 } from "@nestjs/common";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
@@ -13,6 +14,10 @@ import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { MatchesService } from "../matches/matches.service";
 import type { BallEventPayload } from "../matches/matches.types";
 import type { RealtimeClientState, RealtimeHubStats } from "./realtime.types";
+import {
+  type PubSubEnvelope,
+  RedisPubSubBusService,
+} from "./redis-pubsub-bus.service";
 
 const MATCH_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024;
@@ -31,7 +36,7 @@ interface ConnectedClient {
 }
 
 @Injectable()
-export class RealtimeHubService implements OnModuleDestroy {
+export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RealtimeHubService.name);
   private readonly wss = new WebSocketServer({
     noServer: true,
@@ -45,7 +50,26 @@ export class RealtimeHubService implements OnModuleDestroy {
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnvironment,
     private readonly matches: MatchesService,
+    private readonly pubsubBus: RedisPubSubBusService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.pubsubBus.start((envelope: PubSubEnvelope) => {
+      if (envelope.kind === "ball") {
+        this.deliverBallLocal(envelope.matchId, envelope.payload);
+      } else {
+        this.deliverEventLocal(envelope.matchId, envelope.payload);
+      }
+    });
+  }
+
+  getInstanceId(): string {
+    return this.pubsubBus.getInstanceId();
+  }
+
+  isPubSubReady(): boolean {
+    return this.pubsubBus.isReady();
+  }
 
   attach(server: Server): void {
     if (this.server === server) {
@@ -73,6 +97,23 @@ export class RealtimeHubService implements OnModuleDestroy {
   }
 
   broadcastBall(matchId: string, ball: BallEventPayload): void {
+    this.deliverBallLocal(matchId, ball);
+    void this.pubsubBus.publishBall(matchId, ball);
+  }
+
+  /**
+   * Fan out non-ball events (such as leaderboard updates) to live clients only.
+   * Does not touch replay buffers or ball sequence cursors.
+   */
+  broadcastEvent(
+    matchId: string,
+    event: { type: string; [key: string]: unknown },
+  ): void {
+    this.deliverEventLocal(matchId, event);
+    void this.pubsubBus.publishEvent(matchId, event);
+  }
+
+  private deliverBallLocal(matchId: string, ball: BallEventPayload): void {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) {
       return;
@@ -103,11 +144,7 @@ export class RealtimeHubService implements OnModuleDestroy {
     }
   }
 
-  /**
-   * Fan out non-ball events (such as leaderboard updates) to live clients only.
-   * Does not touch replay buffers or ball sequence cursors.
-   */
-  broadcastEvent(
+  private deliverEventLocal(
     matchId: string,
     event: { type: string; [key: string]: unknown },
   ): void {

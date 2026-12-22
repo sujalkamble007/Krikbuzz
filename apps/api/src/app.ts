@@ -64,7 +64,7 @@ import {
   PredictionsController,
   PredictionsService,
 } from "./modules/predictions";
-import { RealtimeHubService } from "./modules/realtime";
+import { RealtimeHubService, RedisPubSubBusService } from "./modules/realtime";
 
 export interface ApplicationOverrides {
   prisma?: PrismaClient;
@@ -105,17 +105,17 @@ class AppModule {
     const moderationProvider =
       overrides?.moderationProvider ??
       (env.groqApiKeys.length > 0
-        ? new GroqModerationProvider(env.groqApiKeys, env.groqModel)
+        ? new GroqModerationProvider(env.groqApiKeys, env.groqModerationModel)
         : new RuleBasedModerationProvider());
     const commentaryGenerator =
       overrides?.commentaryGenerator ??
       (env.groqApiKeys.length > 0
-        ? new GroqCommentaryGenerator(env.groqApiKeys, env.groqModel)
+        ? new GroqCommentaryGenerator(env.groqApiKeys, env.groqCommentaryModel)
         : new FactualCommentaryGenerator());
     const intentClassifier =
       overrides?.intentClassifier ??
       (env.groqApiKeys.length > 0
-        ? new GroqIntentClassifier(env.groqApiKeys, env.groqModel)
+        ? new GroqIntentClassifier(env.groqApiKeys, env.groqAskModel)
         : new DeterministicIntentClassifier());
     const chatRateLimiterProvider = overrides?.chatRateLimiter
       ? { provide: CHAT_RATE_LIMITER, useValue: overrides.chatRateLimiter }
@@ -211,6 +211,7 @@ class AppModule {
         MatchesService,
         PredictionsService,
         ChatService,
+        RedisPubSubBusService,
         RealtimeHubService,
         CommentaryService,
         CommentaryQueueService,

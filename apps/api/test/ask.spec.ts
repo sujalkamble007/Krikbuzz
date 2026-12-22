@@ -557,6 +557,17 @@ async function seedActiveChaseFixture(pool: Pool): Promise<SeededTeamsFixture> {
     inn2Id,
   ]);
 
+  await pool.query("UPDATE innings SET state_json = $1::jsonb WHERE id = $2", [
+    JSON.stringify({
+      currentPartnership: {
+        runs: 15,
+        balls: 6,
+        batters: [kabir, rohanM],
+      },
+    }),
+    inn2Id,
+  ]);
+
   await pool.query("UPDATE matches SET last_seq = 21 WHERE id = $1", [
     fixture.matchId,
   ]);
@@ -857,6 +868,7 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
       SIMULATOR_ENABLED: "false",
       COMMENTARY_WORKER_ENABLED: "false",
+      REDIS_PUBSUB_ENABLED: "false",
     });
     await app.init();
 

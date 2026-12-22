@@ -67,6 +67,7 @@ describe("Phase 3 Authentication and Authorization contract", () => {
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
       SIMULATOR_ENABLED: "false",
       COMMENTARY_WORKER_ENABLED: "false",
+      REDIS_PUBSUB_ENABLED: "false",
     });
     await app.init();
   });

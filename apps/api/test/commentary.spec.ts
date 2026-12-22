@@ -510,6 +510,7 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
           ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
           SIMULATOR_ENABLED: "false",
           COMMENTARY_WORKER_ENABLED: "false",
+          REDIS_PUBSUB_ENABLED: "false",
         },
         {
           commentaryGenerator,

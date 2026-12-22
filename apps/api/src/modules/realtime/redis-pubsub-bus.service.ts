@@ -1,0 +1,244 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+} from "@nestjs/common";
+import Redis from "ioredis";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import type { BallEventPayload } from "../matches/matches.types";
+
+export const REDIS_PUBSUB_CHANNEL = "krikbuzz:match:events";
+
+const ballEventScoreSchema = z.object({
+  runs: z.number(),
+  wickets: z.number(),
+  overs: z.string(),
+  runRate: z.number().nullable(),
+});
+
+const ballEventPayloadSchema = z.object({
+  type: z.literal("ball"),
+  seq: z.number(),
+  matchId: z.string().min(1),
+  roundNo: z.number(),
+  innings: z.number(),
+  over: z.number(),
+  ball: z.number(),
+  batRuns: z.number(),
+  extraRuns: z.number(),
+  extraType: z.enum(["wide", "no_ball", "bye", "leg_bye"]).nullable(),
+  isLegal: z.boolean(),
+  isWicket: z.boolean(),
+  dismissalKind: z.string().nullable(),
+  score: ballEventScoreSchema,
+  createdAt: z.string(),
+});
+
+const genericEventPayloadSchema = z
+  .object({
+    type: z.string().min(1),
+  })
+  .passthrough();
+
+export const pubSubEnvelopeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    instanceId: z.string().min(1),
+    kind: z.literal("ball"),
+    matchId: z.string().min(1),
+    payload: ballEventPayloadSchema,
+  }),
+  z.object({
+    instanceId: z.string().min(1),
+    kind: z.literal("event"),
+    matchId: z.string().min(1),
+    payload: genericEventPayloadSchema,
+  }),
+]);
+
+export type PubSubEnvelope =
+  | {
+      instanceId: string;
+      kind: "ball";
+      matchId: string;
+      payload: BallEventPayload;
+    }
+  | {
+      instanceId: string;
+      kind: "event";
+      matchId: string;
+      payload: { type: string; [key: string]: unknown };
+    };
+
+@Injectable()
+export class RedisPubSubBusService implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisPubSubBusService.name);
+  private readonly instanceId = randomUUID();
+  private readonly enabled: boolean;
+  private readonly publisher: Redis;
+  private readonly subscriber: Redis;
+  private started = false;
+  private subscribed = false;
+  private destroyed = false;
+
+  constructor(@Inject(APP_ENV) env: AppEnvironment) {
+    this.enabled = env.redisPubSubEnabled;
+
+    const options = {
+      lazyConnect: true,
+      connectTimeout: 2000,
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    };
+
+    this.publisher = new Redis(env.redisUrl, options);
+    this.subscriber = new Redis(env.redisUrl, options);
+
+    // Prevent unhandled 'error' events from crashing the process or leaking Redis URLs.
+    this.publisher.on("error", () => {});
+    this.subscriber.on("error", () => {});
+    this.subscriber.on("close", () => {
+      this.subscribed = false;
+    });
+    this.subscriber.on("end", () => {
+      this.subscribed = false;
+    });
+  }
+
+  getInstanceId(): string {
+    return this.instanceId;
+  }
+
+  isReady(): boolean {
+    return (
+      this.enabled &&
+      !this.destroyed &&
+      this.subscribed &&
+      this.subscriber.status === "ready"
+    );
+  }
+
+  async start(onMessage: (envelope: PubSubEnvelope) => void): Promise<void> {
+    if (!this.enabled || this.started || this.destroyed) {
+      return;
+    }
+    this.started = true;
+
+    this.subscriber.on("message", (channel: string, rawMessage: string) => {
+      if (channel !== REDIS_PUBSUB_CHANNEL) {
+        return;
+      }
+
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawMessage);
+      } catch {
+        this.logger.warn("Ignored malformed JSON on Redis Pub/Sub channel");
+        return;
+      }
+
+      const validated = pubSubEnvelopeSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        this.logger.warn(
+          "Ignored invalid envelope schema on Redis Pub/Sub channel",
+        );
+        return;
+      }
+
+      const envelope = validated.data as PubSubEnvelope;
+
+      // Ignore self-published messages to prevent echo duplicates.
+      if (envelope.instanceId === this.instanceId) {
+        return;
+      }
+
+      onMessage(envelope);
+    });
+
+    try {
+      if (this.subscriber.status === "wait") {
+        await this.subscriber.connect();
+      }
+      await this.subscriber.subscribe(REDIS_PUBSUB_CHANNEL);
+      this.subscribed = true;
+    } catch {
+      this.subscribed = false;
+      this.logger.warn(
+        "Redis Pub/Sub subscriber unavailable; continuing with local delivery only",
+      );
+    }
+  }
+
+  async publishBall(matchId: string, payload: BallEventPayload): Promise<void> {
+    await this.publishEnvelope({
+      instanceId: this.instanceId,
+      kind: "ball",
+      matchId,
+      payload,
+    });
+  }
+
+  async publishEvent(
+    matchId: string,
+    payload: { type: string; [key: string]: unknown },
+  ): Promise<void> {
+    await this.publishEnvelope({
+      instanceId: this.instanceId,
+      kind: "event",
+      matchId,
+      payload,
+    });
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.destroyed = true;
+    this.subscribed = false;
+
+    if (this.subscriber.status !== "end" && this.subscriber.status !== "wait") {
+      try {
+        await this.subscriber.unsubscribe(REDIS_PUBSUB_CHANNEL);
+      } catch {
+        // Ignore unsubscribe errors during shutdown.
+      }
+    }
+
+    await Promise.all([
+      this.closeClient(this.subscriber),
+      this.closeClient(this.publisher),
+    ]);
+  }
+
+  private async publishEnvelope(envelope: PubSubEnvelope): Promise<void> {
+    if (!this.enabled || this.destroyed) {
+      return;
+    }
+
+    try {
+      if (this.publisher.status === "wait") {
+        await this.publisher.connect();
+      }
+      await this.publisher.publish(
+        REDIS_PUBSUB_CHANNEL,
+        JSON.stringify(envelope),
+      );
+    } catch {
+      this.logger.warn(
+        "Redis Pub/Sub publish failed; local delivery unaffected",
+      );
+    }
+  }
+
+  private async closeClient(client: Redis): Promise<void> {
+    try {
+      if (client.status === "end" || client.status === "wait") {
+        client.disconnect();
+        return;
+      }
+      await client.quit();
+    } catch {
+      client.disconnect();
+    }
+  }
+}

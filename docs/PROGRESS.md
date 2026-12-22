@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 11, grounded Ask the Match (M6b)
+**Current phase** · 12, distributed WebSocket scaling and Redis Pub/Sub (G1)
 
-**Next action** · Phase 11 is complete, verified against live PostgreSQL 17 (**271/271 tests**), independently reviewed, and committed locally. All mandatory features M1–M7 are now implemented! Stop and wait for explicit approval before Phase 12.
+**Next action** · Phase 12 is complete, verified across **2 real NestJS instances** via live Redis 7 Pub/Sub (**275/275 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 13.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -19,8 +19,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
 | 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
 | 10 | Commentary | Complete (`9dd6b77`, pushed) | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
-| 11 | Ask the Match | Complete, verified locally | 12 allow-listed intents, zero AI SQL, consistent DB snapshot, tie handling, prompt/SQL injection refusal, multi-key Groq `429`/`401`/`403` failover, live Ask UI tab, 271/271 tests, Security & Code reviews PASS |
-| 12 | Distributed reliability | Planned | Two instances, interruption and recovery measurements |
+| 11 | Ask the Match | Complete (`b7abf28`, `1373281`, pushed) | 12 allow-listed intents, zero AI SQL, consistent DB snapshot, tie handling, prompt/SQL injection refusal, multi-key Groq failover, over-upsert & `qwen/qwen3.8-27b` fixes, 271/271 tests, Security & Code reviews PASS |
+| 12 | Distributed reliability | Complete, verified locally | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), 2-instance test & 275/275 total tests PASS |
 | 13 | Engineering verification | Planned | Security, coverage, metrics, load and regressions |
 | 14 | Bonus features | Conditional | Mandatory suite passes before optional work |
 | 15 | Deployment and submission | Planned | Public contracts, access, mobile, load and rollback |
@@ -221,3 +221,15 @@ Pushed `9dd6b77` to `origin/main` as authorized, then implemented Phase 11 with 
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`13/13` suites, **`271/271` tests**: `117` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 12 · Distributed WebSocket scaling & Redis Pub/Sub (G1) · 22 December 2026
+
+Pushed `b7abf28` and `1373281` to `origin/main` as authorized, then implemented Phase 12 with parallel native subagents:
+
+- **Distributed Realtime & Task-Specific Groq Models (Agent 5, `apps/api/src/`)**: created `RedisPubSubBusService` (channel `krikbuzz:match:events`, dedicated pub/sub `ioredis` clients, unique `instanceId` echo suppression, Zod discriminated-union envelope validation, fire-and-forget safe publish, graceful shutdown); wired into `RealtimeHubService` (`deliverBallLocal` / `deliverEventLocal` with zero re-publish loops); added `REDIS_PUBSUB_ENABLED`, `GROQ_MODERATION_MODEL` (`openai/gpt-oss-safeguard-20b`), `GROQ_COMMENTARY_MODEL` (`qwen/qwen3.8-27b`), and `GROQ_ASK_MODEL` (`qwen/qwen3.8-27b`).
+- **2-Instance QA Tests (Agent 7, `apps/api/test/`)**: updated all 9 existing suites with `REDIS_PUBSUB_ENABLED: "false"`, added task-specific Groq model default tests in `config.spec.ts`, and created `distributed-realtime.spec.ts` booting 2 separate NestJS HTTP/WS instances over live PostgreSQL 17 & Redis 7 Pub/Sub (cross-instance ball, bidirectional `chat`, 20 rapid alternating balls with zero missing/duplicate receipts).
+- **Reviews**: Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) noted theoretical cross-instance out-of-order skew if multiple writers race simultaneously (production `demo` simulator is single-writer via `FOR UPDATE`, with client gap-detection + DB replay as recovery).
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`14/14` suites, **`275/275` tests**: `121` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

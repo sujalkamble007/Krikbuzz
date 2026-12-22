@@ -333,6 +333,7 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
       SIMULATOR_ENABLED: "false",
       COMMENTARY_WORKER_ENABLED: "false",
+      REDIS_PUBSUB_ENABLED: "false",
     });
     await app.init();
 

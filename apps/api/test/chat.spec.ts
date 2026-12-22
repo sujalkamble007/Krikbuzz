@@ -437,6 +437,7 @@ describe("Phase 9 Fan Chat, Redis Rate Limit, AI Moderation & Room Isolation", (
         ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
         SIMULATOR_ENABLED: "false",
         COMMENTARY_WORKER_ENABLED: "false",
+        REDIS_PUBSUB_ENABLED: "false",
       },
       {
         moderationProvider,

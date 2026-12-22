@@ -9,6 +9,7 @@ const valid = {
   JWT_SECRET: testJwtSecret,
   SIMULATOR_ENABLED: "false",
   COMMENTARY_WORKER_ENABLED: "false",
+  REDIS_PUBSUB_ENABLED: "false",
 };
 
 describe("environment", () => {
@@ -18,6 +19,13 @@ describe("environment", () => {
       origins: ["http://localhost:3000", "http://127.0.0.1:3000"],
       logLevel: "info",
     });
+  });
+
+  it("uses task-specific Groq model defaults", () => {
+    const parsed = parseEnvironment(valid);
+    expect(parsed.groqModerationModel).toBe("openai/gpt-oss-safeguard-20b");
+    expect(parsed.groqCommentaryModel).toBe("qwen/qwen3.8-27b");
+    expect(parsed.groqAskModel).toBe("qwen/qwen3.8-27b");
   });
 
   it.each([

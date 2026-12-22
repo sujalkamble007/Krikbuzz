@@ -51,6 +51,16 @@ const schema = z.object({
   GROQ_API_KEY1: z.string().min(1).optional(),
   GROQ_API_KEY2: z.string().min(1).optional(),
   GROQ_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  GROQ_MODERATION_MODEL: z
+    .string()
+    .min(1)
+    .default("openai/gpt-oss-safeguard-20b"),
+  GROQ_COMMENTARY_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  GROQ_ASK_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  REDIS_PUBSUB_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {
@@ -86,6 +96,10 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     groqApiKey: groqApiKeys[0],
     groqApiKeys,
     groqModel: parsed.data.GROQ_MODEL,
+    groqModerationModel: parsed.data.GROQ_MODERATION_MODEL,
+    groqCommentaryModel: parsed.data.GROQ_COMMENTARY_MODEL,
+    groqAskModel: parsed.data.GROQ_ASK_MODEL,
+    redisPubSubEnabled: parsed.data.REDIS_PUBSUB_ENABLED,
   };
 }
 export type AppEnvironment = ReturnType<typeof parseEnvironment>;
