@@ -8,6 +8,7 @@ const valid = {
   CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000",
   JWT_SECRET: testJwtSecret,
   SIMULATOR_ENABLED: "false",
+  COMMENTARY_WORKER_ENABLED: "false",
 };
 
 describe("environment", () => {

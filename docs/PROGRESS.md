@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 9, fan chat and AI moderation
+**Current phase** · 10, asynchronous AI commentary
 
-**Next action** · Phase 9 is complete, verified against live PostgreSQL 17 & Redis 7 (**237/237 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 10.
+**Next action** · Phase 10 is complete, verified against live PostgreSQL 17 & Redis 7 (**247/247 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 11.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -17,8 +17,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 6 | WebSocket infrastructure | Locally verified (`8b14d35`, pushed); deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
 | 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
 | 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
-| 9 | Fan chat | Complete, verified locally | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
-| 10 | Commentary | Planned | Grounding, deduplication and delay handling |
+| 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
+| 10 | Commentary | Complete, verified locally | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
 | 11 | Ask the Match | Planned | Fixture answers, refusals and guardrails |
 | 12 | Distributed reliability | Planned | Two instances, interruption and recovery measurements |
 | 13 | Engineering verification | Planned | Security, coverage, metrics, load and regressions |
@@ -195,3 +195,16 @@ Pushed `04565a2` to `origin/main` as authorized, then implemented Phase 9 with p
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`11/11` suites, **`237/237` tests**: `83` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 10 · Asynchronous AI commentary (M6a) · 22 December 2026
+
+Pushed `71ee1fb` to `origin/main` as authorized, installed `bullmq` in `apps/api/`, and implemented Phase 10 with parallel native subagents:
+
+- **Backend Async AI Commentary (Agent 6, `apps/api/src/modules/ai/`)**: added `COMMENTARY_WORKER_ENABLED` env flag; built `validateCommentaryLine` (single-line, <=200 chars, rejects empty/JSON), `FactualCommentaryGenerator` (deterministic grounded fallback), `GroqCommentaryGenerator` (`4000ms` timeout, Zod validation, prompt-injection hardened), `CommentaryService` (`UNIQUE (ball_id)` pre-check + `P2002` dedup, WS `commentary` broadcast, `GET /api/matches/:id/commentary`), and `CommentaryQueueService` (BullMQ `"ball-commentary"` queue + bounded worker concurrency `2`, deterministic job ID `commentary:<matchId>:<seq>`, `3` retries + exponential backoff, graceful shutdown). Enqueued fire-and-forget strictly **after** `broadcastBall` so AI never blocks live scoring.
+- **Frontend Commentary UI (Agent 3, `apps/web/src/`)**: created `commentary-client.ts`, updated `ball-feed.tsx` to render verified single-line commentary beneath each ball, and wired keyed `commentaryState` hydration + live WS replacement into `match-centre.tsx`.
+- **QA & Grounding Tests (Agent 7, `apps/api/test/commentary.spec.ts`)**: validator tests, factual grounding, sequential + concurrent `Promise.all` `UNIQUE (ball_id)` dedup, WS broadcast, REST history `200`/`404`, and non-blocking live feed under slow/failing AI.
+- **Wave 4–5 Reviews & Alignment**: Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) verified all production code **PASS** and flagged stale types/assertions in `commentary.spec.ts` → aligned and re-verified (`10/10`).
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`12/12` suites, **`247/247` tests**: `93` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

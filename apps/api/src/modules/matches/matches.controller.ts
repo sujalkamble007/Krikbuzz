@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { CommentaryQueueService, toCommentaryInput } from "../ai";
 import { JwtAuthGuard, Roles, RolesGuard } from "../auth";
 import { PredictionsService } from "../predictions";
 import { RealtimeHubService } from "../realtime";
@@ -23,6 +24,7 @@ export class MatchesController {
     private readonly matches: MatchesService,
     private readonly realtimeHub: RealtimeHubService,
     private readonly predictions: PredictionsService,
+    private readonly commentaryQueue: CommentaryQueueService,
   ) {}
 
   @Get()
@@ -47,6 +49,7 @@ export class MatchesController {
       throw new ConflictException("Match delivery is not ready to advance");
     }
     this.realtimeHub.broadcastBall(id, result.ball);
+    void this.commentaryQueue.enqueueBall(toCommentaryInput(result.ball));
 
     if (result.closedOverId !== null) {
       try {

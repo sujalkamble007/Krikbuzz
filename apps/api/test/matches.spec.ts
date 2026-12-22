@@ -262,6 +262,7 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       JWT_SECRET: TEST_JWT_SECRET,
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
       SIMULATOR_ENABLED: "false",
+      COMMENTARY_WORKER_ENABLED: "false",
     });
     await app.init();
 
@@ -273,6 +274,7 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       JWT_SECRET: TEST_JWT_SECRET,
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
       SIMULATOR_ENABLED: "false",
+      COMMENTARY_WORKER_ENABLED: "false",
       MATCH_MAX_OVERS: "1",
     });
     await rolloverApp.init();

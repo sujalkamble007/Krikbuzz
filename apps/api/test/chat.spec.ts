@@ -436,6 +436,7 @@ describe("Phase 9 Fan Chat, Redis Rate Limit, AI Moderation & Room Isolation", (
         JWT_SECRET: TEST_JWT_SECRET,
         ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
         SIMULATOR_ENABLED: "false",
+        COMMENTARY_WORKER_ENABLED: "false",
       },
       {
         moderationProvider,

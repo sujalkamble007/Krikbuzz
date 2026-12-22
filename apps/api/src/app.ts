@@ -18,6 +18,15 @@ import { HealthController } from "./health/health.controller";
 import { SafeExceptionFilter } from "./http/exception.filter";
 import { Dependencies } from "./infrastructure/dependencies";
 import {
+  COMMENTARY_GENERATOR,
+  CommentaryController,
+  type CommentaryGenerator,
+  CommentaryQueueService,
+  CommentaryService,
+  FactualCommentaryGenerator,
+  GroqCommentaryGenerator,
+} from "./modules/ai";
+import {
   AuthController,
   AuthService,
   InMemoryLoginRateLimiter,
@@ -56,6 +65,7 @@ export interface ApplicationOverrides {
   loginRateLimiter?: LoginRateLimiter;
   moderationProvider?: ModerationProvider;
   chatRateLimiter?: ChatRateLimiter;
+  commentaryGenerator?: CommentaryGenerator;
 }
 
 const OWNS_PRISMA_CLIENT = Symbol("OWNS_PRISMA_CLIENT");
@@ -90,6 +100,11 @@ class AppModule {
       (env.groqApiKey
         ? new GroqModerationProvider(env.groqApiKey, env.groqModel)
         : new RuleBasedModerationProvider());
+    const commentaryGenerator =
+      overrides?.commentaryGenerator ??
+      (env.groqApiKey
+        ? new GroqCommentaryGenerator(env.groqApiKey, env.groqModel)
+        : new FactualCommentaryGenerator());
     const chatRateLimiterProvider = overrides?.chatRateLimiter
       ? { provide: CHAT_RATE_LIMITER, useValue: overrides.chatRateLimiter }
       : { provide: CHAT_RATE_LIMITER, useClass: RedisChatRateLimiter };
@@ -156,6 +171,7 @@ class AppModule {
         MatchesController,
         PredictionsController,
         ChatController,
+        CommentaryController,
       ],
       providers: [
         { provide: APP_ENV, useValue: env },
@@ -163,6 +179,7 @@ class AppModule {
         { provide: OWNS_PRISMA_CLIENT, useValue: ownsPrisma },
         { provide: LOGIN_RATE_LIMITER, useValue: loginRateLimiter },
         { provide: MODERATION_PROVIDER, useValue: moderationProvider },
+        { provide: COMMENTARY_GENERATOR, useValue: commentaryGenerator },
         chatRateLimiterProvider,
         PrismaLifecycle,
         Dependencies,
@@ -175,6 +192,8 @@ class AppModule {
         PredictionsService,
         ChatService,
         RealtimeHubService,
+        CommentaryService,
+        CommentaryQueueService,
         MatchSimulatorService,
       ],
     };

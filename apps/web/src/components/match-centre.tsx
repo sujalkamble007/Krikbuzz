@@ -15,6 +15,7 @@ import {
   isChatEvent,
   type ChatMessageDto,
 } from "../lib/chat-client";
+import { fetchCommentary, isCommentaryEvent } from "../lib/commentary-client";
 import {
   describeBall,
   fetchMatches,
@@ -244,6 +245,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [chatLoading, setChatLoading] = useState(true);
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatAttempt, setChatAttempt] = useState(0);
+  const [commentaryState, setCommentaryState] = useState<{
+    matchId: string;
+    entries: Record<number, string>;
+  }>({ matchId, entries: {} });
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
@@ -405,6 +410,27 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId, matchReady, chatAttempt, ingestChatMessage]);
 
+  // Hydrate persisted AI commentary map once match metadata is ready.
+  useEffect(() => {
+    if (!matchReady) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    void fetchCommentary(matchId, controller.signal).then((entries) => {
+      if (controller.signal.aborted) return;
+      setCommentaryState((prev) => {
+        const base = prev.matchId === matchId ? prev.entries : {};
+        return { matchId, entries: { ...entries, ...base } };
+      });
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [matchId, matchReady]);
+
   useEffect(() => {
     if (!matchReady) {
       return;
@@ -420,6 +446,22 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         ingestBall(message);
       },
       onMessage: (message) => {
+        if (isCommentaryEvent(message) && message.matchId === matchId) {
+          setCommentaryState((prev) => {
+            const base = prev.matchId === matchId ? prev.entries : {};
+            if (base[message.seq] === message.text) {
+              return prev;
+            }
+            return {
+              matchId,
+              entries: {
+                ...base,
+                [message.seq]: message.text,
+              },
+            };
+          });
+          return;
+        }
         if (isChatEvent(message) && message.matchId === matchId) {
           ingestChatMessage(message.message);
           return;
@@ -459,6 +501,11 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }, [balls]);
 
   const overGroups = useMemo(() => groupBallsByOver(balls), [balls]);
+
+  const commentaryBySeq = useMemo(
+    () => (commentaryState.matchId === matchId ? commentaryState.entries : {}),
+    [commentaryState, matchId],
+  );
 
   const handleReconnect = useCallback(() => {
     wsClientRef.current?.reconnect();
@@ -623,7 +670,9 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         tabIndex={0}
         className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
       >
-        {activeTab === "live" && <BallFeed groups={overGroups} />}
+        {activeTab === "live" && (
+          <BallFeed groups={overGroups} commentaryBySeq={commentaryBySeq} />
+        )}
         {activeTab === "scorecard" && (
           <ScorecardTable overGroups={overGroups} />
         )}

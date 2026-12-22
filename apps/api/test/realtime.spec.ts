@@ -308,6 +308,7 @@ describe("Phase 6 Real-Time WebSocket Infrastructure", () => {
       LOG_LEVEL: "silent",
       JWT_SECRET: TEST_JWT_SECRET,
       SIMULATOR_ENABLED: "false",
+      COMMENTARY_WORKER_ENABLED: "false",
     });
     await app.listen(0, "127.0.0.1");
 

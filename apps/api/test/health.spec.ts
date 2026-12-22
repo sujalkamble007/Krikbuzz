@@ -22,6 +22,7 @@ describe("Phase 1 API contract", () => {
       LOG_LEVEL: "silent",
       JWT_SECRET: "test_only_jwt_secret_for_jest_suites_1234567890",
       SIMULATOR_ENABLED: "false",
+      COMMENTARY_WORKER_ENABLED: "false",
     });
     await app.listen(0, "127.0.0.1");
     const serverAddress = app.getHttpServer().address() as AddressInfo;

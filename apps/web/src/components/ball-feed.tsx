@@ -10,11 +10,13 @@ import {
 
 export interface BallFeedProps {
   groups: readonly OverGroup[];
+  commentaryBySeq?: Readonly<Record<number, string>>;
   emptyMessage?: string;
 }
 
 export function BallFeed({
   groups,
+  commentaryBySeq,
   emptyMessage = "No deliveries recorded yet.",
 }: BallFeedProps) {
   if (groups.length === 0) {
@@ -57,6 +59,7 @@ export function BallFeed({
             <ul className="divide-y divide-slate-800/80">
               {group.balls.map((ball) => {
                 const description = describeBall(ball);
+                const commentary = commentaryBySeq?.[ball.seq];
                 return (
                   <li
                     key={ball.seq}
@@ -78,6 +81,17 @@ export function BallFeed({
                           {ball.score.runs}/{ball.score.wickets}
                         </span>
                       </div>
+
+                      {commentary && (
+                        <p className="mt-1 flex flex-wrap items-baseline gap-1.5 text-xs leading-relaxed text-slate-200">
+                          <span className="inline-flex shrink-0 items-center rounded border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                            Commentary
+                          </span>
+                          <span className="min-w-0 break-words">
+                            {commentary}
+                          </span>
+                        </p>
+                      )}
 
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400 tabular-nums">
                         <span>{formatOverBallLabel(ball)}</span>

@@ -43,6 +43,10 @@ const schema = z.object({
     .max(3000)
     .default(2000),
   MATCH_MAX_OVERS: z.coerce.number().int().min(1).max(50).default(5),
+  COMMENTARY_WORKER_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_MODEL: z.string().min(1).default("llama-3.1-8b-instant"),
 });
@@ -67,6 +71,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     simulatorEnabled: parsed.data.SIMULATOR_ENABLED,
     simulatorIntervalMs: parsed.data.SIMULATOR_INTERVAL_MS,
     matchMaxOvers: parsed.data.MATCH_MAX_OVERS,
+    commentaryWorkerEnabled: parsed.data.COMMENTARY_WORKER_ENABLED,
     groqApiKey: parsed.data.GROQ_API_KEY,
     groqModel: parsed.data.GROQ_MODEL,
   };

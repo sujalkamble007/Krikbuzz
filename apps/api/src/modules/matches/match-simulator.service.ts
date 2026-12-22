@@ -6,6 +6,7 @@ import {
   type OnModuleInit,
 } from "@nestjs/common";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import { CommentaryQueueService, toCommentaryInput } from "../ai";
 import { PredictionsService } from "../predictions";
 import { RealtimeHubService } from "../realtime";
 import { MatchesService } from "./matches.service";
@@ -21,6 +22,7 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
     private readonly matches: MatchesService,
     private readonly realtimeHub: RealtimeHubService,
     private readonly predictions: PredictionsService,
+    private readonly commentaryQueue: CommentaryQueueService,
   ) {}
 
   onModuleInit(): void {
@@ -59,6 +61,7 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
       });
       if (result.advanced) {
         this.realtimeHub.broadcastBall("demo", result.ball);
+        void this.commentaryQueue.enqueueBall(toCommentaryInput(result.ball));
 
         if (result.closedOverId !== null) {
           try {
