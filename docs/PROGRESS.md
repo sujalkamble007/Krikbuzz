@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 10, asynchronous AI commentary
+**Current phase** · 11, grounded Ask the Match (M6b)
 
-**Next action** · Phase 10 is complete, verified against live PostgreSQL 17 & Redis 7 (**247/247 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 11.
+**Next action** · Phase 11 is complete, verified against live PostgreSQL 17 (**271/271 tests**), independently reviewed, and committed locally. All mandatory features M1–M7 are now implemented! Stop and wait for explicit approval before Phase 12.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -18,8 +18,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
 | 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
 | 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
-| 10 | Commentary | Complete, verified locally | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
-| 11 | Ask the Match | Planned | Fixture answers, refusals and guardrails |
+| 10 | Commentary | Complete (`9dd6b77`, pushed) | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
+| 11 | Ask the Match | Complete, verified locally | 12 allow-listed intents, zero AI SQL, consistent DB snapshot, tie handling, prompt/SQL injection refusal, multi-key Groq `429`/`401`/`403` failover, live Ask UI tab, 271/271 tests, Security & Code reviews PASS |
 | 12 | Distributed reliability | Planned | Two instances, interruption and recovery measurements |
 | 13 | Engineering verification | Planned | Security, coverage, metrics, load and regressions |
 | 14 | Bonus features | Conditional | Mandatory suite passes before optional work |
@@ -208,3 +208,16 @@ Pushed `71ee1fb` to `origin/main` as authorized, installed `bullmq` in `apps/api
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`12/12` suites, **`247/247` tests**: `93` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 11 · Grounded Ask the Match (M6b) + multi-key Groq failover · 22 December 2026
+
+Pushed `9dd6b77` to `origin/main` as authorized, then implemented Phase 11 with parallel native subagents:
+
+- **Backend Ask & Multi-Key Groq Failover (Agent 6, `apps/api/src/`)**: added `GROQ_API_KEY`, `GROQ_API_KEY1`, and `GROQ_API_KEY2` env parsing into deduplicated `groqApiKeys[]` with Pino redaction; created shared `groq-client.ts` (`callGroqWithFailover` failing over cleanly on `429`/`401`/`403` with per-attempt `AbortController` timeout and zero key leakage) reused across moderation, commentary, and Ask intent classification; built `ask.types.ts`, `ask.classifier.ts` (`isInjectionAttempt`, `DeterministicIntentClassifier`, `GroqIntentClassifier`), `ask.service.ts` (12 allow-listed intents computed deterministically from a single consistent DB snapshot released before formatting, tie handling, empty-data safety, grounded refusal, zero AI-generated SQL), and `ask.controller.ts` (`POST /api/matches/:id/ask` → `{ answer }`).
+- **Frontend Ask UI (Agent 3, `apps/web/src/`)**: created `ask-client.ts`, `ask-panel.tsx` (6 quick suggestion chips, Q&A transcript, grounded notice, draft preservation on error), and replaced the final placeholder in `match-centre.tsx`. All 6 match-centre tabs are now live!
+- **QA & Security Tests (Agent 7, `apps/api/test/ask.spec.ts`)**: validation `400`/`404`, all 12 intents on deterministic PostgreSQL fixtures, tied batters & bowlers, empty data, unsupported/prompt-injection/SQL-injection refusals, and `callGroqWithFailover` unit tests (`429` failover & all-keys-exhausted safe error).
+- **Wave 4–5 Reviews & Fixture Alignment**: Security Reviewer (Agent 9) **PASS**; Code Reviewer (Agent 10) **PASS**. Aligned `ask.spec.ts` `TOTAL_FOURS` assertion to current innings (`2`) and populated `state_json.currentPartnership` matching simulator state.
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
+- `pnpm test` → **PASS** (`13/13` suites, **`271/271` tests**: `117` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).

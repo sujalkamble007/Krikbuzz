@@ -1,26 +1,15 @@
 import { Logger, ServiceUnavailableException } from "@nestjs/common";
 import { z } from "zod";
+import {
+  DEFAULT_GROQ_TIMEOUT_MS,
+  callGroqWithFailover,
+  normalizeGroqApiKeys,
+} from "../ai/groq-client";
 import type { ModerationProvider, ModerationResult } from "./chat.types";
-
-const GROQ_CHAT_COMPLETIONS_URL =
-  "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 
 const moderationOutputSchema = z.object({
   abusive: z.boolean(),
   reason: z.string().max(200),
-});
-
-const groqResponseSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        message: z.object({
-          content: z.string().min(1),
-        }),
-      }),
-    )
-    .min(1),
 });
 
 const MODERATION_SYSTEM_PROMPT = [
@@ -34,51 +23,32 @@ const MODERATION_SYSTEM_PROMPT = [
 
 export class GroqModerationProvider implements ModerationProvider {
   private readonly logger = new Logger(GroqModerationProvider.name);
+  private readonly apiKeys: string[];
 
   constructor(
-    private readonly apiKey: string,
+    apiKeys: string | readonly string[],
     private readonly model: string,
     private readonly timeoutMs = DEFAULT_GROQ_TIMEOUT_MS,
-  ) {}
+    private readonly fetchFn?: typeof fetch,
+  ) {
+    this.apiKeys = normalizeGroqApiKeys(apiKeys);
+  }
 
   async moderate(text: string): Promise<ModerationResult> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-
     try {
-      const response = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.model,
-          temperature: 0,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: MODERATION_SYSTEM_PROMPT },
-            { role: "user", content: JSON.stringify({ message: text }) },
-          ],
-        }),
-        signal: controller.signal,
+      const content = await callGroqWithFailover({
+        apiKeys: this.apiKeys,
+        model: this.model,
+        temperature: 0,
+        responseFormat: { type: "json_object" },
+        timeoutMs: this.timeoutMs,
+        fetchFn: this.fetchFn,
+        messages: [
+          { role: "system", content: MODERATION_SYSTEM_PROMPT },
+          { role: "user", content: JSON.stringify({ message: text }) },
+        ],
       });
 
-      if (!response.ok) {
-        throw new Error(`Groq HTTP ${response.status}`);
-      }
-
-      const rawBody: unknown = await response.json();
-      const parsedBody = groqResponseSchema.safeParse(rawBody);
-      if (!parsedBody.success) {
-        throw new Error("Invalid Groq response envelope");
-      }
-
-      const firstChoice = parsedBody.data.choices[0];
-      if (!firstChoice) {
-        throw new Error("Empty Groq choices array");
-      }
-      const content = firstChoice.message.content;
       const parsedJson: unknown = JSON.parse(content);
       const parsedResult = moderationOutputSchema.safeParse(parsedJson);
       if (!parsedResult.success) {
@@ -89,8 +59,6 @@ export class GroqModerationProvider implements ModerationProvider {
     } catch {
       this.logger.warn("Moderation provider request failed; failing closed");
       throw new ServiceUnavailableException("Moderation service unavailable");
-    } finally {
-      clearTimeout(timer);
     }
   }
 }

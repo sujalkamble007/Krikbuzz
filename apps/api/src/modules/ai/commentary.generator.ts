@@ -1,26 +1,15 @@
-import { z } from "zod";
+import {
+  DEFAULT_GROQ_TIMEOUT_MS,
+  callGroqWithFailover,
+  normalizeGroqApiKeys,
+} from "./groq-client";
 import type {
   CommentaryBallInput,
   CommentaryGenerator,
   GeneratedCommentary,
 } from "./commentary.types";
 
-const GROQ_CHAT_COMPLETIONS_URL =
-  "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 const MAX_COMMENTARY_LENGTH = 200;
-
-const groqResponseSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        message: z.object({
-          content: z.string().min(1),
-        }),
-      }),
-    )
-    .min(1),
-});
 
 const COMMENTARY_SYSTEM_PROMPT = [
   "You are a concise, factual live cricket ball-by-ball commentator.",
@@ -134,73 +123,51 @@ export class FactualCommentaryGenerator implements CommentaryGenerator {
 }
 
 export class GroqCommentaryGenerator implements CommentaryGenerator {
+  private readonly apiKeys: string[];
+
   constructor(
-    private readonly apiKey: string,
+    apiKeys: string | readonly string[],
     private readonly model: string,
     private readonly timeoutMs = DEFAULT_GROQ_TIMEOUT_MS,
-  ) {}
+    private readonly fetchFn?: typeof fetch,
+  ) {
+    this.apiKeys = normalizeGroqApiKeys(apiKeys);
+  }
 
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-
-    try {
-      const response = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.model,
-          temperature: 0.2,
-          max_tokens: 100,
-          messages: [
-            { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
-            {
-              role: "user",
-              content: JSON.stringify({
-                ball: {
-                  over: ball.over,
-                  ball: ball.ball,
-                  batRuns: ball.batRuns,
-                  extraRuns: ball.extraRuns,
-                  extraType: ball.extraType,
-                  isLegal: ball.isLegal,
-                  isWicket: ball.isWicket,
-                  dismissalKind: ball.dismissalKind,
-                  scoreRuns: ball.scoreRuns,
-                  scoreWickets: ball.scoreWickets,
-                  scoreOvers: ball.scoreOvers,
-                },
-              }),
+    const content = await callGroqWithFailover({
+      apiKeys: this.apiKeys,
+      model: this.model,
+      temperature: 0.2,
+      maxTokens: 100,
+      timeoutMs: this.timeoutMs,
+      fetchFn: this.fetchFn,
+      messages: [
+        { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: JSON.stringify({
+            ball: {
+              over: ball.over,
+              ball: ball.ball,
+              batRuns: ball.batRuns,
+              extraRuns: ball.extraRuns,
+              extraType: ball.extraType,
+              isLegal: ball.isLegal,
+              isWicket: ball.isWicket,
+              dismissalKind: ball.dismissalKind,
+              scoreRuns: ball.scoreRuns,
+              scoreWickets: ball.scoreWickets,
+              scoreOvers: ball.scoreOvers,
             },
-          ],
-        }),
-        signal: controller.signal,
-      });
+          }),
+        },
+      ],
+    });
 
-      if (!response.ok) {
-        throw new Error(`Groq commentary HTTP ${response.status}`);
-      }
-
-      const rawBody: unknown = await response.json();
-      const parsedBody = groqResponseSchema.safeParse(rawBody);
-      if (!parsedBody.success) {
-        throw new Error("Invalid Groq commentary response envelope");
-      }
-
-      const firstChoice = parsedBody.data.choices[0];
-      if (!firstChoice) {
-        throw new Error("Empty Groq commentary choices array");
-      }
-
-      return {
-        text: validateCommentaryLine(firstChoice.message.content),
-        source: "ai",
-      };
-    } finally {
-      clearTimeout(timer);
-    }
+    return {
+      text: validateCommentaryLine(content),
+      source: "ai",
+    };
   }
 }

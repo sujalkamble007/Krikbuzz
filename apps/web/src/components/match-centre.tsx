@@ -38,6 +38,7 @@ import {
   type MatchSocketClient,
   type MatchSocketState,
 } from "../lib/ws-client";
+import { AskPanel } from "./ask-panel";
 import { useAuth } from "./auth-provider";
 import { BallFeed } from "./ball-feed";
 import { ChatPanel } from "./chat-panel";
@@ -117,30 +118,6 @@ function MatchCentreSkeleton() {
         <div className="h-20 rounded-xl border border-slate-800 bg-slate-900/60" />
       </div>
     </div>
-  );
-}
-
-function UpcomingFeatureCard({
-  title,
-  phase,
-  description,
-}: {
-  title: string;
-  phase: string;
-  description: string;
-}) {
-  return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h2 className="text-base font-semibold text-slate-100">{title}</h2>
-        <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-300">
-          {phase}
-        </span>
-      </div>
-      <p className="mt-2.5 max-w-prose text-sm leading-relaxed text-slate-300">
-        {description}
-      </p>
-    </section>
   );
 }
 
@@ -711,13 +688,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             onMessageSent={ingestChatMessage}
           />
         )}
-        {activeTab === "ask" && (
-          <UpcomingFeatureCard
-            title="Ask the Match"
-            phase="Phase 11"
-            description="Grounded Ask the Match Q&A backed by verified match records arrives in Phase 11."
-          />
-        )}
+        {activeTab === "ask" && <AskPanel matchId={matchId} />}
       </div>
 
       <p

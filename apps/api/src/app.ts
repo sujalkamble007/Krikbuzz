@@ -18,13 +18,19 @@ import { HealthController } from "./health/health.controller";
 import { SafeExceptionFilter } from "./http/exception.filter";
 import { Dependencies } from "./infrastructure/dependencies";
 import {
+  AskController,
+  AskService,
   COMMENTARY_GENERATOR,
   CommentaryController,
   type CommentaryGenerator,
   CommentaryQueueService,
   CommentaryService,
+  DeterministicIntentClassifier,
   FactualCommentaryGenerator,
   GroqCommentaryGenerator,
+  GroqIntentClassifier,
+  INTENT_CLASSIFIER,
+  type IntentClassifier,
 } from "./modules/ai";
 import {
   AuthController,
@@ -66,6 +72,7 @@ export interface ApplicationOverrides {
   moderationProvider?: ModerationProvider;
   chatRateLimiter?: ChatRateLimiter;
   commentaryGenerator?: CommentaryGenerator;
+  intentClassifier?: IntentClassifier;
 }
 
 const OWNS_PRISMA_CLIENT = Symbol("OWNS_PRISMA_CLIENT");
@@ -97,14 +104,19 @@ class AppModule {
       overrides?.loginRateLimiter ?? new InMemoryLoginRateLimiter();
     const moderationProvider =
       overrides?.moderationProvider ??
-      (env.groqApiKey
-        ? new GroqModerationProvider(env.groqApiKey, env.groqModel)
+      (env.groqApiKeys.length > 0
+        ? new GroqModerationProvider(env.groqApiKeys, env.groqModel)
         : new RuleBasedModerationProvider());
     const commentaryGenerator =
       overrides?.commentaryGenerator ??
-      (env.groqApiKey
-        ? new GroqCommentaryGenerator(env.groqApiKey, env.groqModel)
+      (env.groqApiKeys.length > 0
+        ? new GroqCommentaryGenerator(env.groqApiKeys, env.groqModel)
         : new FactualCommentaryGenerator());
+    const intentClassifier =
+      overrides?.intentClassifier ??
+      (env.groqApiKeys.length > 0
+        ? new GroqIntentClassifier(env.groqApiKeys, env.groqModel)
+        : new DeterministicIntentClassifier());
     const chatRateLimiterProvider = overrides?.chatRateLimiter
       ? { provide: CHAT_RATE_LIMITER, useValue: overrides.chatRateLimiter }
       : { provide: CHAT_RATE_LIMITER, useClass: RedisChatRateLimiter };
@@ -152,8 +164,14 @@ class AppModule {
               "*.REDIS_URL",
               "groqApiKey",
               "*.groqApiKey",
+              "groqApiKeys",
+              "*.groqApiKeys",
               "GROQ_API_KEY",
               "*.GROQ_API_KEY",
+              "GROQ_API_KEY1",
+              "*.GROQ_API_KEY1",
+              "GROQ_API_KEY2",
+              "*.GROQ_API_KEY2",
             ],
             serializers: {
               req: (req) => ({
@@ -172,6 +190,7 @@ class AppModule {
         PredictionsController,
         ChatController,
         CommentaryController,
+        AskController,
       ],
       providers: [
         { provide: APP_ENV, useValue: env },
@@ -180,6 +199,7 @@ class AppModule {
         { provide: LOGIN_RATE_LIMITER, useValue: loginRateLimiter },
         { provide: MODERATION_PROVIDER, useValue: moderationProvider },
         { provide: COMMENTARY_GENERATOR, useValue: commentaryGenerator },
+        { provide: INTENT_CLASSIFIER, useValue: intentClassifier },
         chatRateLimiterProvider,
         PrismaLifecycle,
         Dependencies,
@@ -194,6 +214,7 @@ class AppModule {
         RealtimeHubService,
         CommentaryService,
         CommentaryQueueService,
+        AskService,
         MatchSimulatorService,
       ],
     };

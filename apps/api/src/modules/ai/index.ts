@@ -1,3 +1,21 @@
+export {
+  DeterministicIntentClassifier,
+  GroqIntentClassifier,
+  isInjectionAttempt,
+} from "./ask.classifier";
+export { AskController } from "./ask.controller";
+export { AskService } from "./ask.service";
+export {
+  ASK_INTENTS,
+  ASK_REFUSAL_MESSAGE,
+  INTENT_CLASSIFIER,
+} from "./ask.types";
+export type {
+  AllowedAskIntent,
+  AskIntent,
+  AskResponseDto,
+  IntentClassifier,
+} from "./ask.types";
 export { CommentaryController } from "./commentary.controller";
 export {
   FactualCommentaryGenerator,
@@ -15,3 +33,10 @@ export type {
   CommentaryResponseDto,
   GeneratedCommentary,
 } from "./commentary.types";
+export {
+  DEFAULT_GROQ_TIMEOUT_MS,
+  GROQ_CHAT_COMPLETIONS_URL,
+  callGroqWithFailover,
+  normalizeGroqApiKeys,
+} from "./groq-client";
+export type { GroqCallOptions, GroqChatMessage } from "./groq-client";

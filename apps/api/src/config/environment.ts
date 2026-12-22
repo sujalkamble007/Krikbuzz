@@ -48,6 +48,8 @@ const schema = z.object({
     .default("true")
     .transform((value) => value === "true"),
   GROQ_API_KEY: z.string().min(1).optional(),
+  GROQ_API_KEY1: z.string().min(1).optional(),
+  GROQ_API_KEY2: z.string().min(1).optional(),
   GROQ_MODEL: z.string().min(1).default("llama-3.1-8b-instant"),
 });
 
@@ -59,6 +61,15 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     ];
     throw new Error("Invalid environment: " + fields.join(", "));
   }
+  const groqApiKeys = [
+    ...new Set(
+      [
+        parsed.data.GROQ_API_KEY,
+        parsed.data.GROQ_API_KEY1,
+        parsed.data.GROQ_API_KEY2,
+      ].filter((key): key is string => Boolean(key)),
+    ),
+  ];
   return {
     port: parsed.data.PORT,
     databaseUrl: parsed.data.DATABASE_URL,
@@ -72,7 +83,8 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     simulatorIntervalMs: parsed.data.SIMULATOR_INTERVAL_MS,
     matchMaxOvers: parsed.data.MATCH_MAX_OVERS,
     commentaryWorkerEnabled: parsed.data.COMMENTARY_WORKER_ENABLED,
-    groqApiKey: parsed.data.GROQ_API_KEY,
+    groqApiKey: groqApiKeys[0],
+    groqApiKeys,
     groqModel: parsed.data.GROQ_MODEL,
   };
 }
