@@ -50,7 +50,7 @@ const schema = z.object({
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY1: z.string().min(1).optional(),
   GROQ_API_KEY2: z.string().min(1).optional(),
-  GROQ_MODEL: z.string().min(1).default("llama-3.1-8b-instant"),
+  GROQ_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {

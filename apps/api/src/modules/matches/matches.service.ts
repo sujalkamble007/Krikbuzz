@@ -465,12 +465,19 @@ export class MatchesService {
       let roundRolledOver = false;
 
       if (applied.overCompleted && !applied.inningsCompleted) {
-        await tx.over.create({
-          data: {
+        await tx.over.upsert({
+          where: {
+            inningsId_overNo: {
+              inningsId: innings.id,
+              overNo: over.overNo + 1,
+            },
+          },
+          create: {
             inningsId: innings.id,
             overNo: over.overNo + 1,
             status: "upcoming",
           },
+          update: {},
         });
       } else if (applied.inningsCompleted && innings.inningsNo === 1) {
         const secondInningsStarters = selectOpenersAndBowler(
