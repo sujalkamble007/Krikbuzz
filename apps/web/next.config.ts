@@ -13,6 +13,12 @@ if (
 }
 
 const config: NextConfig = {
+  // Vercel rewrites cannot upgrade native WebSockets, so expose HTTPS backend origin for direct WSS.
+  env: {
+    NEXT_PUBLIC_WS_ORIGIN:
+      process.env.NEXT_PUBLIC_WS_ORIGIN ??
+      (backend.protocol === "https:" ? backendOrigin : ""),
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: backendOrigin + "/api/:path*" },

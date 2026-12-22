@@ -46,16 +46,29 @@ function isBallMessage(value: unknown): value is BallMessage {
   );
 }
 
+export function resolveWsOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_WS_ORIGIN?.trim();
+  if (configured) {
+    const parsed = new URL(configured);
+    const wsProtocol =
+      parsed.protocol === "https:" || parsed.protocol === "wss:"
+        ? "wss:"
+        : "ws:";
+    return `${wsProtocol}//${parsed.host}`;
+  }
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}`;
+}
+
 function defaultUrlBuilder(matchId: string, since: number): string {
   if (typeof window === "undefined") {
     throw new Error("defaultUrlBuilder requires a browser window environment");
   }
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const params = new URLSearchParams({
     matchId,
     since: String(since),
   });
-  return `${protocol}//${window.location.host}/ws?${params.toString()}`;
+  return `${resolveWsOrigin()}/ws?${params.toString()}`;
 }
 
 export function computeReconnectDelayMs(

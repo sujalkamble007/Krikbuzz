@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { resolveWsOrigin } from "../lib/ws-client";
 
 type ProbeState = "checking" | "ready" | "unavailable";
 
@@ -21,8 +22,7 @@ function isValidBallMessage(payload: unknown): boolean {
 }
 
 function getWebSocketProbeUrl(): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/ws?matchId=demo&since=0`;
+  return `${resolveWsOrigin()}/ws?matchId=demo&since=0`;
 }
 
 function StatusRow({ label, state }: { label: string; state: ProbeState }) {
