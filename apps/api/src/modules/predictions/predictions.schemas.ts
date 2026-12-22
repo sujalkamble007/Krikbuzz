@@ -13,9 +13,12 @@ export type SubmitPredictionInput = z.infer<typeof submitPredictionSchema>;
 
 const POSITIVE_INT_PATTERN = /^[1-9]\d*$/;
 
-export function parseRoundNoQuery(raw?: string): number | undefined {
+export function parseRoundNoQuery(raw?: unknown): number | undefined {
   if (raw === undefined) {
     return undefined;
+  }
+  if (typeof raw !== "string") {
+    throw new BadRequestException("Invalid roundNo query parameter");
   }
   const trimmed = raw.trim();
   if (!POSITIVE_INT_PATTERN.test(trimmed)) {

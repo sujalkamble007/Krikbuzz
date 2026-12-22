@@ -167,7 +167,11 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
         this.disconnectSlowClient(client);
         continue;
       }
-      client.ws.send(serialized);
+      try {
+        client.ws.send(serialized);
+      } catch {
+        this.disconnectSlowClient(client);
+      }
     }
   }
 
@@ -236,13 +240,12 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     }
 
     const origin = request.headers.origin;
-    if (origin && !this.env.origins.includes(origin)) {
+    if (origin !== undefined && !this.env.origins.includes(origin)) {
       this.reject(socket, 403, "Forbidden");
       return;
     }
 
-    const matchIdRaw = url.searchParams.get("matchId");
-    const matchId = matchIdRaw?.trim() ?? "";
+    const matchId = url.searchParams.get("matchId") ?? "";
     if (!matchId || !MATCH_ID_PATTERN.test(matchId)) {
       this.reject(socket, 400, "Bad Request");
       return;
@@ -391,7 +394,12 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       this.disconnectSlowClient(client);
       return false;
     }
-    client.ws.send(serialized);
+    try {
+      client.ws.send(serialized);
+    } catch {
+      this.disconnectSlowClient(client);
+      return false;
+    }
     client.lastSentSeq = ballSeq;
     return true;
   }

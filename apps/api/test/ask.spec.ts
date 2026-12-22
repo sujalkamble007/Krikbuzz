@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import request from "supertest";
 import { createApplication } from "../src/app";
+import { AskController } from "../src/modules/ai/ask.controller";
 import {
   callGroqWithFailover,
   resetGroqKeyStateForTests,
@@ -835,6 +836,7 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
   let emptyMatch: SeededTeamsFixture;
 
   async function askMatch(matchId: string, question: string): Promise<string> {
+    app.get(AskController).resetRateLimitForTests();
     const res = await request(app.getHttpServer())
       .post(`/api/matches/${matchId}/ask`)
       .set("Authorization", `Bearer ${fanToken}`)

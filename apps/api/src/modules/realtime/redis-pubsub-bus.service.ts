@@ -21,7 +21,7 @@ const ballEventScoreSchema = z.object({
 
 const ballEventPayloadSchema = z.object({
   type: z.literal("ball"),
-  seq: z.number(),
+  seq: z.number().int().positive().safe(),
   matchId: z.string().min(1),
   roundNo: z.number(),
   innings: z.number(),
@@ -43,20 +43,24 @@ const genericEventPayloadSchema = z
   })
   .passthrough();
 
-export const pubSubEnvelopeSchema = z.discriminatedUnion("kind", [
-  z.object({
-    instanceId: z.string().min(1),
-    kind: z.literal("ball"),
-    matchId: z.string().min(1),
-    payload: ballEventPayloadSchema,
-  }),
-  z.object({
-    instanceId: z.string().min(1),
-    kind: z.literal("event"),
-    matchId: z.string().min(1),
-    payload: genericEventPayloadSchema,
-  }),
-]);
+export const pubSubEnvelopeSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      instanceId: z.string().min(1),
+      kind: z.literal("ball"),
+      matchId: z.string().min(1),
+      payload: ballEventPayloadSchema,
+    }),
+    z.object({
+      instanceId: z.string().min(1),
+      kind: z.literal("event"),
+      matchId: z.string().min(1),
+      payload: genericEventPayloadSchema,
+    }),
+  ])
+  .refine((env) => env.kind !== "ball" || env.matchId === env.payload.matchId, {
+    message: "Ball matchId mismatch",
+  });
 
 export type PubSubEnvelope =
   | {
@@ -81,6 +85,7 @@ export class RedisPubSubBusService implements OnModuleDestroy {
   private readonly subscriber: Redis;
   private started = false;
   private subscribed = false;
+  private subscribing = false;
   private destroyed = false;
 
   constructor(@Inject(APP_ENV) env: AppEnvironment) {
@@ -104,6 +109,33 @@ export class RedisPubSubBusService implements OnModuleDestroy {
     });
     this.subscriber.on("end", () => {
       this.subscribed = false;
+    });
+    this.subscriber.on("ready", () => {
+      if (
+        !this.started ||
+        this.destroyed ||
+        this.subscribed ||
+        this.subscribing
+      ) {
+        return;
+      }
+      this.subscribing = true;
+      void this.subscriber
+        .subscribe(REDIS_PUBSUB_CHANNEL)
+        .then(() => {
+          if (!this.destroyed) {
+            this.subscribed = true;
+          }
+        })
+        .catch(() => {
+          this.subscribed = false;
+          this.logger.warn(
+            "Redis Pub/Sub re-subscribe failed after reconnect; continuing with local delivery only",
+          );
+        })
+        .finally(() => {
+          this.subscribing = false;
+        });
     });
   }
 
@@ -157,6 +189,7 @@ export class RedisPubSubBusService implements OnModuleDestroy {
       onMessage(envelope);
     });
 
+    this.subscribing = true;
     try {
       if (this.subscriber.status === "wait") {
         await this.subscriber.connect();
@@ -168,6 +201,8 @@ export class RedisPubSubBusService implements OnModuleDestroy {
       this.logger.warn(
         "Redis Pub/Sub subscriber unavailable; continuing with local delivery only",
       );
+    } finally {
+      this.subscribing = false;
     }
   }
 

@@ -25,6 +25,16 @@ const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
+function generateIdempotencyKey(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `chat-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function formatChatTimestamp(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
@@ -96,6 +106,9 @@ export function ChatPanel({
 
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
+  const draftIdempotencyRef = useRef<{ text: string; key: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     const container = listContainerRef.current;
@@ -126,14 +139,27 @@ export function ChatPanel({
     setSendError(null);
     setSendErrorStatus(null);
 
+    const current = draftIdempotencyRef.current;
+    const idempotencyKey =
+      current !== null && current.text === trimmedDraft
+        ? current.key
+        : generateIdempotencyKey();
+    draftIdempotencyRef.current = { text: trimmedDraft, key: idempotencyKey };
+
     try {
-      const saved = await sendChatMessage(matchId, token, trimmedDraft);
-      // Clear draft only after server confirms 201 persistence + moderation approval.
+      const saved = await sendChatMessage(
+        matchId,
+        token,
+        trimmedDraft,
+        idempotencyKey,
+      );
+      // Clear draft and key only after server confirms 201 persistence + moderation approval.
+      draftIdempotencyRef.current = null;
       setDraft("");
       shouldScrollToBottomRef.current = true;
       onMessageSent(saved);
     } catch (err: unknown) {
-      // Preserve draft text so the fan can edit or retry on 422/429/503/network failure.
+      // Preserve draft text and idempotency key so retries of the same trimmed draft are idempotent.
       if (err instanceof ChatApiError) {
         setSendErrorStatus(err.status);
         setSendError(err.message);
@@ -316,7 +342,14 @@ export function ChatPanel({
                   type="text"
                   value={draft}
                   onChange={(event) => {
-                    setDraft(event.target.value);
+                    const nextValue = event.target.value;
+                    setDraft(nextValue);
+                    if (
+                      draftIdempotencyRef.current !== null &&
+                      draftIdempotencyRef.current.text !== nextValue.trim()
+                    ) {
+                      draftIdempotencyRef.current = null;
+                    }
                   }}
                   maxLength={MAX_CHAT_MESSAGE_LENGTH}
                   placeholder="Share your take on the match…"

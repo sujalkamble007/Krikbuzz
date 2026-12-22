@@ -230,6 +230,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [prevMatchId, setPrevMatchId] = useState(matchId);
+
+  if (prevMatchId !== matchId) {
+    setPrevMatchId(matchId);
+    setBalls([]);
+    setChatMessages([]);
+    setLeaderboard(null);
+    setLiveAnnouncement("");
+    setSimulateError(null);
+  }
 
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
   const chatMapRef = useRef<Map<string, ChatMessageDto>>(new Map());
@@ -296,8 +306,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   // Fetch match metadata via REST to verify the match exists and load header info.
   useEffect(() => {
     const controller = new AbortController();
-    ballsMapRef.current = new Map();
-    chatMapRef.current = new Map();
+    ballsMapRef.current.clear();
+    chatMapRef.current.clear();
     highestSeqRef.current = 0;
 
     void fetchMatches(controller.signal)
@@ -446,10 +456,19 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         if (!isLeaderboardEvent(message) || message.matchId !== matchId) {
           return;
         }
-        setLeaderboard({
-          matchId: message.matchId,
-          roundNo: message.roundNo,
-          entries: message.entries,
+        setLeaderboard((prev) => {
+          if (
+            prev !== null &&
+            prev.roundNo !== null &&
+            message.roundNo < prev.roundNo
+          ) {
+            return prev;
+          }
+          return {
+            matchId: message.matchId,
+            roundNo: message.roundNo,
+            entries: message.entries,
+          };
         });
         setLeaderboardLoading(false);
         setLeaderboardError(null);

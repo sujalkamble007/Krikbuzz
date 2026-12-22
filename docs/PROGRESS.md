@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 12, distributed WebSocket scaling and Redis Pub/Sub (G1)
+**Current phase** · 13, engineering verification, security hardening and observability
 
-**Next action** · Phase 12 is complete, verified across **2 real NestJS instances** via live Redis 7 Pub/Sub (**275/275 tests**), independently reviewed, and committed locally. Stop and wait for explicit approval before Phase 13.
+**Next action** · Phase 13 is complete, locally verified (**15/15 suites, 296/296 tests**, `format:check`, `lint`, `typecheck`, `build`), independently reviewed (**Security PASS, Code PASS**), and committed locally. Stop and wait for explicit approval before Phase 14 (optional bonus) or Phase 15 (production deployment).
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -20,8 +20,8 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
 | 10 | Commentary | Complete (`9dd6b77`, pushed) | BullMQ async queue + bounded worker, deterministic `commentary:<matchId>:<seq>` job ID, grounded Groq/fallback, `UNIQUE (ball_id)`, non-blocking enqueue, live WS replacement, 247/247 tests, Security & Code reviews PASS |
 | 11 | Ask the Match | Complete (`b7abf28`, `1373281`, pushed) | 12 allow-listed intents, zero AI SQL, consistent DB snapshot, tie handling, prompt/SQL injection refusal, multi-key Groq failover, over-upsert & `qwen/qwen3.8-27b` fixes, 271/271 tests, Security & Code reviews PASS |
-| 12 | Distributed reliability | Complete, verified locally | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), 2-instance test & 275/275 total tests PASS |
-| 13 | Engineering verification | Planned | Security, coverage, metrics, load and regressions |
+| 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
+| 13 | Engineering verification | Complete, verified locally | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
 | 14 | Bonus features | Conditional | Mandatory suite passes before optional work |
 | 15 | Deployment and submission | Planned | Public contracts, access, mobile, load and rollback |
 
@@ -233,3 +233,17 @@ Pushed `b7abf28` and `1373281` to `origin/main` as authorized, then implemented 
 **Verification Results:**
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`14/14` suites, **`275/275` tests**: `121` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+
+## Phase 13 · Engineering verification, security hardening & observability · 22 December 2026
+
+Pushed `f1b02fb`, `5c4d9df`, and `c8c0e95` to `origin/main` as authorized, then executed Phase 13 concurrently with native subagents:
+
+- **Backend Hardening & Observability (Agent 2/5, `apps/api/src/`)**: added `password_hash` Pino redaction, disabled `x-powered-by`, and added HTTP security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`) in `app.ts`; added `GET /api/metrics` (`Cache-Control: no-store`, `uptimeSec`, `memoryRssBytes`, `eventLoopLagMs`, `realtime: { totalClients, rooms, pubsubReady }`, `onModuleDestroy()` cleanup) in `health.controller.ts`; rejected explicit empty `Origin: ""` (`403`) & whitespace-padded `matchId` (`400`) and wrapped `ws.send()` in `try/catch` in `realtime-hub.service.ts`; tightened `pubSubEnvelopeSchema` (`seq` positive safe int, `matchId` equality check) and added subscriber reconnect re-subscribe in `redis-pubsub-bus.service.ts`; guarded `parseRoundNoQuery` against arrays/non-strings; added per-IP 20/60s sliding-window rate limiter (10k key cap) in `ask.controller.ts`; deleted unused `apps/api/src/realtime/socket-probe.ts`.
+- **Frontend Hardening (Agent 3, `apps/web/src/`)**: added render-time `prevMatchId` state resets and stale WS `leaderboard` round guard in `match-centre.tsx`; added per-draft `idempotencyKey` reuse/rotation in `chat-panel.tsx`.
+- **QA Hardening Tests (Agent 7, `apps/api/test/hardening.spec.ts`)**: security headers, `/api/metrics` shape & zero secret leakage, `parseRoundNoQuery` array/non-string rejection, `pubSubEnvelopeSchema` unsafe/mismatched rejection, WS empty `Origin` (`403`) & padded `matchId` (`400`), and `AskController` `429` rate limit isolation.
+- **Wave 4–5 Reviews**: Security Reviewer (Agent 9) **PASS** (0 blockers); Code Reviewer (Agent 10) **PASS** (0 blockers).
+
+**Verification Results:**
+- `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`, Next.js 16.5.3 Turbopack) → **PASS**.
+- `pnpm test` → **PASS** (`15/15` suites, **`296/296` tests**: `142` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
+- Local 50×100 WS fan-out inside `realtime.spec.ts` → **`receipts=5000 p50=48ms p95=53ms max=59ms`**.

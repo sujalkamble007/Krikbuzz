@@ -138,6 +138,8 @@ class AppModule {
               "*.password",
               "passwordHash",
               "*.passwordHash",
+              "password_hash",
+              "*.password_hash",
               "token",
               "*.token",
               "secret",
@@ -231,6 +233,26 @@ export async function createApplication(
     bufferLogs: true,
   });
   app.useLogger(app.get(Logger));
+  const httpInstance = app.getHttpAdapter().getInstance() as {
+    disable?: (setting: string) => void;
+  };
+  httpInstance.disable?.("x-powered-by");
+  app.use(
+    (
+      _req: unknown,
+      res: {
+        setHeader: (name: string, value: string) => void;
+        removeHeader: (name: string) => void;
+      },
+      next: () => void,
+    ) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader("X-Frame-Options", "DENY");
+      res.removeHeader("X-Powered-By");
+      next();
+    },
+  );
   app.setGlobalPrefix("api");
   app.enableCors({
     origin: env.origins,
