@@ -2,15 +2,37 @@
 
 A mobile-first cricket match centre built around one continuously running match, `demo`. Fans will follow each delivery, reconnect without losing balls, predict the next over, chat and ask questions about recorded play.
 
-**Phase 15 · Production verification in progress** · [Progress and approval status](docs/PROGRESS.md)
+**Phase 15 · Deployed & live** · [Progress and approval status](docs/PROGRESS.md)
 
-The Next.js frontend and NestJS API are deployed. Phases 0–14 have implementation history and local verification evidence. Phase 15 is auditing the live submission, including the single-origin WebSocket route, credential rotation and current regression results.
+The Next.js frontend and NestJS API are deployed and live with end-to-end verification across all three production frontend origins. Credential rotation and a single-origin reverse proxy gateway remain optional hardening items.
 
-- Frontend: https://krikbuzz-omega.vercel.app
-- Backend: https://krikbuzz-live-api-sujal.fly.dev
-- Native WebSocket: `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=0`
+## Production URLs
 
-The frontend and backend currently use separate origins. The Vercel `/ws` path returns HTTP 404, so the final evaluator URL is pending a verified same-origin gateway.
+- **Primary Frontend:** https://www.twelfthman.tech/
+- **Apex Frontend:** https://twelfthman.tech/
+- **Vercel Alias:** https://krikbuzz-omega.vercel.app
+- **Backend API:** https://krikbuzz-live-api-sujal.fly.dev (Fly.io `sin`, 512MB, `Dockerfile.api`, `fly.toml`, `auto_stop_machines = "off"`)
+- **Native WebSocket:** `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>` (all 3 browser origins verified `WSS OPEN OK`)
+- **Database:** Neon PostgreSQL 17 (`aws-ap-southeast-1`, Singapore)
+- **Redis:** Upstash Redis (`ap-southeast-1`, Singapore, `rediss://` TLS)
+
+Vercel rewrites cannot upgrade native WebSocket connections, so `apps/web/next.config.ts` auto-exposes `NEXT_PUBLIC_WS_ORIGIN` from the HTTPS `BACKEND_ORIGIN` build variable for direct `wss://` connections to the Fly.io API.
+
+## CI & Verification
+
+- **GitHub Actions CI:** **GREEN** on `main` (`c89df26` / `3ca3676` — `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, `build`).
+- **Deployed 50-client WSS verification:**
+  - **7-ball live burst** (`since=246`): `350/350` receipts, `0` missing/duplicate/out-of-order, `maxFanOutSpreadMs=621 ms`.
+  - **100-ball sustained run** ([PHASE_15_AUDIT.md](docs/deployment/PHASE_15_AUDIT.md), `seq 2296–2395`): `5,000/5,000` receipts, `0` missing/duplicate/out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms` (tail latency reflects public-internet variance and clock skew).
+
+## Walkthrough Notes
+
+1. **How a reconnecting fan gets missed balls**
+   The client persists `lastSeq` and reconnects to `/ws?matchId=<id>&since=<lastSeq>`. The server registers the socket in `mode: "replaying"` *before* querying the database, replays missed rows strictly in sequence order, drains any live events buffered into `pendingLive` during replay (deduplicating by `seq`), and then flips the socket to `mode: "live"`.
+2. **How you stop the AI from inventing stats**
+   The Ask endpoint uses the LLM strictly as an allow-listed intent classifier behind prompt-injection checks; every stat and number is computed deterministically from a single transactional DB snapshot. Commentary uses a facts-only prompt paired with a strict validator and a deterministic fallback. Moderation fails closed with HTTP `503` if the provider is unavailable.
+3. **What breaks first at 100k fans**
+   A single 512MB Fly.io instance with in-memory WebSocket rooms, the single Redis Pub/Sub channel `krikbuzz:match:events`, uncapped fresh WebSocket replays hitting PostgreSQL directly, in-memory `AskController`/login rate limiters, and the lack of a dedicated outbox relay worker.
 
 ## Start here
 

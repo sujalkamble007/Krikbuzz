@@ -1,10 +1,16 @@
 # Public HTTP and WebSocket contracts
 
-This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). It describes the Phase 0 design and future behavior. Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional conventions and proposed formats below require approval in their owning implementation phase.
+This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). **Status:** Live implemented contract (Phases 0–15). Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
 
 ## Public origin
 
 Use one submitted origin for HTTPS and WSS. A client must be able to access `/api` and upgrade `/ws` on the same host. The always-live match identifier is `demo`. Replace `:id` with the match identifier and `<seq>` with the last processed sequence. A separate backend URL alone cannot satisfy this check.
+
+**Current live deployment origins (Phase 15):**
+- Frontend origins (Vercel): `https://www.twelfthman.tech/`, `https://twelfthman.tech/`, `https://krikbuzz-omega.vercel.app`
+- Backend API & WSS host (Fly.io): `https://krikbuzz-live-api-sujal.fly.dev` (`wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>`)
+
+Because Vercel rewrites cannot upgrade native WebSockets, the frontend connects directly to the Fly.io WSS origin via `NEXT_PUBLIC_WS_ORIGIN`. Single-origin reverse-proxy routing remains tracked in the [Phase 15 audit](../deployment/PHASE_15_AUDIT.md).
 
 ## Route and access matrix
 
@@ -23,6 +29,18 @@ The paths and listed required fields come from the assignment. The read-access c
 | 8 | `GET /api/matches/:id/leaderboard` | Path ID | Proposed 200, round leaderboard | Public read proposed |
 | 9 | `POST /api/matches/:id/chat` | `text` | Proposed 201, approved saved message | Authenticated fan |
 | 11 | `POST /api/matches/:id/ask` | `question` | 200, `{answer:string}` | Authenticated user proposed |
+
+### Additional implemented routes (Phases 1–15)
+
+| Phase | Operation | Request | Successful response | Access |
+|---|---|---|---|---|
+| 1/13 | `GET /api/metrics` | None | 200, safe JSON snapshot (`uptimeSec`, `memoryRssBytes`, `eventLoopLagMs`, `realtime: { totalClients, rooms, pubsubReady }`), `Cache-Control: no-store` | Public |
+| 3 | `GET /api/auth/me` | Bearer token | 200, authenticated current user | Authenticated user |
+| 3 | `POST /api/auth/admin/provision` | Admin payload + `x-admin-provision-secret` header | 200, provisioned admin user | Shared secret header |
+| 3 | `GET /api/auth/admin/ping` | Bearer token | 200, `{ status: "ok", role: "admin" }` | Admin only |
+| 9 | `GET /api/matches/:id/chat` | Optional `?limit=` query | 200, approved chat history | Public read |
+| 10 | `GET /api/matches/:id/commentary` | Path ID | 200, persisted ball commentary history | Public read |
+| 14/G2 | `GET /api/matches/:id/summaries` | Path ID | 200, `{ matchId, summaries }` (3 grounded highlights per completed innings; `404` unknown match) | Public read |
 
 An authenticated write derives the user ID and role from a verified bearer token (`Authorization: Bearer <token>`). Never trust a caller-supplied user ID, score, points, role or round that bypasses service rules. The assignment explicitly requires the fan and admin roles, server-side authorization and admin-only simulation. Access conventions for public reads, Ask the Match and admin participation in fan features should be settled in the relevant phase. Public read access lets the 50-client evaluator connect without an extra login or custom socket command. Public sockets cannot submit mutations. See the [WebSocket protocol](WEBSOCKET_PROTOCOL.md).
 
@@ -205,7 +223,7 @@ Return 429 for a sixth message in a rolling ten-second window per user and 422 f
 
 ## Phase 10 · Commentary job
 
-The example below is worker input. The plan adds no public commentary endpoint.
+The example below is worker input. Persisted ball commentary history is exposed via `GET /api/matches/:id/commentary`.
 
 ```json
 {
@@ -220,7 +238,7 @@ Illustrative output
 
 > SIX! Arjun Sharma takes Rahul Singh for six runs.
 
-One validated line belongs to one persisted delivery. Correlate delayed replacements to that delivery. The transport envelope for commentary remains open.
+One validated line belongs to one persisted delivery. Correlate delayed replacements to that delivery. The transport envelope for commentary uses `type: "commentary"` correlated by `ballSeq`.
 
 ## Phase 11 · Ask the Match
 
@@ -244,7 +262,9 @@ For the unsupported question “What is the weather at the stadium?” the suppl
 }
 ```
 
-The assignment requires every supported answer and refusal to use an object with an `answer` string. The refusal above is our planned wording. Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md). Exact answer wording, provider error handling on the wire and access rules for this operation remain unspecified.
+The assignment requires every supported answer and refusal to use an object with an `answer` string. The refusal above is our planned wording. Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md).
+
+**Anti-hallucination guardrails:** `POST /api/matches/:id/ask` classifies questions into 12 allow-listed intents only, executes zero AI-generated SQL, reads from a single DB snapshot per request, and returns grounded refusals for unsupported or out-of-scope questions.
 
 ## Contract review
 

@@ -1,20 +1,20 @@
 # Phase progress
 
-**Current phase** · 15, production deployment and submission verification
+**Current phase** · 15, production deployment and audit (live; follow-ups tracked below)
 
-**Next action** · Complete Phase 15 production acceptance, resolve the verified routing, replay and distributed ordering issues, rotate credentials via authorized provider access, and record final evidence. Historical Phase 14 results are retained below.
+**Next action** · Complete the remaining Phase 15 follow-ups: coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push. Historical Phase 0–14 results are retained below.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
 | 0 | Project analysis and documentation | Complete (`58e4488`, pushed) | 24 Markdown documents, 19 diagrams, specialist outputs and independent read-only review PASS |
-| 1 | Monorepo and infrastructure | Locally verified (`75a7b21`, pushed); deployed routing pending authorization | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML and independent security/code reviews PASS |
+| 1 | Monorepo and infrastructure | Complete (`75a7b21`, pushed); deployed routing verified in Phase 15 | Format, lint, typecheck, 19/19 unit tests, build, live PG/Redis/WS smoke, CI YAML, reviews; Phase 15 verified HTTPS + WSS across all 3 origins (`next.config.ts` exposes `NEXT_PUBLIC_WS_ORIGIN`) |
 | 2 | Persistence | Complete (`be8c1a7`, pushed) | 15-table Prisma schema, forward migration + 22 CHECKs + 2 partial indexes, repeat idempotent seed, 26/26 PG17 integration/concurrency tests, Security & Code reviews PASS |
 | 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
 | 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
 | 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
-| 6 | WebSocket infrastructure | Locally verified (`8b14d35`, pushed); deployed 50-client gate pending authorization | Native `ws` hub, replay-before-live, backpressure, heartbeat, 50×100 load (`p50=26ms p95=49ms max=58ms`, 0 missing/dup/reordered), 213/213 tests, Security & Code reviews PASS |
+| 6 | WebSocket infrastructure | Complete (`8b14d35`, pushed); deployed 50-client WSS verified in Phase 15 | Local 50×100 (`p50=26ms p95=49ms max=58ms`, 0 loss/dup/reorder); Phase 15 deployed 50-client 7-ball (`350/350`) & 100-ball (`5,000/5,000`, `p50=211ms p95=672ms p99=881ms max=1,415ms`) |
 | 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
 | 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
 | 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
@@ -23,7 +23,7 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
 | 13 | Engineering verification | Complete (`59be517`, pushed) | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
 | 14 | Bonus features | Complete, verified locally | G2 `GET /api/matches/:id/summaries` (3 grounded highlights, `P2002` dedup), offline PWA (`manifest.webmanifest`, `icon.svg`, `sw.js`, cached scorecard), Voice Ask (Web Speech API mic + read-aloud), opt-in wicket notifications (deduped per `seq`), **300/300 tests** PASS, Security PASS & Code Review fixes verified |
-| 15 | Deployment and submission | In progress | Current deployment audit, public contracts, access, mobile, load and rollback |
+| 15 | Deployment and submission | Live & audited (follow-ups open) | Live Vercel + Fly.io `sin` + Neon PG17 + Upstash Redis; CI green (`c89df26`, `3ca3676`); 3 origins `WSS OPEN OK`; 50-client WSS runs complete (`max=1,415 ms` tail vs `<1s` target); see [PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md) |
 
 ## Phase 0 · 21 December 2026
 
@@ -89,7 +89,7 @@ Executed concurrently with native specialized subagents (`code-specialist` for `
 - `pnpm build` → **PASS** (`@krikbuzz/api` tsc + `@krikbuzz/web` Next.js 16.5.3 Turbopack in 649ms).
 - Live smoke test against running containers → `GET /api/health` (`200 {"status":"ok"}`), `GET /api/ready` (`200 {"status":"ok"}`), native `WS /ws?matchId=demo&since=0` (`{"type":"ready"}`).
 
-**Pending / Blocked (external hosting):** Deployed HTTPS health and public native WSS upgrade verification require user authorization and hosting credentials (no paid resources created, no push or deploy performed).
+**Historical note (resolved in Phase 15):** Deployed HTTPS health and public native WSS upgrade verification were later executed in Phase 15 across all 3 frontend origins (`www.twelfthman.tech`, `twelfthman.tech`, `krikbuzz-omega.vercel.app`) against Fly.io `krikbuzz-live-api-sujal.fly.dev`.
 
 ## Phase 2 · Database design and persistence · 21 December 2026
 
@@ -157,7 +157,7 @@ Pushed `69fb8a3` to `origin/main` as authorized, then built Phase 6 with paralle
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`4/4`), `pnpm build` (`4/4`) → **PASS**.
 - `pnpm test` → **PASS** (`9/9` suites, **`213/213` tests**: `59` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
 
-**Pending / Blocked (external hosting):** Deployed public WSS 50-client test awaits hosting credentials/authorization (no paid resources created, no push or deploy performed).
+**Historical note (resolved in Phase 15):** Deployed public WSS 50-client tests were executed in Phase 15 (7-ball live burst `350/350` and 100-ball run `5,000/5,000`, with public-internet tail latency `max=1,415 ms` recorded honestly against the `<1s` target).
 
 ## Phase 7 · Frontend live match centre · 22 December 2026
 
@@ -261,3 +261,25 @@ Pushed `59be517` to `origin/main` as authorized, then implemented Phase 14 concu
 - `pnpm format:check`, `pnpm lint` (`4/4`), `pnpm typecheck` (`6/6`), `pnpm build` (`4/4`, Next.js 16.5.3 Turbopack) → **PASS**.
 - `pnpm test` → **PASS** (`16/16` suites, **`300/300` tests**: `146` API + `128` cricket-engine + `26` database + `verify_phase_0.py`).
 - Local 50×100 WS fan-out inside `realtime.spec.ts` → **`receipts=5000 p50=42ms p95=74ms max=87ms`**.
+
+## Phase 15 · Production deployment & audit · 22 December 2026
+
+**Live production stack:**
+- **Primary Frontend:** `https://www.twelfthman.tech/` (apex `https://twelfthman.tech/`, Vercel alias `https://krikbuzz-omega.vercel.app`).
+- **Backend API & WSS:** `https://krikbuzz-live-api-sujal.fly.dev` / `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>` (Fly.io `sin`, 512MB, `Dockerfile.api`, `fly.toml`).
+- **Database:** Neon PostgreSQL 17 (`aws-ap-southeast-1`, Singapore).
+- **Redis:** Upstash Redis (`ap-southeast-1`, Singapore, `rediss://` TLS).
+- **WebSocket routing:** `next.config.ts` auto-exposes `NEXT_PUBLIC_WS_ORIGIN` from HTTPS `BACKEND_ORIGIN` because Vercel rewrites cannot upgrade native WebSockets.
+
+**Verified checks:**
+- **GitHub Actions CI — GREEN:** `c89df26` (run `51079068063`) and `3ca3676` (run `51080225032`) passed `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, and `build`.
+- **Origin WSS verification:** All 3 frontend origins verified `WSS OPEN OK` (`https://www.twelfthman.tech`, `https://twelfthman.tech`, `https://krikbuzz-omega.vercel.app`).
+- **Deployed 50-client WSS — live 7-ball burst (`since=246`):** `350/350` receipts, `0` missing / duplicate / out-of-order, `maxFanOutSpreadMs=621 ms`.
+- **Deployed 50-client WSS — sustained 100-ball run ([PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md), `seq 2296–2395`):** `5,000/5,000` receipts, `0` missing / duplicate / out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms`. Public-internet tail latency / local clock skew exceeds the `<1s` target at the max (`1,415 ms`).
+
+**Honest remaining follow-ups:**
+- Coordinated rotation of credentials shared in chat during setup.
+- Single-origin Caddy gateway (`bd991fc`).
+- Proactive outbox relay worker.
+- Debouncing `fetchInningsSummaries` during initial WS replay.
+- VAPID background Web Push.

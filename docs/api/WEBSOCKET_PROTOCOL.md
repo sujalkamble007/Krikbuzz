@@ -1,6 +1,6 @@
 # WebSocket protocol
 
-**Status.** Phase 0 design. Phase 1 verifies that the public routing path supports a native upgrade. Phase 6 implements and tests the actual ball stream, replay and reconnect behavior. Phase 8, 9 and 10 add rankings, chat and commentary events. The [original assignment](../ASSIGNMENT.md) is authoritative for evaluator-visible requirements. The [HTTP contract](API_CONTRACT.md) records the required routes and example ball payload.
+**Status.** Live deployed native WebSocket hub (Phases 0–15) at `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>`. Verified browser origins: `https://www.twelfthman.tech`, `https://twelfthman.tech`, and `https://krikbuzz-omega.vercel.app`. Because Vercel rewrites cannot upgrade native WebSockets, `apps/web/next.config.ts` auto-exposes `NEXT_PUBLIC_WS_ORIGIN` from an HTTPS `BACKEND_ORIGIN` so the client connects directly over WSS. The [original assignment](../ASSIGNMENT.md) is authoritative for evaluator-visible requirements. The [HTTP contract](API_CONTRACT.md) records the required routes and example ball payload.
 
 ## Required behavior
 
@@ -26,9 +26,9 @@ The following are proposed Phase 6 handshake conventions. Tests must confirm the
 - Associate each socket with exactly one match and remove its room registration, timers, pending replay and buffered messages on close, error or shutdown. Keep storage history independent of subscriptions.
 - Use TLS for the public site and socket. A reverse proxy or platform must preserve the upgrade and query parameters. Provider behavior must be demonstrated on the deployed origin in Phase 1, with production delivery latency measured in Phase 6.
 
-### Provisional Phase 1 probe
+### Phase 1 routing probe (removed)
 
-The separately authorized but paused Phase 1 implementation includes a minimal native socket probe at `/ws?matchId=demo&since=0`. Static inspection shows it sends `{ "type": "ready" }` after a successful upgrade, rejects invalid demo queries, and checks configured origins when present. It is intended for connectivity verification. It does not read ball history, join production rooms or emulate a ball. No probe runtime or deployment evidence is asserted by this document. When the Phase 6 stream is implemented, the evaluator must receive ball messages immediately following ordered replay or the next delivery even if no probe acknowledgement is emitted.
+The provisional Phase 1 `socket-probe.ts` connectivity probe (which emitted `{ "type": "ready" }` without reading ball history) was deleted in Phase 13. The production `/ws` gateway streams ordered replay and live `ball` events directly.
 
 ## Ball messages
 
@@ -76,7 +76,7 @@ M4 requires a live leaderboard, M5 requires real-time approved fan messages, and
 | `chat` | `matchId`, `messageId`, public author ID and name, approved `text`, creation time | Deduplicate by durable message ID and isolate by match. Rejected or unmoderated messages never appear. Recover approved chat history through a history mechanism agreed in Phase 9. |
 | `commentary` | `matchId`, `ballSeq`, persisted commentary `text` | Correlate to the original ball and replace its factual temporary line. A delayed line must not update score or cursor. Deduplicate by ball identity. Recover a committed line when loading the relevant history. |
 
-Extending the ball-history response with already persisted commentary or adding a separate chat history read may support rehydration, but these are design proposals. The assignment requires the stated endpoints and response fields, including the `balls` array, and does not require clients to supply an ancillary cursor or additional authentication field for ball replay. Any extension must preserve the existing contract and be reviewed in its owning phase.
+Both approved chat history (`GET /api/matches/:id/chat`) and persisted ball commentary history (`GET /api/matches/:id/commentary`) are implemented to support reconnect rehydration without modifying the required `GET /api/matches/:id/balls?since=<seq>` contract or adding an ancillary cursor requirement for ball replay.
 
 ## Verification gates
 
@@ -95,4 +95,8 @@ The following cases supplement the [test strategy](../testing/README.md). This i
 | 50 clients on the live origin, 100 consecutive deliveries each | 5,000 expected receipts, no missing, duplicate processed or out-of-order balls, every delivery below the project's one-second target |
 | Phase 12 two hub instances and Redis interruption | Both groups converge on durable storage and replay after recovery |
 
-Record the revision, deployed origin, time source or synchronized timestamps, receipt matrix, reconnect ordering, maximum delivery latency, missing or duplicate count and connection cleanup evidence. A successful Phase 1 upgrade proves the path is reachable. Phase 6 requires deployment evidence for the actual fan-out and replay contract.
+### Verified load-test results (local and deployed)
+
+- **Local 50 × 100 benchmark:** 5,000/5,000 receipts, zero missing/duplicates/out-of-order, `p50=64ms`, `p95=76ms`, `max=80ms`.
+- **Deployed 50-client WSS short burst (7 balls):** 350/350 receipts, zero missing/duplicates/out-of-order, `maxSpread=621ms`.
+- **Deployed 50-client WSS 100-ball run (`seq` 2296–2395, [Phase 15 audit](../deployment/PHASE_15_AUDIT.md)):** 5,000/5,000 receipts, zero missing/duplicates/out-of-order or socket errors, `p50=211ms`, `p95=672ms`, `p99=881ms`, `max=1,415ms`, `maxSpread=1,159ms`. Delivery completeness passed; the strict `<1s` maximum latency target failed on the slowest receipts.

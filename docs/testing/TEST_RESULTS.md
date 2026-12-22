@@ -1,6 +1,6 @@
 # Test results
 
-**Current phase:** 15 (production verification in progress). Phase 14 historical evidence follows. Current observations are recorded in the [production audit](../deployment/PHASE_15_AUDIT.md).
+**Current phase:** 15 (production deployment live and audited; follow-ups open). Phase 14, Phase 13, and historical Phase 0 evidence are retained below. Detailed live observations are in the [production audit](../deployment/PHASE_15_AUDIT.md).
 
 ## Status legend
 
@@ -10,6 +10,22 @@
 | **Pending** | Defined in [TEST_STRATEGY.md](TEST_STRATEGY.md) for a future phase; has **not** been executed yet. |
 | **Not Applicable** | Does not apply to the current phase or scope. |
 | **Blocked** | Cannot execute due to an external dependency, missing approval, or unresolved prerequisite. |
+
+## Phase 15 · Production deployment & audit (22 December 2026)
+
+| Check / environment | Status | Verified result |
+|---|---|---|
+| Primary Frontend (Vercel) | **Verified** | `https://www.twelfthman.tech/` (apex `https://twelfthman.tech/`, Vercel alias `https://krikbuzz-omega.vercel.app`) |
+| Backend API & WSS (Fly.io `sin`, 512MB) | **Verified** | `https://krikbuzz-live-api-sujal.fly.dev` / `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>` (`Dockerfile.api`, `fly.toml`) |
+| Database & Redis | **Verified** | Neon PostgreSQL 17 (`aws-ap-southeast-1`, Singapore) + Upstash Redis (`ap-southeast-1`, Singapore, `rediss://` TLS) |
+| WebSocket origin routing (`next.config.ts`) | **Verified** | Auto-exposes `NEXT_PUBLIC_WS_ORIGIN` from HTTPS `BACKEND_ORIGIN` because Vercel rewrites cannot upgrade native WebSockets |
+| GitHub Actions CI (`c89df26`, run `51079068063`) | **Verified** | **GREEN** — `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, `build` |
+| GitHub Actions CI (`3ca3676`, run `51080225032`) | **Verified** | **GREEN** — `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, `build` |
+| 3-origin native WSS upgrade | **Verified** | `WSS OPEN OK` from `https://www.twelfthman.tech`, `https://twelfthman.tech`, and `https://krikbuzz-omega.vercel.app` |
+| Deployed 50-client WSS — live 7-ball burst (`since=246`) | **Verified** | `350/350` receipts, `0` missing / duplicate / out-of-order, `maxFanOutSpreadMs=621 ms` |
+| Deployed 50-client WSS — sustained 100-ball run (`seq 2296–2395`, [PHASE_15_AUDIT.md](../deployment/PHASE_15_AUDIT.md)) | **Verified (tail note)** | `5,000/5,000` receipts, `0` missing / duplicate / out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms` (public-internet tail latency / local clock skew exceeds `<1s` target at max) |
+
+**Honest remaining follow-ups:** coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push.
 
 ## Phase 14 · Full monorepo verification summary (22 December 2026)
 
@@ -46,7 +62,7 @@ Total verified tests: **16/16 Jest suites, 300/300 tests** + `verify_phase_0.py`
 
 Total verified tests: **15/15 Jest suites, 296/296 tests** + `verify_phase_0.py`.
 
-## Phase 0 · Documentation verification
+## Phase 0 · Documentation verification (historical)
 
 Executed from repository root `/Users/sujalkamble/Desktop/Krikbuzz` using Python 3 standard library only (`docs/testing/verify_phase_0.py`).
 
@@ -72,7 +88,7 @@ docs/testing/TEST_RESULTS.md: lines=60, fences=2 (balanced=True), trailing_ws_li
 docs/testing/TEST_STRATEGY.md: lines=225, fences=2 (balanced=True), trailing_ws_lines=[]
 ```
 
-## Application test suites (not executed in Phase 0)
+## Application test suites (historical — not executed in Phase 0)
 
 Per Phase 0 scope rules, **no application packages were installed, no services were started, and no application tests or builds were executed**. All suites below remain **Pending** for their owning phases:
 

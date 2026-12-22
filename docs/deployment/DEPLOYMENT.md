@@ -4,14 +4,20 @@
 
 This document separates **assignment requirements** from the [original assignment](../ASSIGNMENT.md) and **project design choices/proposals** from the [implementation plan](../IMPLEMENTATION_PLAN.md), [system design](../architecture/SYSTEM_DESIGN.md), and [decision 0001](../decisions/0001-boundaries.md).
 
-## 1. Proposed status vs verified deployment
+## 1. Live production stack vs assignment requirements
 
-> The following options were originally evaluated in Phase 0. Current deployment evidence and remaining same-origin verification are in the Phase 15 audit.
+> The current live production stack and verification status are tracked in [Phase 15 audit](PHASE_15_AUDIT.md).
+>
+> | Layer | Provider / Config | Region / Details |
+> |---|---|---|
+> | **Frontend** | Vercel (Next.js) | `www.twelfthman.tech`, `twelfthman.tech`, `krikbuzz-omega.vercel.app` |
+> | **Backend / WS / Simulator** | Fly.io (`fly.toml`, `Dockerfile.api`) | `sin` (Singapore), 512 MB shared CPU, `auto_stop_machines = "off"`, `min_machines_running = 1` |
+> | **PostgreSQL** | Neon PostgreSQL 17 | `aws-ap-southeast-1`, pooled `DATABASE_URL` + direct `DATABASE_DIRECT_URL` |
+> | **Redis** | Upstash Redis | `ap-southeast-1`, TLS (`rediss://`) |
+> | **CI** | GitHub Actions (`.github/workflows/ci.yml`) | Active and green on `c89df26` / `3ca3676` |
 >
 > - **Assignment requirements:** A single public HTTPS/WSS origin serving the web client, all ten HTTP contract routes under `/api/*`, and a native WebSocket hub at `/ws?matchId=<id>&since=<seq>`; an always-live `demo` match producing at least one ball every 3 seconds; 50 concurrent WebSocket clients receiving every ball within 1 second; persistent storage; and an LLM for commentary, Q&A, and moderation.
-> - **Project choices/proposals:** Vercel (Next.js), Railway/Render/Fly.io (persistent backend processes), Neon (PostgreSQL), Upstash or Redis Cloud (managed Redis), Groq (LLM API), GitHub Actions (CI/CD), Sentry, and OpenTelemetry.
-> - **Phase 1 gate:** Live HTTPS `/api/health` and native WSS `/ws` upgrade verification on the chosen public origin must pass before committing to the final hosting topology.
-> - **Phase 6 gate:** Deployed 50-client × 100-delivery load testing (`< 1s` delivery, zero missing/duplicate/out-of-order deliveries) must pass before advancing past Phase 6.
+> - **Remaining blockers:** Coordinated credential rotation and single-origin gateway routing (Vercel rewrites cannot upgrade native WebSockets).
 
 ## 2. Deployment architecture and topology options
 
@@ -81,7 +87,7 @@ The [API contract](../api/API_CONTRACT.md) and [WebSocket protocol](../api/WEBSO
 
 ## 4. Local infrastructure
 
-The repository uses a **pnpm** workspace (`pnpm@10.20.0`, `node >= 22.0.0`) and **Turborepo** (`turbo.json`) covering `apps/*` and `packages/*`. Local stateful dependencies run in Docker Compose (`compose.yaml` at the repository root — paused Phase 1 scaffolding).
+The repository uses a **pnpm** workspace (`pnpm@10.20.0`, `node >= 22.0.0`) and **Turborepo** (`turbo.json`) covering `apps/*` and `packages/*`. Local stateful dependencies run in Docker Compose (`compose.yaml` at the repository root).
 
 | Service | Image | Host binding | Container port | Health check | Persistent volume |
 |---|---|---|---|---|---|
@@ -116,25 +122,33 @@ Never commit real credentials, tokens, or `.env` files. Use platform secret stor
 | `DATABASE_URL` | PostgreSQL connection string (pooled in production on Neon) | Yes | **Secret** | `postgresql://<user>:<password>@<host>:5432/<db>?sslmode=require` |
 | `DATABASE_DIRECT_URL` | Direct (non-pooled) PostgreSQL URL for Prisma migrations (Neon) | Yes (migrations) | **Secret** | `postgresql://<user>:<password>@<direct-host>:5432/<db>?sslmode=require` |
 | `REDIS_URL` | Redis connection URL for Pub/Sub, rate limiting, and BullMQ (`rediss://` in prod) | Yes | **Secret** | `rediss://default:<password>@<redis-host>:<port>` |
-| `CORS_ORIGINS` | Comma-separated allowlist for CORS and browser WS `Origin` validation | Yes (API) | Non-secret | `https://krikbuzz.example.com` |
-| `BACKEND_ORIGIN` | Backend HTTPS origin consumed at frontend build time for rewrites/proxy | Yes (Web build) | Public (build-time) | `https://api.krikbuzz.example.com` |
-| `JWT_SECRET` | Signing key for bearer JWTs (Phase 3+) | Yes (Phase 3+) | **Secret** | `<random-256-bit-secret>` |
-| `JWT_EXPIRES_IN` | Bearer token TTL (Phase 3+) | Optional (Phase 3+) | Non-secret | `24h` |
-| `ADMIN_EMAIL` | Seed/provisioned admin email (Phase 3+, protected path only) | Optional (Phase 3+) | **Secret** | `admin@example.com` |
-| `ADMIN_PASSWORD` | Seed/provisioned admin password (Phase 3+, hashed with Argon2id) | Optional (Phase 3+) | **Secret** | `<strong-admin-password>` |
-| `GROQ_API_KEY` | Groq API credential for commentary, moderation, and intent classification (Phase 9+) | Yes (Phase 9+) | **Secret** | `gsk_<placeholder>` |
-| `GROQ_MODEL` | Configured Groq model identifier (Phase 9+) | Optional (Phase 9+) | Non-secret | `<approved-groq-model>` |
-| `SIMULATOR_INTERVAL_MS` | Target cadence between scheduled `demo` deliveries (Phase 5+) | Optional (default `2000`) | Non-secret | `2000` |
-| `SENTRY_DSN` | Server error reporting DSN (Phase 13+) | Optional (Phase 13+) | **Secret** | `https://<key>@<org>.ingest.sentry.io/<project>` |
-| `NEXT_PUBLIC_SENTRY_DSN` | Browser error reporting DSN (Phase 13+) | Optional (Phase 13+) | Public | `https://<key>@<org>.ingest.sentry.io/<project>` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | OpenTelemetry collector endpoint (Phase 13+) | Optional (Phase 13+) | Non-secret | `https://otel.example.com` |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers for OTLP export (Phase 13+) | Optional (Phase 13+) | **Secret** | `authorization=Bearer <token>` |
+| `CORS_ORIGINS` | Comma-separated allowlist for CORS and browser WS `Origin` validation | Yes (API) | Non-secret | `https://www.twelfthman.tech,https://twelfthman.tech,https://krikbuzz-omega.vercel.app` |
+| `BACKEND_ORIGIN` | Backend HTTPS origin consumed at frontend build time for rewrites/proxy | Yes (Web build) | Public (build-time) | `https://krikbuzz-live-api-sujal.fly.dev` |
+| `NEXT_PUBLIC_WS_ORIGIN` | Direct WSS origin auto-exposed by `apps/web/next.config.ts` from HTTPS `BACKEND_ORIGIN` | Yes (Web) | Public | `https://krikbuzz-live-api-sujal.fly.dev` |
+| `JWT_SECRET` | Signing key for bearer JWTs | Yes | **Secret** | `<random-256-bit-secret>` |
+| `JWT_EXPIRES_IN` | Bearer token TTL | Optional (default `1h`) | Non-secret | `1h` |
+| `ADMIN_PROVISION_SECRET` | Shared secret for `POST /api/auth/admin/provision` | Yes (admin bootstrap) | **Secret** | `<random-secret>` |
+| `GROQ_API_KEY` | Primary Groq API credential for commentary, moderation, and intent classification | Yes | **Secret** | `gsk_<placeholder>` |
+| `GROQ_API_KEY_1` / `GROQ_API_KEY_2` | Optional fallback/rotated Groq API credentials | Optional | **Secret** | `gsk_<placeholder>` |
+| `GROQ_MODERATION_MODEL` | Groq model for chat moderation | Optional | Non-secret | `<approved-groq-model>` |
+| `GROQ_COMMENTARY_MODEL` | Groq model for asynchronous ball commentary | Optional | Non-secret | `<approved-groq-model>` |
+| `GROQ_ASK_MODEL` | Groq model for Ask the Match intent classification | Optional | Non-secret | `<approved-groq-model>` |
+| `SIMULATOR_ENABLED` | Enable always-live `demo` ball simulator | Yes (API) | Non-secret | `true` |
+| `SIMULATOR_INTERVAL_MS` | Target cadence between scheduled `demo` deliveries | Optional (default `2000`) | Non-secret | `2000` |
+| `MATCH_MAX_OVERS` | Overs per innings before innings/round transition | Optional (default `5`) | Non-secret | `5` |
+| `COMMENTARY_WORKER_ENABLED` | Enable in-process BullMQ commentary worker | Optional | Non-secret | `true` |
+| `REDIS_PUBSUB_ENABLED` | Enable Redis Pub/Sub realtime fan-out | Optional | Non-secret | `true` |
+| `TRUST_LOOPBACK_PROXY` | Trust loopback proxy headers (for `fly.toml` reverse proxy) | Optional | Non-secret | `true` |
+| `SENTRY_DSN` | Server error reporting DSN | Optional | **Secret** | `https://<key>@<org>.ingest.sentry.io/<project>` |
+| `NEXT_PUBLIC_SENTRY_DSN` | Browser error reporting DSN | Optional | Public | `https://<key>@<org>.ingest.sentry.io/<project>` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OpenTelemetry collector endpoint | Optional | Non-secret | `https://otel.example.com` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers for OTLP export | Optional | **Secret** | `authorization=Bearer <token>` |
 
-*Note:* Only `PORT`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGINS`, `LOG_LEVEL`, and `BACKEND_ORIGIN` appear in the current `.env.example`. All Phase 3+ variables above are proposed additions for their owning phases.
+*Note:* `apps/web/next.config.ts` automatically sets `NEXT_PUBLIC_WS_ORIGIN` when `BACKEND_ORIGIN` is HTTPS so the browser upgrades WebSockets directly against Fly.io.
 
-## 6. CI/CD pipeline design (proposed GitHub Actions)
+## 6. CI/CD pipeline (GitHub Actions)
 
-No active `.github/workflows` files exist yet in Phase 0. The proposed pipeline runs on every pull request and push to `main`:
+`.github/workflows/ci.yml` is active and green on `c89df26` and `3ca3676` (including Prisma client generation and isolated Postgres 17 / Redis 7 migration and seed steps). The pipeline runs on every pull request and push to `main`:
 
 ```mermaid
 flowchart LR
@@ -163,16 +177,17 @@ flowchart LR
 
 Execute this checklist in Phase 15 (and applicable subset in Phase 1 and Phase 6):
 
-- [ ] **Neon PostgreSQL:** Provision database, enable TLS (`sslmode=require`), configure both pooled (`DATABASE_URL`) and direct (`DATABASE_DIRECT_URL`) URLs, and size connection pool for API + WS + simulator + workers.
-- [ ] **Database migrations:** Run `prisma migrate deploy` using `DATABASE_DIRECT_URL` **before** switching traffic to new backend revisions. Confirm zero destructive pending migrations.
-- [ ] **Idempotent `demo` seed:** Run the seed script twice and confirm `demo`, teams, and players exist exactly once without duplicating rows or resetting `seq`.
-- [ ] **Managed Redis:** Provision TLS-enabled Redis (`rediss://`) with eviction policy safe for BullMQ (`noeviction` recommended so queued commentary jobs are never silently evicted). Verify memory limits and connection count.
-- [ ] **Always-on backend host:** Deploy API/WS, simulator, outbox publisher, and BullMQ worker with auto-restart enabled, sleep/scale-to-zero **disabled**, and explicit memory/CPU limits.
-- [ ] **Graceful shutdown for WebSocket clients:** Handle `SIGTERM` by stopping acceptance of new connections, closing existing sockets with close code `1001` (Going Away), draining in-flight transactions/outbox batches, closing Redis and Prisma pools, and exiting within the host grace period (clients reconnect and replay from their last `seq`).
-- [ ] **Evaluator access without protection:** Disable **Vercel Deployment Protection** (password/SSO/Vercel Auth) on the production domain and confirm unauthenticated evaluators can hit `/`, `GET /api/health`, `GET /api/matches`, `GET /api/matches/demo/balls?since=0`, and `wss://<origin>/ws?matchId=demo&since=0`.
-- [ ] **Environment & secrets audit:** Verify `CORS_ORIGINS` matches the exact submitted public origin, `JWT_SECRET` is unique and high entropy, no secrets appear in `NEXT_PUBLIC_*` vars, and `NODE_ENV=production` hides stack traces.
-- [ ] **Observability wiring:** Configure Pino JSON logs with secret redaction, Sentry DSNs (with PII scrubbing), and OpenTelemetry metrics/traces for connected clients, fan-out latency, delivery spacing, replay duration, sequence gaps, DB query duration, BullMQ depth, Groq latency/failures, memory, and event-loop lag.
-- [ ] **Post-deploy verification:** Record exact Git commit SHA, public origin URL, contract test output, continuous `demo` cadence check, and Phase 6 50-client × 100-delivery load test results.
+- [x] **Neon PostgreSQL:** Provisioned in `aws-ap-southeast-1` with TLS (`sslmode=require`), pooled (`DATABASE_URL`), and direct (`DATABASE_DIRECT_URL`) URLs.
+- [x] **Database migrations:** Applied via `prisma migrate deploy` using `DATABASE_DIRECT_URL` before traffic switches.
+- [x] **Idempotent `demo` seed:** `demo` match verified live via `GET /api/matches` and `GET /api/matches/demo/balls?since=0`.
+- [x] **Managed Redis:** Provisioned on Upstash (`ap-southeast-1`, TLS `rediss://`).
+- [x] **Always-on backend host:** Deployed on Fly.io (`sin`, 512 MB, `Dockerfile.api`, `fly.toml`, `auto_stop_machines = "off"`, `min_machines_running = 1`).
+- [x] **Graceful shutdown for WebSocket clients:** `SIGTERM` configured with `kill_timeout = 30` in `fly.toml`.
+- [x] **Evaluator access without protection:** Public frontend and API routes return HTTP 200 without auth gates.
+- [ ] **Credential rotation:** Rotate Groq, Neon, Upstash, and JWT secrets per [Phase 15 audit](PHASE_15_AUDIT.md).
+- [ ] **Single-origin gateway:** Serve frontend `/`, `/api/*`, and native WSS `/ws` from one public origin (Vercel rewrites cannot upgrade native WebSockets).
+- [x] **Observability baseline:** `GET /api/metrics` live with uptime, RSS memory, event-loop lag, and realtime stats; Pino structured logs active.
+- [x] **Post-deploy verification:** 50-client × 100-ball deployed WSS run recorded in [Phase 15 audit](PHASE_15_AUDIT.md) (5,000/5,000 receipts; strict `<1s` max latency remains under investigation).
 
 ## 8. Limitations, free-tier risks, and mitigations
 
@@ -208,6 +223,6 @@ Execute this checklist in Phase 15 (and applicable subset in Phase 1 and Phase 6
 ## 10. Cross-document notes observed during review
 
 1. **Local compose path:** [System design](../architecture/SYSTEM_DESIGN.md) mentions `infrastructure/docker` as a planned location for local containers, whereas the existing paused Phase 1 scaffolding places `compose.yaml` at the repository root.
-2. **Paused Phase 1 scaffolding:** Although Phase 0 is documentation-only, the repository already contains paused Phase 1 files (`package.json`, `pnpm-lock.yaml`, `compose.yaml`, `.env.example`, `apps/`), as noted in the [API contract](../api/API_CONTRACT.md).
+2. **Implemented Phase 1–15 stack:** The repository now contains the full workspace, active `.github/workflows/ci.yml`, `fly.toml`, and `Dockerfile.api`. The provisional Phase 1 WebSocket `{ "type": "ready" }` probe was deleted in Phase 13.
 3. **Simulator cadence target vs limit:** The [assignment](../ASSIGNMENT.md) requires at least one ball every 3 seconds; the [implementation plan](../IMPLEMENTATION_PLAN.md) and [requirements](../REQUIREMENTS.md) target ~2 seconds per ball with no gap exceeding 3 seconds.
-4. **Provisional Phase 1 endpoints:** `GET /api/ready` and the WebSocket `{ "type": "ready" }` probe referenced in the [API contract](../api/API_CONTRACT.md) and [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md) are infrastructure extensions and not part of the assignment's required contract.
+4. **Provisional Phase 1 health extension:** `GET /api/ready` and `GET /api/metrics` are infrastructure extensions and not part of the assignment's ten required HTTP routes.
