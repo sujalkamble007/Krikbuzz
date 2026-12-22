@@ -1,0 +1,16 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+.serena
+first
+docs
+apps/web
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+*.log
