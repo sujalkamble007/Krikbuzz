@@ -5,6 +5,36 @@ export const GROQ_CHAT_COMPLETIONS_URL =
 export const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 
 const FAILOVER_HTTP_STATUSES = new Set([401, 403, 429]);
+const DEFAULT_KEY_COOLDOWN_MS = 30_000;
+
+// Round-robin rotation spreads free-tier RPM evenly across all configured keys.
+let roundRobinCursor = 0;
+const keyCooldownUntilMs = new Map<string, number>();
+
+export function resetGroqKeyStateForTests(): void {
+  roundRobinCursor = 0;
+  keyCooldownUntilMs.clear();
+}
+
+function getOrderedActiveKeys(keys: readonly string[], now: number): string[] {
+  const start = roundRobinCursor % keys.length;
+  roundRobinCursor = (roundRobinCursor + 1) % keys.length;
+  const rotated: string[] = [];
+  for (let offset = 0; offset < keys.length; offset += 1) {
+    const key = keys[(start + offset) % keys.length];
+    if (key !== undefined) rotated.push(key);
+  }
+  return rotated.filter((key) => (keyCooldownUntilMs.get(key) ?? 0) <= now);
+}
+
+function parseRetryAfterMs(header: string | null): number {
+  if (!header) return DEFAULT_KEY_COOLDOWN_MS;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(Math.ceil(seconds * 1000), 120_000);
+  }
+  return DEFAULT_KEY_COOLDOWN_MS;
+}
 
 const groqResponseSchema = z.object({
   choices: z
@@ -51,6 +81,11 @@ export async function callGroqWithFailover(
     throw new Error("No Groq API keys configured");
   }
 
+  const orderedKeys = getOrderedActiveKeys(keys, Date.now());
+  if (orderedKeys.length === 0) {
+    throw new Error("Groq HTTP 429");
+  }
+
   const fetchImpl = options.fetchFn ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_GROQ_TIMEOUT_MS;
   const payload: Record<string, unknown> = {
@@ -68,9 +103,9 @@ export async function callGroqWithFailover(
 
   let lastError: Error = new Error("Groq request failed");
 
-  for (let index = 0; index < keys.length; index += 1) {
-    const apiKey = keys[index];
-    const hasNextKey = index < keys.length - 1;
+  for (let index = 0; index < orderedKeys.length; index += 1) {
+    const apiKey = orderedKeys[index];
+    const hasNextKey = index < orderedKeys.length - 1;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -86,6 +121,12 @@ export async function callGroqWithFailover(
       });
 
       if (!response.ok) {
+        if (response.status === 429 && apiKey !== undefined) {
+          keyCooldownUntilMs.set(
+            apiKey,
+            Date.now() + parseRetryAfterMs(response.headers.get("retry-after")),
+          );
+        }
         lastError = new Error(`Groq HTTP ${response.status}`);
         if (FAILOVER_HTTP_STATUSES.has(response.status) && hasNextKey) {
           continue;

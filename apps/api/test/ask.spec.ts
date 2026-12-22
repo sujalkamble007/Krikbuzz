@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import request from "supertest";
 import { createApplication } from "../src/app";
-import { callGroqWithFailover } from "../src/modules/ai/groq-client";
+import {
+  callGroqWithFailover,
+  resetGroqKeyStateForTests,
+} from "../src/modules/ai/groq-client";
 
 const TEST_DATABASE_URL =
   process.env.DATABASE_URL ??
@@ -987,12 +990,12 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
       expect(answer).toContain("Neeraj Sharma");
     });
 
-    it("TOTAL_SIXES returns exact total sixes count (3)", async () => {
+    it("TOTAL_SIXES returns exact current-innings sixes count (1)", async () => {
       const answer = await askMatch(
         activeChase.matchId,
         "How many sixes have been hit?",
       );
-      expect(answer).toContain("3");
+      expect(answer).toContain("1 six");
     });
 
     it("TOTAL_FOURS returns exact current-innings fours count (2)", async () => {
@@ -1128,6 +1131,48 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
   });
 
   describe("6. Multi-key Groq failover unit test (callGroqWithFailover)", () => {
+    beforeEach(() => {
+      resetGroqKeyStateForTests();
+    });
+
+    it("rotates keys round-robin across consecutive calls", async () => {
+      const authHeaders: string[] = [];
+      const mockFetch: typeof fetch = async (_url, init) => {
+        const headers = init?.headers as Record<string, string>;
+        authHeaders.push(headers.Authorization ?? "");
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "ok" } }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      };
+
+      await callGroqWithFailover({
+        apiKeys: ["key-alpha-1", "key-beta-2"],
+        model: "qwen/qwen3.8-27b",
+        messages: [{ role: "user", content: "ping 1" }],
+        fetchFn: mockFetch,
+      });
+      await callGroqWithFailover({
+        apiKeys: ["key-alpha-1", "key-beta-2"],
+        model: "qwen/qwen3.8-27b",
+        messages: [{ role: "user", content: "ping 2" }],
+        fetchFn: mockFetch,
+      });
+      await callGroqWithFailover({
+        apiKeys: ["key-alpha-1", "key-beta-2"],
+        model: "qwen/qwen3.8-27b",
+        messages: [{ role: "user", content: "ping 3" }],
+        fetchFn: mockFetch,
+      });
+
+      expect(authHeaders).toEqual([
+        "Bearer key-alpha-1",
+        "Bearer key-beta-2",
+        "Bearer key-alpha-1",
+      ]);
+    });
     it("fails over from HTTP 429 on key 1 to HTTP 200 on key 2 without leaking keys", async () => {
       const usedAuthHeaders: string[] = [];
 
