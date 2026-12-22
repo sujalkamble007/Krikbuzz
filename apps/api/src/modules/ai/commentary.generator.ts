@@ -122,8 +122,12 @@ export class FactualCommentaryGenerator implements CommentaryGenerator {
   }
 }
 
+const GROQ_RATE_LIMIT_COOLDOWN_MS = 30_000;
+
 export class GroqCommentaryGenerator implements CommentaryGenerator {
   private readonly apiKeys: string[];
+  private readonly fallback = new FactualCommentaryGenerator();
+  private cooldownUntilMs = 0;
 
   constructor(
     apiKeys: string | readonly string[],
@@ -135,39 +139,51 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
   }
 
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
-    const content = await callGroqWithFailover({
-      apiKeys: this.apiKeys,
-      model: this.model,
-      temperature: 0.2,
-      maxTokens: 100,
-      timeoutMs: this.timeoutMs,
-      fetchFn: this.fetchFn,
-      messages: [
-        { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: JSON.stringify({
-            ball: {
-              over: ball.over,
-              ball: ball.ball,
-              batRuns: ball.batRuns,
-              extraRuns: ball.extraRuns,
-              extraType: ball.extraType,
-              isLegal: ball.isLegal,
-              isWicket: ball.isWicket,
-              dismissalKind: ball.dismissalKind,
-              scoreRuns: ball.scoreRuns,
-              scoreWickets: ball.scoreWickets,
-              scoreOvers: ball.scoreOvers,
-            },
-          }),
-        },
-      ],
-    });
+    if (Date.now() < this.cooldownUntilMs) {
+      return this.fallback.generate(ball);
+    }
 
-    return {
-      text: validateCommentaryLine(content),
-      source: "ai",
-    };
+    try {
+      const content = await callGroqWithFailover({
+        apiKeys: this.apiKeys,
+        model: this.model,
+        temperature: 0.2,
+        maxTokens: 100,
+        timeoutMs: this.timeoutMs,
+        fetchFn: this.fetchFn,
+        messages: [
+          { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: JSON.stringify({
+              ball: {
+                over: ball.over,
+                ball: ball.ball,
+                batRuns: ball.batRuns,
+                extraRuns: ball.extraRuns,
+                extraType: ball.extraType,
+                isLegal: ball.isLegal,
+                isWicket: ball.isWicket,
+                dismissalKind: ball.dismissalKind,
+                scoreRuns: ball.scoreRuns,
+                scoreWickets: ball.scoreWickets,
+                scoreOvers: ball.scoreOvers,
+              },
+            }),
+          },
+        ],
+      });
+
+      return {
+        text: validateCommentaryLine(content),
+        source: "ai",
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message.includes("429")) {
+        this.cooldownUntilMs = Date.now() + GROQ_RATE_LIMIT_COOLDOWN_MS;
+      }
+      return this.fallback.generate(ball);
+    }
   }
 }
