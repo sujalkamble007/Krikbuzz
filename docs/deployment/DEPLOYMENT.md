@@ -1,12 +1,12 @@
 # Deployment architecture and platform guide
 
-**Status:** Phase 0 design and feasibility analysis. No live production deployment exists or has been verified in Phase 0.
+**Status:** Phase 15 verification is in progress. The project now uses Vercel for the frontend and Fly.io for the persistent API, simulator and WebSocket host. The current live URLs and measured results are in the [Phase 15 audit](PHASE_15_AUDIT.md). The topology options below preserve the original Phase 0 design analysis.
 
 This document separates **assignment requirements** from the [original assignment](../ASSIGNMENT.md) and **project design choices/proposals** from the [implementation plan](../IMPLEMENTATION_PLAN.md), [system design](../architecture/SYSTEM_DESIGN.md), and [decision 0001](../decisions/0001-boundaries.md).
 
 ## 1. Proposed status vs verified deployment
 
-> **No live deployment exists in Phase 0.** Every provider, routing option, CI stage, and free-tier estimate below is a **proposed topology** pending verification.
+> The following options were originally evaluated in Phase 0. Current deployment evidence and remaining same-origin verification are in the Phase 15 audit.
 >
 > - **Assignment requirements:** A single public HTTPS/WSS origin serving the web client, all ten HTTP contract routes under `/api/*`, and a native WebSocket hub at `/ws?matchId=<id>&since=<seq>`; an always-live `demo` match producing at least one ball every 3 seconds; 50 concurrent WebSocket clients receiving every ball within 1 second; persistent storage; and an LLM for commentary, Q&A, and moderation.
 > - **Project choices/proposals:** Vercel (Next.js), Railway/Render/Fly.io (persistent backend processes), Neon (PostgreSQL), Upstash or Redis Cloud (managed Redis), Groq (LLM API), GitHub Actions (CI/CD), Sentry, and OpenTelemetry.

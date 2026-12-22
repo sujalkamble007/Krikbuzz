@@ -1,0 +1,1756 @@
+# Krikbuzz Live — Complete Implementation Plan
+
+**Project directory:** `/Users/sujalkamble/Desktop/Krikbuzz/`  
+**Development environment:** VS Code + Codex Extension  
+**Architecture:** Modular Monolith + Clean Architecture + Event-Driven Architecture  
+**Development methodology:** Incremental, phase-wise, test-driven development  
+**Deployment:** Vercel + Railway + Neon + Redis
+
+The objective is to build a production-quality assignment that demonstrates strong backend engineering, real-time system design, AI integration, database consistency and excellent product experience.
+
+---
+
+# 1. Finalized tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js + TypeScript |
+| Styling | Tailwind CSS + shadcn/ui |
+| Client state | Zustand |
+| Server state | TanStack Query |
+| Backend | NestJS + TypeScript |
+| WebSockets | Native `ws` |
+| Database | PostgreSQL (Neon) |
+| ORM | Prisma |
+| Cache and Pub/Sub | Redis |
+| Background jobs | BullMQ |
+| AI provider | Groq API |
+| Authentication | JWT + Argon2id |
+| Validation | Zod + NestJS validation |
+| Logging | Pino |
+| Monitoring | OpenTelemetry + Sentry |
+| Unit testing | Jest |
+| Integration testing | Supertest + Testcontainers |
+| E2E testing | Playwright |
+| Load testing | k6 |
+| Package manager | pnpm |
+| Monorepo | Turborepo |
+| CI/CD | GitHub Actions |
+| Local infrastructure | Docker Compose |
+| Frontend hosting | Vercel |
+| Backend and workers | Railway |
+
+---
+
+# 2. High-level system architecture
+
+```mermaid
+flowchart TD
+    A[Mobile and Desktop Users] --> B[Next.js Frontend]
+    B --> C[REST API]
+    B <--> D[WebSocket Gateway]
+
+    subgraph Backend
+        C --> E[Application Services]
+        D --> E
+        E --> F[Domain Layer]
+        F --> G[Repository Interfaces]
+    end
+
+    G --> H[(PostgreSQL)]
+    E --> I[(Redis)]
+    I --> D
+
+    J[Ball Simulator] --> E
+
+    E --> K[BullMQ]
+    K --> L[AI Workers]
+    L --> M[Groq API]
+    L --> H
+    L --> I
+```
+
+### Deployment architecture
+
+| Service | Hosting |
+|---|---|
+| Web application | Vercel |
+| REST API | Railway |
+| WebSocket server | Railway |
+| Ball simulator | Railway persistent worker |
+| AI workers | Railway |
+| PostgreSQL | Neon |
+| Redis | Managed Redis |
+| Source code | GitHub |
+
+**Important:** The assignment's automated tests expect `/api` and `/ws` on the submitted application URL. Establish and verify a single public origin supporting both HTTP and WebSocket upgrades early in development.
+
+Vercel supports native WebSockets, although function lifetime limits still apply. The continuously running simulator should operate independently on persistent infrastructure. [vercel.com](https://vercel.com/changelog/websocket-support-is-now-generally-available?utm_source=chatgpt.com)
+
+---
+
+# 3. Project folder structure
+
+Create the following monorepo inside `/Users/sujalkamble/Desktop/Krikbuzz/`.
+
+```text
+Krikbuzz/
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   ├── components/
+│   │   │   ├── features/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── scoreboard/
+│   │   │   │   ├── commentary/
+│   │   │   │   ├── predictions/
+│   │   │   │   ├── leaderboard/
+│   │   │   │   ├── chat/
+│   │   │   │   └── ask-match/
+│   │   │   ├── hooks/
+│   │   │   ├── services/
+│   │   │   ├── stores/
+│   │   │   ├── lib/
+│   │   │   └── types/
+│   │   └── tests/
+│   │
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── modules/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── users/
+│   │   │   │   ├── matches/
+│   │   │   │   ├── balls/
+│   │   │   │   ├── predictions/
+│   │   │   │   ├── leaderboard/
+│   │   │   │   ├── chat/
+│   │   │   │   ├── ai/
+│   │   │   │   ├── realtime/
+│   │   │   │   └── health/
+│   │   │   ├── common/
+│   │   │   ├── config/
+│   │   │   ├── infrastructure/
+│   │   │   └── main.ts
+│   │   └── test/
+│   │
+│   ├── simulator/
+│   │   └── src/
+│   │
+│   └── worker/
+│       └── src/
+│
+├── packages/
+│   ├── database/
+│   │   ├── prisma/
+│   │   │   ├── schema.prisma
+│   │   │   ├── migrations/
+│   │   │   └── seed.ts
+│   │   └── src/
+│   ├── contracts/
+│   ├── cricket-engine/
+│   ├── config/
+│   ├── logger/
+│   ├── eslint-config/
+│   └── typescript-config/
+│
+├── tests/
+│   ├── contract/
+│   ├── integration/
+│   ├── e2e/
+│   └── load/
+│
+├── docs/
+│   ├── architecture/
+│   ├── decisions/
+│   ├── api/
+│   ├── database/
+│   └── testing/
+│
+├── infrastructure/
+│   └── docker/
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+│
+├── AGENTS.md
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+├── turbo.json
+├── package.json
+└── README.md
+```
+
+Create folders and packages incrementally when their respective phases begin.
+
+---
+
+# 4. Software engineering principles
+
+## 4.1 SOLID principles
+
+| Principle | Implementation |
+|---|---|
+| Single Responsibility | Separate scoring, broadcasting, persistence and AI generation |
+| Open/Closed | Add AI providers and scoring strategies through interfaces |
+| Liskov Substitution | Interchange compatible repository and provider implementations |
+| Interface Segregation | Small, purpose-specific interfaces |
+| Dependency Inversion | Business logic depends on abstractions through NestJS dependency injection |
+
+## 4.2 Design patterns
+
+| Design pattern | Usage |
+|---|---|
+| Repository | Database operations |
+| Strategy | Prediction scoring and simulation algorithms |
+| Factory | AI provider initialization |
+| Observer | Match event subscriptions |
+| Pub/Sub | Distributed WebSocket broadcasting |
+| Adapter | Groq, Redis and external integrations |
+| Dependency Injection | Service dependencies |
+| State | Match and innings lifecycle |
+| Transactional Outbox | Reliable event publication |
+| Circuit Breaker | AI provider failures |
+| Queue-based processing | Asynchronous commentary generation |
+| DTO | API request and response contracts |
+
+## 4.3 Additional principles
+
+- DRY — Don't Repeat Yourself.
+- KISS — Keep implementations simple.
+- YAGNI — Avoid premature functionality.
+- Separation of concerns.
+- Encapsulation.
+- Composition over inheritance.
+- Fail-fast configuration validation.
+- Idempotent operations.
+- Secure defaults.
+- Backward-compatible database migrations.
+- Graceful degradation.
+
+Apply design patterns only where they solve a genuine engineering problem.
+
+---
+
+# 5. Incremental implementation phases
+
+## Phase 0 — Project analysis and engineering documentation
+
+**Objective:** Establish requirements and development rules before writing application code.
+
+### Tasks
+
+- Inspect the existing project directory.
+- Preserve existing files and implementations.
+- Initialize Git if required.
+- Create `AGENTS.md`.
+- Document the assignment requirements.
+- Create architecture diagrams.
+- Document API contracts.
+- Define database entities.
+- Define business rules.
+- Create a phase progress tracker.
+- Document architectural decisions.
+
+### Deliverables
+
+```text
+AGENTS.md
+README.md
+docs/REQUIREMENTS.md
+docs/IMPLEMENTATION_PLAN.md
+docs/PROGRESS.md
+docs/architecture/SYSTEM_DESIGN.md
+docs/api/API_CONTRACT.md
+docs/database/DATABASE_DESIGN.md
+docs/decisions/
+```
+
+### Acceptance criteria
+
+- [ ] All mandatory requirements documented.
+- [ ] All API contracts preserved exactly.
+- [ ] Evaluation criteria mapped to implementation phases.
+- [ ] Existing project files preserved.
+- [ ] Architecture decisions documented.
+
+**Git commit**
+
+```bash
+git commit -m "docs: define requirements architecture and implementation roadmap"
+```
+
+---
+
+## Phase 1 — Monorepo and infrastructure setup
+
+**Objective:** Establish a reliable development foundation.
+
+### Tasks
+
+- Initialize pnpm workspace.
+- Configure Turborepo.
+- Initialize Next.js application.
+- Initialize NestJS application.
+- Configure strict TypeScript.
+- Configure ESLint and Prettier.
+- Configure environment variable validation.
+- Configure Docker Compose.
+- Start local PostgreSQL and Redis.
+- Configure structured logging.
+- Configure centralized exception handling.
+- Configure CORS.
+- Setup GitHub Actions.
+- Create initial Vercel and backend deployments.
+- Verify the proposed WebSocket deployment architecture with a minimal connection test.
+
+### Required API
+
+```http
+GET /api/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Testing
+
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+docker compose up -d
+pnpm dev
+```
+
+### Acceptance criteria
+
+- [ ] Frontend starts successfully.
+- [ ] Backend starts successfully.
+- [ ] PostgreSQL connection works.
+- [ ] Redis connection works.
+- [ ] Health endpoint returns exact response.
+- [ ] Production build succeeds.
+- [ ] CI pipeline passes.
+- [ ] Deployment architecture supports the required public routes.
+
+**Git commit**
+
+```bash
+git commit -m "chore: initialize monorepo infrastructure and CI pipeline"
+```
+
+---
+
+## Phase 2 — Database design and persistence
+
+**Objective:** Establish transactional consistency and reliable storage.
+
+### Database entities
+
+| Table | Responsibility |
+|---|---|
+| users | User credentials and roles |
+| matches | Match metadata |
+| match_rounds | Individual simulator loops |
+| teams | Team information |
+| players | Player information |
+| innings | Innings state |
+| overs | Over lifecycle |
+| balls | Immutable delivery history |
+| predictions | Fan predictions |
+| prediction_settlements | Scoring history |
+| leaderboard_entries | Aggregated points |
+| chat_messages | Fan messages |
+| commentaries | AI-generated commentary |
+| innings_summaries | AI summaries |
+| outbox_events | Reliable event delivery |
+
+### Entity relationships
+
+```mermaid
+erDiagram
+    MATCHES ||--o{ MATCH_ROUNDS : contains
+    MATCH_ROUNDS ||--o{ INNINGS : contains
+    INNINGS ||--o{ OVERS : contains
+    OVERS ||--o{ BALLS : contains
+    USERS ||--o{ PREDICTIONS : submits
+    OVERS ||--o{ PREDICTIONS : receives
+    PREDICTIONS ||--o| PREDICTION_SETTLEMENTS : earns
+    USERS ||--o{ LEADERBOARD_ENTRIES : owns
+    USERS ||--o{ CHAT_MESSAGES : sends
+    MATCHES ||--o{ CHAT_MESSAGES : contains
+    BALLS ||--o| COMMENTARIES : generates
+    TEAMS ||--o{ PLAYERS : contains
+```
+
+### Critical database constraints
+
+```sql
+UNIQUE (match_id, seq)
+
+UNIQUE (user_id, over_id)
+
+UNIQUE (prediction_id)
+
+UNIQUE (round_id, user_id)
+
+UNIQUE (ball_id)
+```
+
+Apply each constraint to its corresponding table.
+
+### Tasks
+
+- Define Prisma schema.
+- Create migrations.
+- Create seed scripts.
+- Create demo match with ID `demo`.
+- Create sample teams and players.
+- Create repository implementations.
+- Configure connection pooling.
+- Implement transaction management.
+- Add indexes for frequently executed queries.
+
+### Acceptance criteria
+
+- [ ] Migrations work on an empty database.
+- [ ] Seed scripts are idempotent.
+- [ ] Duplicate delivery sequences are rejected.
+- [ ] Duplicate predictions are rejected.
+- [ ] Foreign key constraints work.
+- [ ] Transaction rollback works.
+- [ ] Database integration tests pass.
+
+**Git commit**
+
+```bash
+git commit -m "feat: implement database schema migrations and persistence layer"
+```
+
+---
+
+## Phase 3 — Authentication and authorization
+
+**Requirement:** M1 — 10 points.
+
+### APIs
+
+```http
+POST /api/auth/signup
+POST /api/auth/login
+```
+
+### Signup request
+
+```json
+{
+  "name": "Sujal Kamble",
+  "email": "sujal@example.com",
+  "password": "ExamplePassword123!"
+}
+```
+
+### Response
+
+```json
+{
+  "token": "jwt-token",
+  "user": {
+    "id": "user-id",
+    "name": "Sujal Kamble",
+    "email": "sujal@example.com",
+    "role": "fan"
+  }
+}
+```
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[Request] --> B[DTO Validation]
+    B --> C[Auth Controller]
+    C --> D[Auth Service]
+    D --> E[User Repository]
+    E --> F[(PostgreSQL)]
+    D --> G[Password Hasher]
+    D --> H[JWT Service]
+    H --> I[Authentication Response]
+```
+
+### Tasks
+
+- Signup and login.
+- Argon2id password hashing.
+- JWT bearer authentication.
+- Role-based authorization.
+- Fan and admin guards.
+- Server-controlled role assignment.
+- Protected admin provisioning.
+- Login rate limiting.
+- Authentication UI.
+- Logout functionality.
+- Token expiry handling.
+
+### Test cases
+
+| Scenario | Expected result |
+|---|---|
+| Valid signup | Success |
+| Duplicate email | 409 |
+| Invalid email | 400 |
+| Incorrect password | 401 |
+| Invalid token | 401 |
+| Expired token | 401 |
+| Fan accessing admin endpoint | 403 |
+| Signup attempting admin assignment | Rejected or ignored |
+| Valid admin request | Success |
+
+### Acceptance criteria
+
+- [ ] Authentication API contract passes.
+- [ ] Passwords are never stored as plaintext.
+- [ ] Sensitive fields are excluded from responses.
+- [ ] Authorization is enforced server-side.
+- [ ] Authentication E2E tests pass.
+
+---
+
+## Phase 4 — Cricket scoring engine
+
+**Requirement:** M2 — Live feed and data model.
+
+This module should be a standalone TypeScript package containing pure business logic.
+
+### Tasks
+
+Implement support for:
+
+- Dot balls.
+- Singles, doubles and triples.
+- Boundaries and sixes.
+- Wickets.
+- Wide balls.
+- No-balls.
+- Byes and leg-byes.
+- Free hits.
+- Strike rotation.
+- End-of-over strike changes.
+- Batter statistics.
+- Bowler statistics.
+- Partnerships.
+- Current run rate.
+- Required run rate.
+- Target calculation.
+- Innings completion.
+- Match results.
+- Match ties.
+
+### Important calculations
+
+**Overs**
+
+\[
+Overs=\left\lfloor\frac{LegalBalls}{6}\right\rfloor
+\]
+
+Display the remaining legal balls separately.
+
+For example, 47 legal balls represent **7.5 overs**.
+
+**Current run rate**
+
+\[
+CRR=\frac{TotalRuns \times 6}{LegalBalls}
+\]
+
+**Required run rate**
+
+\[
+RRR=\frac{RunsRequired \times 6}{LegalBallsRemaining}
+\]
+
+### Test cases
+
+| Scenario | Expected result |
+|---|---|
+| Six legal deliveries | 1.0 overs |
+| Five legal deliveries and a wide | 0.5 overs |
+| No-ball followed by a wide | Free hit retained |
+| Odd runs | Strike rotation |
+| End of over | Strike rotation |
+| Ten wickets | Innings completed |
+| Successful chase | Match completed |
+| Zero legal deliveries | Safe run-rate handling |
+| Identical scores after completed chase | Tie |
+| Delivery after innings completion | Rejected |
+
+### Acceptance criteria
+
+- [ ] Deterministic scoring.
+- [ ] Correct handling of legal deliveries.
+- [ ] Accurate scoreboard reconstruction from delivery history.
+- [ ] No database or network dependencies inside scoring logic.
+- [ ] At least 95% branch coverage for the scoring engine.
+
+---
+
+## Phase 5 — Always-live ball simulator
+
+**Requirement:** M2 — 12 points, including Phase 4.
+
+### APIs
+
+```http
+GET /api/matches
+
+GET /api/matches/:id/balls?since=<seq>
+
+POST /api/matches/:id/simulate
+```
+
+### Simulator workflow
+
+```mermaid
+flowchart TD
+    A[Simulator Scheduler] --> B[Acquire Match Lock]
+    B --> C[Read Match State]
+    C --> D[Generate Delivery]
+    D --> E[Cricket Engine]
+    E --> F[Allocate Sequence Number]
+    F --> G[Database Transaction]
+    G --> H[Store Ball and Score]
+    G --> I[Store Outbox Event]
+    H --> J[Commit]
+    I --> J
+    J --> K[Publish Event]
+    K --> L{Match Complete?}
+    L -->|Yes| M[Start New Round]
+    L -->|No| N[Wait Until Next Delivery]
+    M --> N
+    N --> B
+```
+
+### Business rules
+
+- Match ID must always be `demo`.
+- Generate one delivery approximately every two seconds.
+- Continue simulation with zero connected fans.
+- Persist every delivery.
+- Use database-controlled sequence numbers.
+- Never reset sequence numbers when a match loops.
+- Create a new round for every completed match.
+- Prevent duplicate simulators from generating conflicting deliveries.
+- Recover state after application restart.
+- Restrict manual simulation to admins.
+
+### Example event
+
+```json
+{
+  "type": "ball",
+  "matchId": "demo",
+  "seq": 145,
+  "round": 2,
+  "innings": 1,
+  "over": 8,
+  "ball": 4,
+  "runs": 4,
+  "isLegal": true,
+  "isWicket": false,
+  "batsman": "Arjun Sharma",
+  "bowler": "Rahul Singh",
+  "score": {
+    "runs": 87,
+    "wickets": 2,
+    "overs": "7.4",
+    "runRate": 11.35
+  }
+}
+```
+
+### Acceptance criteria
+
+- [ ] Simulator runs continuously.
+- [ ] No delivery gap exceeds three seconds during the agreed test window.
+- [ ] Every ball is persisted.
+- [ ] Sequence numbers continuously increase.
+- [ ] Multiple simulator instances cannot create duplicate deliveries.
+- [ ] Restart recovery works.
+- [ ] Match loops correctly.
+- [ ] Admin-only simulation works.
+
+---
+
+## Phase 6 — Real-time WebSocket infrastructure
+
+**Requirement:** M3 — 20 points.
+
+**Highest-priority technical phase.**
+
+### Required endpoint
+
+```text
+/ws?matchId=demo&since=145
+```
+
+### Features
+
+- Native WebSockets.
+- Match-specific subscriptions.
+- Event broadcasting.
+- Heartbeat mechanism.
+- Automatic reconnection.
+- Exponential backoff with jitter.
+- Missed-ball replay.
+- Event deduplication.
+- Sequence gap detection.
+- Backpressure handling.
+- Connection cleanup.
+- Graceful shutdown.
+
+### Reconnection architecture
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant W as WebSocket Hub
+    participant D as PostgreSQL
+    participant R as Redis
+
+    C->>W: Connect with since=145
+    W->>R: Subscribe and buffer events
+    W->>D: Read latest committed sequence
+    D-->>W: Latest sequence 150
+    W->>D: Fetch 146 through 150
+    D-->>W: Ordered missed deliveries
+    W-->>C: Replay 146 through 150
+    R-->>W: Buffered deliveries 151 and 152
+    W-->>C: Send 151 and 152
+    W-->>C: Continue live stream
+```
+
+### Critical implementation rules
+
+1. Subscribe to incoming events before fetching historical events.
+2. Buffer live events during replay.
+3. Retrieve missed deliveries in ascending sequence order.
+4. Discard duplicate events.
+5. Repair sequence gaps through persistent storage.
+6. Switch to live mode after replay completes.
+
+### Testing targets
+
+| Metric | Target |
+|---|---:|
+| Concurrent clients | 50 minimum |
+| Deliveries per client | 100 |
+| Total expected receipts | 5,000 |
+| Maximum delivery latency | Under 1 second |
+| Missing deliveries | 0 |
+| Duplicate processed deliveries | 0 |
+| Out-of-order processed deliveries | 0 |
+
+### Acceptance criteria
+
+- [ ] All 50 clients receive every ball.
+- [ ] Deployed latency requirement passes.
+- [ ] Offline clients recover missed deliveries.
+- [ ] Replay completes before live delivery.
+- [ ] Slow clients cannot block other clients.
+- [ ] Connection cleanup prevents memory leaks.
+
+**Do not proceed until the deployed WebSocket tests pass.**
+
+---
+
+## Phase 7 — Frontend live match centre
+
+**Requirement:** M7 — Product quality.
+
+### Design direction
+
+Build a modern, mobile-first cricket application with:
+
+- Professional sports dashboard.
+- Dark navy or charcoal background.
+- Emerald green primary accent.
+- High-contrast typography.
+- Compact scorecards.
+- Smooth delivery updates.
+- Subtle wicket and boundary animations.
+- Responsive navigation.
+- Accessible controls.
+
+### Main screens
+
+| Screen | Features |
+|---|---|
+| Home | Live matches and match cards |
+| Login | Authentication |
+| Signup | Registration |
+| Match centre | Live scoreboard |
+| Commentary | Ball-by-ball timeline |
+| Scorecard | Batting and bowling statistics |
+| Predictions | Next-over predictions |
+| Leaderboard | Live rankings |
+| Fan chat | Real-time discussions |
+| Ask the match | AI-powered questions |
+
+### Component hierarchy
+
+```mermaid
+flowchart TD
+    A[Match Centre] --> B[Match Header]
+    A --> C[Live Scoreboard]
+    A --> D[Match Navigation]
+    A --> E[Connection Status]
+
+    C --> F[Batter Statistics]
+    C --> G[Bowler Statistics]
+    C --> H[Recent Deliveries]
+
+    D --> I[Commentary]
+    D --> J[Scorecard]
+    D --> K[Predictions]
+    D --> L[Fan Chat]
+    D --> M[Ask the Match]
+```
+
+### State management
+
+| State | Tool |
+|---|---|
+| Authentication | Zustand |
+| API data | TanStack Query |
+| Live match events | Zustand + WebSocket |
+| Form validation | React Hook Form + Zod |
+| UI state | React local state |
+| Last processed sequence | Persistent client storage |
+
+### Acceptance criteria
+
+- [ ] Responsive at 320px, 375px, 768px and desktop widths.
+- [ ] Live score updates without page refresh.
+- [ ] No duplicate delivery rendering.
+- [ ] Loading skeletons.
+- [ ] Error and retry states.
+- [ ] Empty states.
+- [ ] Connection status indicators.
+- [ ] Keyboard navigation.
+- [ ] Screen-reader support.
+- [ ] Reduced-motion support.
+
+---
+
+## Phase 8 — Predictions and leaderboard
+
+**Requirement:** M4 — 15 points.
+
+### APIs
+
+```http
+POST /api/matches/:id/predictions
+
+GET /api/matches/:id/leaderboard
+```
+
+### Request
+
+```json
+{
+  "innings": 1,
+  "over": 8,
+  "bucket": "6-10"
+}
+```
+
+### Prediction buckets
+
+| Bucket | Runs |
+|---|---|
+| `0-5` | 0–5 |
+| `6-10` | 6–10 |
+| `11+` | 11 or more |
+
+### Scoring matrix
+
+| Predicted / Actual | 0–5 | 6–10 | 11+ |
+|---|---:|---:|---:|
+| 0–5 | 10 | 3 | 0 |
+| 6–10 | 3 | 10 | 3 |
+| 11+ | 0 | 3 | 10 |
+
+### Workflow
+
+```mermaid
+flowchart TD
+    A[Submit Prediction] --> B[Authenticate Fan]
+    B --> C[Lock Over Record]
+    C --> D{Over Started?}
+    D -->|Yes| E[Reject Prediction]
+    D -->|No| F{Already Predicted?}
+    F -->|Yes| G[Reject Duplicate]
+    F -->|No| H[Save Prediction]
+    H --> I[Over Completed]
+    I --> J[Calculate Actual Bucket]
+    J --> K[Settle Predictions]
+    K --> L[Update Leaderboard]
+    L --> M[Broadcast Rankings]
+```
+
+### Critical business rules
+
+- One prediction per fan per over.
+- Only eligible upcoming overs can receive predictions.
+- Lock predictions on the first delivery, including wides and no-balls.
+- Include extras in the over total.
+- Enforce locking through database transactions.
+- Prevent duplicate settlement.
+- Scope predictions to the current match round.
+- Define deterministic leaderboard tie-breaking.
+- Document how incomplete final overs are handled.
+
+### Acceptance criteria
+
+- [ ] Concurrent duplicate requests create only one prediction.
+- [ ] Late predictions are rejected.
+- [ ] Correct scoring for every bucket combination.
+- [ ] Settlement is idempotent.
+- [ ] Leaderboard updates in real time.
+- [ ] Round resets work correctly.
+
+---
+
+## Phase 9 — Fan chat and AI moderation
+
+**Requirement:** M5 — 10 points.
+
+### API
+
+```http
+POST /api/matches/:id/chat
+```
+
+```json
+{
+  "text": "What an amazing shot!"
+}
+```
+
+### Workflow
+
+```mermaid
+flowchart TD
+    A[Chat Message] --> B[Authentication]
+    B --> C[Validation]
+    C --> D[Redis Rate Limiter]
+    D --> E{Limit Exceeded?}
+    E -->|Yes| F[HTTP 429]
+    E -->|No| G[AI Moderation]
+    G --> H{Abusive?}
+    H -->|Yes| I[HTTP 422]
+    H -->|No| J[Persist Message]
+    J --> K[Broadcast Message]
+```
+
+### Tasks
+
+- Match-specific chat rooms.
+- Message validation.
+- Persistent chat history.
+- User-based rolling-window rate limiting.
+- AI moderation.
+- Abuse detection.
+- Safe text rendering.
+- Duplicate message protection.
+- Moderation timeout handling.
+
+### Rate limit
+
+```text
+Maximum 5 messages per user per 10 seconds.
+```
+
+Use an atomic Redis sliding-window implementation.
+
+### Acceptance criteria
+
+- [ ] First five valid messages are accepted.
+- [ ] Sixth message within ten seconds returns 429.
+- [ ] Abusive messages return 422.
+- [ ] Blocked messages never reach other fans.
+- [ ] Unmoderated messages are withheld during provider failures.
+- [ ] Chat persists after reconnect.
+- [ ] Match rooms remain isolated.
+
+---
+
+## Phase 10 — AI commentary
+
+**Requirement:** M6(a).
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[Ball Persisted] --> B[Outbox Event]
+    B --> C[WebSocket Broadcast]
+    B --> D[BullMQ Commentary Job]
+    D --> E[AI Worker]
+    E --> F[Groq API]
+    F --> G[Validate Commentary]
+    G --> H[Store Commentary]
+    H --> I[Broadcast Commentary]
+```
+
+### Business rules
+
+- Generate one line of commentary per delivery.
+- Use only the supplied delivery data.
+- Never block the scoreboard.
+- Assign deterministic job IDs.
+- Prevent duplicate commentary records.
+- Retry transient failures.
+- Use bounded concurrency.
+- Handle provider rate limits.
+- Display factual temporary commentary during delays.
+- Replace temporary commentary when verified AI output becomes available.
+
+### Example
+
+Input:
+
+```json
+{
+  "batsman": "Arjun Sharma",
+  "bowler": "Rahul Singh",
+  "runs": 6,
+  "isWicket": false
+}
+```
+
+Output:
+
+> SIX! Arjun Sharma takes Rahul Singh for six runs.
+
+Avoid inventing shot direction, field placement, crowd reactions or milestones that are absent from the delivery data.
+
+### Acceptance criteria
+
+- [ ] Every delivery schedules a commentary job.
+- [ ] AI delays do not affect live scoring.
+- [ ] Duplicate jobs do not create duplicate commentary.
+- [ ] Commentary contains grounded facts.
+- [ ] Retry and failure recovery work.
+
+---
+
+## Phase 11 — Ask the Match
+
+**Requirement:** M6(b).
+
+### API
+
+```http
+POST /api/matches/:id/ask
+```
+
+```json
+{
+  "question": "Who is the top scorer?"
+}
+```
+
+### Recommended architecture
+
+Use structured intent classification and deterministic database queries.
+
+```mermaid
+flowchart TD
+    A[User Question] --> B[Question Validation]
+    B --> C[AI Intent Classification]
+    C --> D{Supported Intent?}
+    D -->|No| E[Grounded Refusal]
+    D -->|Yes| F[Approved Query Handler]
+    F --> G[(PostgreSQL)]
+    G --> H[Verified Match Facts]
+    H --> I[Deterministic Answer Formatter]
+    I --> J[Response]
+```
+
+### Supported intents
+
+| Intent | Example |
+|---|---|
+| TOP_SCORER | Who is the top scorer? |
+| CURRENT_SCORE | What is the current score? |
+| BEST_BOWLER | Who has taken the most wickets? |
+| RUN_RATE | What is the current run rate? |
+| REQUIRED_RATE | What is the required run rate? |
+| LAST_OVER | How many runs were scored last over? |
+| LAST_WICKET | Who was the last batter dismissed? |
+| TOTAL_SIXES | How many sixes have been hit? |
+| TOTAL_FOURS | How many boundaries were scored? |
+| PARTNERSHIP | What is the current partnership? |
+| TARGET | What is the target? |
+| MATCH_RESULT | Who won the match? |
+
+### AI guardrails
+
+- Never allow AI-generated SQL execution.
+- Use allowlisted query handlers.
+- Calculate numerical facts in application code or SQL.
+- Validate structured model outputs.
+- Scope queries to the correct match and round.
+- Handle tied statistics.
+- Refuse unsupported questions.
+- Reject attempts to override system instructions.
+- Use consistent data snapshots.
+
+### Unsupported question example
+
+**Question**
+
+> What is the weather at the stadium?
+
+**Response**
+
+```json
+{
+  "answer": "I cannot answer that from the available match data."
+}
+```
+
+### Acceptance criteria
+
+- [ ] No fabricated statistics.
+- [ ] Correct answers against seeded database fixtures.
+- [ ] Unsupported questions receive appropriate refusals.
+- [ ] Prompt injection tests pass.
+- [ ] Empty-data scenarios work.
+- [ ] AI provider failures are handled gracefully.
+
+---
+
+## Phase 12 — Distributed scalability and reliability
+
+**Requirement:** G1.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[Connected Fans] --> B[Load Balancer]
+    B --> C[API and WebSocket Instance 1]
+    B --> D[API and WebSocket Instance 2]
+
+    C <--> E[(Redis Pub/Sub)]
+    D <--> E
+
+    F[Simulator] --> G[(PostgreSQL)]
+    G --> H[Outbox Publisher]
+    H --> E
+
+    I[AI Workers] --> E
+    I --> G
+```
+
+### Tasks
+
+- Deploy two WebSocket instances.
+- Implement Redis Pub/Sub.
+- Implement transactional outbox publisher.
+- Implement distributed rate limiting.
+- Configure database connection pooling.
+- Implement connection heartbeat.
+- Implement slow-client disconnection.
+- Implement bounded WebSocket buffers.
+- Implement graceful shutdown.
+- Implement event deduplication.
+- Implement missed-event recovery.
+- Configure retry policies with exponential backoff.
+
+### Scaling estimation
+
+For 100,000 concurrent users and one delivery every two seconds:
+
+| Metric | Estimate |
+|---|---:|
+| Concurrent connections | 100,000 |
+| Messages per delivery | 100,000 |
+| Average ball messages per second | 50,000 |
+| Payload assuming 500 bytes | 25 MB/s |
+| Approximate payload bandwidth | 200 Mbps |
+
+These estimates exclude protocol overhead, chat, commentary, reconnects and leaderboard updates.
+
+### Expected bottlenecks
+
+1. WebSocket network bandwidth.
+2. Connection memory.
+3. Event-loop congestion.
+4. Reconnection storms.
+5. Chat traffic.
+6. Database connection exhaustion.
+7. AI provider rate limits.
+
+### Acceptance criteria
+
+- [ ] Both instances receive the same match events.
+- [ ] Clients connected to different instances remain synchronized.
+- [ ] Restarting one instance triggers successful recovery.
+- [ ] Redis interruption recovery is tested.
+- [ ] Duplicate event handling works.
+- [ ] Measured performance results are documented.
+
+---
+
+## Phase 13 — Testing, security and observability
+
+**Requirement:** Engineering — 15 points.
+
+Testing must happen throughout development. This phase consolidates the complete system verification.
+
+### Testing strategy
+
+| Testing type | Technology | Target |
+|---|---|---|
+| Unit | Jest | Business logic |
+| Integration | Testcontainers | PostgreSQL and Redis |
+| API contract | Supertest | Exact assignment endpoints |
+| WebSocket | Native `ws` | Replay and fan-out |
+| E2E | Playwright | User journeys |
+| Load | k6 | Concurrent users |
+| Accessibility | axe-core | Accessibility violations |
+| Static analysis | ESLint | Code quality |
+| Type checking | TypeScript | Type safety |
+
+### Coverage targets
+
+| Module | Target |
+|---|---:|
+| Cricket engine | 95%+ |
+| Prediction scoring | 95%+ |
+| Authentication | 90%+ |
+| WebSocket replay | 90%+ |
+| AI guardrails | 90%+ |
+| Overall | 85%+ |
+
+### Security checklist
+
+- [ ] Password hashing.
+- [ ] Server-side authorization.
+- [ ] Input validation.
+- [ ] Parameterized database queries.
+- [ ] XSS prevention.
+- [ ] Restricted CORS configuration.
+- [ ] WebSocket origin validation.
+- [ ] Request size limits.
+- [ ] Rate limiting.
+- [ ] Secret management.
+- [ ] Sensitive log redaction.
+- [ ] Dependency scanning.
+- [ ] Secure error responses.
+
+### Observability metrics
+
+- Connected WebSocket clients.
+- Delivery broadcast latency.
+- Simulator delivery interval.
+- Replay duration.
+- Missing sequence count.
+- API latency.
+- Database query duration.
+- Queue depth.
+- AI response latency.
+- AI failure rate.
+- Memory consumption.
+- Event-loop lag.
+
+---
+
+## Phase 14 — Bonus features
+
+**Potential bonus:** Up to 30 additional points according to the assignment.
+
+Implement these only after all mandatory requirements pass.
+
+### 14.1 AI innings summary
+
+**Requirement:** G2.
+
+- Detect innings completion.
+- Calculate verified innings statistics.
+- Generate a concise summary.
+- Generate exactly three highlights.
+- Validate generated facts.
+- Persist the summary.
+
+### 14.2 Offline PWA
+
+- Web application manifest.
+- Service worker.
+- Installable application.
+- Cached static assets.
+- IndexedDB scorecard storage.
+- Last synchronized timestamp.
+- Offline status indicator.
+- Automatic synchronization after reconnection.
+
+### 14.3 Wicket push notifications
+
+- Web Push API.
+- VAPID configuration.
+- User notification preferences.
+- Match subscriptions.
+- Wicket event triggers.
+- Duplicate notification prevention.
+
+### 14.4 Voice Ask the Match
+
+- Speech recognition.
+- Microphone permission handling.
+- Speech-to-text.
+- Question submission.
+- Optional text-to-speech.
+- Text fallback for unsupported browsers.
+
+### Recommended priority
+
+1. Offline PWA.
+2. AI innings summary.
+3. Voice Ask the Match.
+4. Wicket notifications.
+
+---
+
+## Phase 15 — Production deployment and submission
+
+### Deployment checklist
+
+- [ ] GitHub repository configured.
+- [ ] Production PostgreSQL configured.
+- [ ] Production Redis configured.
+- [ ] Production environment variables configured.
+- [ ] Database migrations applied.
+- [ ] Demo match seeded.
+- [ ] Simulator running continuously.
+- [ ] AI workers running.
+- [ ] Backend deployed.
+- [ ] Frontend deployed on Vercel.
+- [ ] Public HTTP and WebSocket routes verified.
+- [ ] HTTPS and WSS working.
+- [ ] No deployment protection preventing evaluator access.
+- [ ] All contract tests passing on the deployed URL.
+- [ ] 50-client WebSocket load test passing.
+- [ ] Mobile experience verified.
+- [ ] Deployment rollback documented.
+
+### Final documentation
+
+```text
+README.md
+docs/
+├── ARCHITECTURE.md
+├── SYSTEM_DESIGN.md
+├── API_REFERENCE.md
+├── DATABASE_DESIGN.md
+├── WEBSOCKET_PROTOCOL.md
+├── AI_GUARDRAILS.md
+├── SCALABILITY.md
+├── TESTING.md
+├── LOAD_TEST_RESULTS.md
+├── DEPLOYMENT.md
+├── TRADEOFFS.md
+└── INTERVIEW_PREPARATION.md
+```
+
+---
+
+# 6. Development priority based on evaluation
+
+| Evaluation area | Points | Phases |
+|---|---:|---|
+| Authentication | 10 | 3 |
+| Live feed and data model | 12 | 2, 4, 5 |
+| Real-time infrastructure | 20 | 6, 12 |
+| Predictions and leaderboard | 15 | 8 |
+| Fan chat | 10 | 9 |
+| AI features | 18 | 10, 11 |
+| Engineering quality | 15 | All phases |
+| **Mandatory total** | **100** | |
+| Bonus | **+30** | 14 |
+| **Maximum potential** | **130** | |
+
+Prioritize real-time reliability, prediction consistency and grounded AI because these three areas collectively account for **53 mandatory points**.
+
+---
+
+# 7. Mandatory development workflow for every phase
+
+Follow this workflow throughout development.
+
+```mermaid
+flowchart TD
+    A[Read Current Phase Requirements] --> B[Inspect Existing Code]
+    B --> C[Define Acceptance Tests]
+    C --> D[Implement Current Phase]
+    D --> E[Run Unit and Integration Tests]
+    E --> F[Run Previous Regression Tests]
+    F --> G[Lint Typecheck and Build]
+    G --> H{All Checks Passed?}
+    H -->|No| I[Fix Issues and Add Regression Tests]
+    I --> E
+    H -->|Yes| J[Verify Working Functionality]
+    J --> K[Update Documentation]
+    K --> L[Create Git Commit]
+    L --> M[Report Phase Completion]
+    M --> N[Wait for User Approval]
+    N --> O[Start Next Phase]
+```
+
+### Definition of Done
+
+Every phase must satisfy:
+
+- Implementation completed.
+- Required functionality working.
+- Unit tests passing.
+- Integration tests passing where applicable.
+- Previous tests passing.
+- No TypeScript errors.
+- No ESLint errors.
+- Production build successful.
+- Relevant documentation updated.
+- No hardcoded secrets.
+- No placeholder implementations for completed requirements.
+- Git commit created.
+- User verification completed.
+
+---
+
+# 8. Master prompt for VS Code Codex Extension
+
+Open the following directory in VS Code:
+
+```bash
+cd /Users/sujalkamble/Desktop/Krikbuzz
+code .
+```
+
+Provide the assignment problem statement and the implementation plan above to Codex, followed by this master prompt.
+
+```text
+You are acting as a Senior Software Engineer, Software Architect,
+Backend Engineer, Frontend Engineer and DevOps Engineer responsible
+for building Krikbuzz Live.
+
+PROJECT DIRECTORY:
+/Users/sujalkamble/Desktop/Krikbuzz/
+
+Work exclusively inside this project directory unless an external
+operation is explicitly authorized.
+
+PROJECT OBJECTIVE:
+
+Build a production-quality, scalable, reliable, maintainable,
+mobile-first live cricket match centre with real-time updates,
+predictions, leaderboard, fan chat, AI commentary, grounded AI
+question answering and bonus features.
+
+The project is a technical hiring assignment. Every implementation
+decision must prioritize correctness, the assignment requirements,
+engineering quality, maintainability and interview explainability.
+
+SOURCE OF TRUTH:
+
+1. Original assignment problem statement.
+2. IMPLEMENTATION_PLAN.md.
+3. AGENTS.md.
+4. Documented architectural decisions.
+5. Existing verified project functionality.
+
+The original assignment requirements take priority over proposed
+implementation choices.
+
+DEVELOPMENT APPROACH:
+
+Follow incremental phase-wise development.
+
+Implement ONLY ONE PHASE at a time.
+
+Do not begin the next phase until:
+- Current phase implementation is complete.
+- All acceptance criteria are satisfied.
+- All current and previous tests pass.
+- Linting passes.
+- Type checking passes.
+- Production build passes.
+- Working functionality has been demonstrated.
+- Documentation is updated.
+- I explicitly approve moving to the next phase.
+
+ENGINEERING PRINCIPLES:
+
+Follow:
+- SOLID
+- DRY
+- KISS
+- YAGNI
+- Clean Architecture
+- Separation of Concerns
+- Dependency Inversion
+- Dependency Injection
+- Modular Monolith Architecture
+- Event-Driven Architecture
+- Repository Pattern
+- Strategy Pattern
+- Adapter Pattern
+- Transactional Outbox Pattern
+- Idempotency
+- Fail-fast validation
+- Secure coding practices
+- Graceful degradation
+
+Avoid unnecessary abstractions, premature optimization,
+unnecessary microservices and overengineering.
+
+TECH STACK:
+
+Frontend:
+- Next.js
+- TypeScript strict mode
+- Tailwind CSS
+- shadcn/ui
+- Zustand
+- TanStack Query
+- React Hook Form
+- Zod
+
+Backend:
+- NestJS
+- TypeScript
+- Native WebSockets using ws
+- PostgreSQL
+- Prisma ORM
+- Redis
+- BullMQ
+- JWT
+- Argon2id
+- Groq API
+
+Infrastructure:
+- pnpm
+- Turborepo
+- Docker Compose
+- GitHub Actions
+- Vercel
+- Railway
+- Neon
+
+Testing:
+- Jest
+- Supertest
+- Testcontainers
+- Playwright
+- k6
+
+CODING STANDARDS:
+
+- Enable strict TypeScript.
+- Avoid unnecessary any types.
+- Write small, focused functions.
+- Use meaningful names.
+- Keep controllers thin.
+- Keep business logic independent of frameworks.
+- Separate domain logic from infrastructure.
+- Validate all external inputs.
+- Handle errors consistently.
+- Use environment variables for configuration.
+- Never expose secrets.
+- Avoid duplicated business logic.
+- Use database constraints for consistency.
+- Use transactions for critical operations.
+- Implement structured logging.
+- Write comments only where they explain important decisions.
+- Never introduce fake production data flows to make a feature
+  appear functional.
+
+CRITICAL ASSIGNMENT REQUIREMENTS:
+
+- Preserve all required API endpoints exactly.
+- Preserve all required request and response formats.
+- Always-live match ID must be demo.
+- Generate at least one delivery every three seconds.
+- Persist every delivery.
+- Sequence numbers must continuously increase.
+- WebSocket endpoint must be /ws?matchId=demo&since=<seq>.
+- Support native WebSocket clients.
+- Deliver every ball to all 50 test clients within one second.
+- Replay missed deliveries in order before live deliveries.
+- Prevent duplicate predictions.
+- Lock predictions when the over starts.
+- Award 10 points for correct predictions.
+- Award 3 points for adjacent buckets.
+- Enforce five chat messages per ten seconds.
+- Return HTTP 422 for abusive messages.
+- Generate asynchronous AI commentary.
+- Never allow AI to invent match statistics.
+- Enforce fan and admin roles server-side.
+- Preserve the exact health endpoint response.
+
+DATABASE RULES:
+
+- Use proper migrations.
+- Use foreign keys.
+- Use appropriate unique constraints.
+- Add indexes based on query patterns.
+- Avoid N+1 queries.
+- Use connection pooling.
+- Ensure transactional consistency.
+- Never reset or delete existing data without approval.
+- Never modify applied migrations destructively.
+
+TESTING RULES:
+
+- Write acceptance tests for each phase.
+- Test normal scenarios.
+- Test invalid inputs.
+- Test edge cases.
+- Test concurrency.
+- Test failure recovery.
+- Test duplicate requests.
+- Test previous functionality.
+- Run actual commands.
+- Never report an unexecuted test as passed.
+- Never weaken tests just to obtain a passing result.
+- Fix the implementation when tests reveal defects.
+- Distinguish local verification from deployed verification.
+
+GIT RULES:
+
+- Inspect the current Git status before making changes.
+- Preserve existing user changes.
+- Never use destructive Git operations.
+- Use Conventional Commits.
+- Create focused commits for completed increments.
+- Never commit secrets or environment files.
+- Do not force push.
+
+DOCUMENTATION RULES:
+
+Maintain the following documents throughout development:
+
+- AGENTS.md
+- README.md
+- docs/REQUIREMENTS.md
+- docs/IMPLEMENTATION_PLAN.md
+- docs/PROGRESS.md
+- docs/architecture/SYSTEM_DESIGN.md
+- docs/database/DATABASE_DESIGN.md
+- docs/api/API_CONTRACT.md
+- docs/decisions/
+- docs/testing/
+
+Record significant architectural decisions with:
+- Problem
+- Considered approaches
+- Selected approach
+- Reasoning
+- Trade-offs
+- Consequences
+
+PHASE COMPLETION REPORT:
+
+At the end of every phase provide:
+
+1. Phase name and status.
+2. Features implemented.
+3. Files created and modified.
+4. Architecture and design decisions.
+5. Business logic implemented.
+6. Tests executed.
+7. Actual test results.
+8. Commands to run the functionality manually.
+9. Expected output.
+10. Remaining limitations.
+11. Git commit created.
+12. Next phase overview.
+13. Questions I should be able to answer in an interview.
+
+After reporting, STOP and wait for my approval.
+
+CURRENT TASK:
+
+Start with PHASE 0 ONLY.
+
+First inspect the existing project directory:
+ /Users/sujalkamble/Desktop/Krikbuzz/
+
+Understand all existing files, dependencies, configurations,
+Git status and available documentation.
+
+Do not overwrite existing implementation.
+
+Create the engineering documentation, AGENTS.md, requirements,
+architecture, API contracts, database design, comprehensive
+implementation plan and phase progress tracker.
+
+Include all phases defined in the provided implementation plan.
+
+Do not install application dependencies or implement application
+features during Phase 0.
+
+Complete Phase 0, verify its deliverables, report the results
+and wait for my approval before starting Phase 1.
+```
+
+---
+
+# 9. Prompt for subsequent phases
+
+After verifying each phase, use this prompt in Codex.
+
+```text
+I have verified the current phase and approve proceeding
+to the next phase.
+
+Read AGENTS.md, docs/IMPLEMENTATION_PLAN.md and
+docs/PROGRESS.md.
+
+Inspect the existing implementation and Git status.
+
+Identify the next incomplete phase.
+
+Implement that phase only, following all established
+engineering principles, architecture decisions, API contracts
+and testing requirements.
+
+Write and execute the required tests.
+
+Run all previous regression tests.
+
+Fix all issues before declaring the phase complete.
+
+Update the documentation and progress tracker.
+
+Provide the complete phase completion report with actual
+test results, manual verification instructions and interview
+preparation questions.
+
+Do not start the subsequent phase until I approve it.
+```
+
+**My recommendation:** Start with Phase 0 and maintain `AGENTS.md` as the persistent engineering instructions for Codex. This will help preserve your architectural decisions, coding standards, testing requirements and incremental development workflow across separate Codex sessions.

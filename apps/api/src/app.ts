@@ -239,8 +239,11 @@ export async function createApplication(
   app.useLogger(app.get(Logger));
   const httpInstance = app.getHttpAdapter().getInstance() as {
     disable?: (setting: string) => void;
+    set?: (setting: string, value: string) => void;
   };
   httpInstance.disable?.("x-powered-by");
+  // Only the explicitly enabled, loopback-bound gateway can supply client IPs.
+  if (env.trustLoopbackProxy) httpInstance.set?.("trust proxy", "loopback");
   app.use(
     (
       _req: unknown,

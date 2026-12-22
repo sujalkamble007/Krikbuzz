@@ -1,6 +1,6 @@
 # Test results
 
-**Current phase:** 14 (Good-to-have G2 & bonus features — locally verified).
+**Current phase:** 15 (production verification in progress). Phase 14 historical evidence follows. Current observations are recorded in the [production audit](../deployment/PHASE_15_AUDIT.md).
 
 ## Status legend
 

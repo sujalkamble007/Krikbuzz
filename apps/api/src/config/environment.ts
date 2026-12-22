@@ -11,6 +11,10 @@ const origin = z
 
 const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  TRUST_LOOPBACK_PROXY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   DATABASE_URL: z
     .string()
     .url()
@@ -82,6 +86,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
   ];
   return {
     port: parsed.data.PORT,
+    trustLoopbackProxy: parsed.data.TRUST_LOOPBACK_PROXY,
     databaseUrl: parsed.data.DATABASE_URL,
     redisUrl: parsed.data.REDIS_URL,
     origins: parsed.data.CORS_ORIGINS,

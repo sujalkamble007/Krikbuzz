@@ -2,9 +2,15 @@
 
 A mobile-first cricket match centre built around one continuously running match, `demo`. Fans will follow each delivery, reconnect without losing balls, predict the next over, chat and ask questions about recorded play.
 
-**Phase 0 · Engineering baseline** · [Progress and approval status](docs/PROGRESS.md)
+**Phase 15 · Production verification in progress** · [Progress and approval status](docs/PROGRESS.md)
 
-The published baseline contains the design and its checks. The current local workspace also has paused, unverified Phase 1 drafts. Application acceptance, simulator, worker and infrastructure implementation remain subject to their phase gates.
+The Next.js frontend and NestJS API are deployed. Phases 0–14 have implementation history and local verification evidence. Phase 15 is auditing the live submission, including the single-origin WebSocket route, credential rotation and current regression results.
+
+- Frontend: https://krikbuzz-omega.vercel.app
+- Backend: https://krikbuzz-live-api-sujal.fly.dev
+- Native WebSocket: `wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=0`
+
+The frontend and backend currently use separate origins. The Vercel `/ws` path returns HTTP 404, so the final evaluator URL is pending a verified same-origin gateway.
 
 ## Start here
 
@@ -33,4 +39,15 @@ python3 docs/testing/verify_phase_0.py
 
 Expect a `PASS` summary covering the documentation, 16 phases, diagrams, 10 HTTP operations, the WebSocket URL and JSON examples. In the original workspace, append `first` to compare the contract and database inventory with the supplied plan.
 
-The first implementation phase will set up pnpm, Turborepo, Next.js, NestJS, local PostgreSQL and Redis, CI and a routing test. It requires separate approval.
+For application development, copy `.env.example` to `.env` using local development settings, then:
+
+```sh
+pnpm install --frozen-lockfile
+docker compose up -d --wait
+pnpm --filter @krikbuzz/database db:generate
+pnpm --filter @krikbuzz/database db:migrate
+pnpm --filter @krikbuzz/database db:seed
+pnpm dev
+```
+
+Run migrations and seed only against the intended local development database. See the deployment guide for hosted configuration.

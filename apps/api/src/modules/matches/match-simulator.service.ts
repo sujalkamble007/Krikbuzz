@@ -80,21 +80,15 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
                 entries: leaderboard.entries,
               });
             }
-          } catch (error) {
-            const message =
-              error instanceof Error
-                ? error.message
-                : "Unknown settlement error";
+          } catch {
             this.logger.warn(
-              `Over settlement failed for ${result.closedOverId}: ${message}`,
+              `Over settlement failed for ${result.closedOverId}`,
             );
           }
         }
       }
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unknown simulator error";
-      this.logger.warn(`Simulator tick failed for demo: ${message}`);
+    } catch {
+      this.logger.warn("Simulator tick failed for demo");
     } finally {
       this.scheduleNext(this.env.simulatorIntervalMs);
     }

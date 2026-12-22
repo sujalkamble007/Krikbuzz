@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { WebSocket } from "ws";
 import { createApplication } from "../src/app";
 import type { BallEventPayload } from "../src/modules/matches/matches.types";
+import { MatchesService } from "../src/modules/matches/matches.service";
 import { RealtimeHubService } from "../src/modules/realtime/realtime-hub.service";
 
 const TEST_DATABASE_URL =
@@ -473,11 +474,13 @@ describe("Phase 12 Distributed WebSocket Scaling & Redis Pub/Sub", () => {
   }, 15_000);
 
   it("delivers 20 rapid alternating balls across instances A and B with zero missing and zero duplicates", async () => {
+    // These synthetic broadcasts are not database fixtures. Start after the
+    // synthetic seq 1 from the earlier test, as a reconnecting client would.
     const clientA = connectClient(
-      `${wsBaseUrlA}/ws?matchId=${fixture.matchId}&since=0`,
+      `${wsBaseUrlA}/ws?matchId=${fixture.matchId}&since=1`,
     );
     const clientB = connectClient(
-      `${wsBaseUrlB}/ws?matchId=${fixture.matchId}&since=0`,
+      `${wsBaseUrlB}/ws?matchId=${fixture.matchId}&since=1`,
     );
 
     const expectedSeqs = Array.from({ length: 20 }, (_, i) => i + 2);
@@ -529,6 +532,7 @@ describe("Phase 12 Distributed WebSocket Scaling & Redis Pub/Sub", () => {
           .map((f) => f.seq as number);
 
         expect(seqs).toHaveLength(expectedSeqs.length);
+        expect(seqs).toEqual(expectedSeqs);
         const uniqueSeqs = new Set(seqs);
         expect(uniqueSeqs.size).toBe(expectedSeqs.length);
         for (const seq of expectedSeqs) {
@@ -544,4 +548,48 @@ describe("Phase 12 Distributed WebSocket Scaling & Redis Pub/Sub", () => {
       ]);
     }
   }, 20_000);
+
+  it("repairs a missing live notification from persisted history before delivering its successor", async () => {
+    const client = connectClient(
+      `${wsBaseUrlB}/ws?matchId=${fixture.matchId}&since=0`,
+    );
+    try {
+      await waitForOpen(client.socket);
+      await waitForCondition(
+        () => hubB.getStats().rooms[fixture.matchId] === 1,
+        5_000,
+        "client registered",
+      );
+      // Initial history is empty. Commit two actual deliveries but publish only the second.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const matches = appA.get(MatchesService);
+      const first = await matches.advanceDelivery(fixture.matchId, {
+        enforceDueSlot: false,
+      });
+      const second = await matches.advanceDelivery(fixture.matchId, {
+        enforceDueSlot: false,
+      });
+      expect(first.advanced).toBe(true);
+      expect(second.advanced).toBe(true);
+      if (!first.advanced || !second.advanced)
+        throw new Error("Fixture failed to advance");
+      expect([first.ball.seq, second.ball.seq]).toEqual([1, 2]);
+      hubA.broadcastBall(fixture.matchId, second.ball);
+      await waitForCondition(
+        () =>
+          client.frames.filter((frame) => frame.type === "ball").length === 2,
+        5_000,
+        "durable gap replay",
+      );
+      hubA.broadcastBall(fixture.matchId, first.ball);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(
+        client.frames
+          .filter((frame) => frame.type === "ball")
+          .map((frame) => frame.seq),
+      ).toEqual([1, 2]);
+    } finally {
+      await closeSocket(client.socket);
+    }
+  }, 15_000);
 });

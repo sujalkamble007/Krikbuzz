@@ -1,0 +1,44 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	grace_period 10s
+}
+
+:8080 {
+	# Fly Proxy terminates external TLS and connects over IPv4. Do not expose
+	# this listener to the organization-wide private IPv6 network.
+	bind 0.0.0.0
+
+	@api path /api /api/* /ws
+	handle @api {
+		reverse_proxy 127.0.0.1:3001 {
+			# Fly Proxy overwrites this header on public HTTP connections.
+			# Never forward arbitrary client-supplied X-Forwarded-For chains.
+			header_up X-Forwarded-For {http.request.header.Fly-Client-IP}
+			header_up -Fly-Client-IP
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# The frontend renders pages and assets. Its browser API calls use the
+	# paths above, so there is no reason to relay credentials to the UI host.
+	@frontend method GET HEAD
+	handle @frontend {
+		reverse_proxy https://krikbuzz-omega.vercel.app {
+			header_up Host krikbuzz-omega.vercel.app
+			header_up X-Forwarded-Host krikbuzz-omega.vercel.app
+			header_up X-Forwarded-Proto https
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_up -Fly-Client-IP
+			header_down -Set-Cookie
+			header_down Location ^https://krikbuzz-omega\.vercel\.app(/.*)?$ https://krikbuzz-live-api-sujal.fly.dev$1
+		}
+	}
+
+	handle {
+		respond "Method Not Allowed" 405
+	}
+}

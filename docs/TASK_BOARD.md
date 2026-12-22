@@ -1,6 +1,19 @@
 # Task board
 
-Only the orchestrator updates this board. Status refers to the current review cycle and its actual verification evidence. Phase 0 was published before the user requested the expanded multi-agent documentation pass. Existing Phase 1 work is paused.
+Only the orchestrator updates this board. Status refers to the current review cycle and its actual verification evidence. Historical phase tasks are retained. The current Phase 15 audit is tracked in the following table.
+
+| Task | Owner | Status | Evidence and remaining work |
+|---|---|---|---|
+| P15-01 Repository/architecture audit | Architecture auditor | Verified initial audit | Local and GitHub `3ca3676`; implementation present, identified outbox and optional-feature gaps |
+| P15-02 Deployment and single-origin gateway | DevOps | In progress | Live health and ready pass; Vercel `/ws` and Fly `/` return 404; gateway draft in local verification |
+| P15-03 Security and rotation | Security | Local fixes verified, rotation pending | Credential scan, safe logging and limiter regression checks; provider replacement/revocation required |
+| P15-04 CI | Orchestrator | In progress | Committed CI succeeded; restored missing Prisma and isolated DB setup in local workflow |
+| P15-05 API verification | Orchestrator | Partial production verification | Health, signup, login, matches, history, fan denial, leaderboard, unsupported Ask and summary checks passed |
+| P15-06 WebSocket regression and deployed load | Architecture/QA | In progress | 5,000/5,000 live receipts; max latency 1,415 ms fails criterion; ordered reconnect passed; local distributed ordering fix awaiting retest |
+| P15-07 Product review | Frontend specialist | In progress | 375px replay request storm reproduced; local fix being verified; full mobile and accessibility review pending |
+| P15-08 AI verification | Orchestrator | Partial | Grounded refusal and three-highlight format checked; provider reliability and replacement credentials pending |
+| P15-09 Final regression | QA/orchestrator | In progress | First run 299/300; distributed ordering failure being corrected |
+| P15-10 Submission documentation | Orchestrator | In progress | [Production audit](deployment/PHASE_15_AUDIT.md) captures actual evidence and blockers |
 
 | Task ID | Phase | Responsible agent | Dependencies | Exclusive paths | Status | Acceptance criteria | Verification evidence |
 |---|---:|---|---|---|---|---|---|

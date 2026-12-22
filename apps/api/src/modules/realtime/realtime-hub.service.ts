@@ -23,6 +23,8 @@ const MATCH_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MiB per socket
 const MAX_PENDING_LIVE = 512;
+const GAP_REPAIR_DELAY_MS = 25;
+const MAX_GAP_WAIT_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
 interface ConnectedClient {
@@ -30,7 +32,10 @@ interface ConnectedClient {
   matchId: string;
   mode: RealtimeClientState;
   lastSentSeq: bigint;
-  pendingLive: BallEventPayload[];
+  pendingLive: Map<bigint, BallEventPayload>;
+  gapTimer?: NodeJS.Timeout;
+  gapStartedAt?: number;
+  repairingGap: boolean;
   isAlive: boolean;
   closed: boolean;
 }
@@ -43,6 +48,7 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     maxPayload: MAX_PAYLOAD_BYTES,
   });
   private readonly rooms = new Map<string, Set<ConnectedClient>>();
+  private readonly reconcilingRooms = new Map<string, Promise<void>>();
   private server?: Server;
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private shuttingDown = false;
@@ -128,19 +134,15 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
 
-      if (client.mode === "replaying") {
-        if (ballSeq <= client.lastSentSeq) {
-          continue;
-        }
-        if (client.pendingLive.length >= MAX_PENDING_LIVE) {
-          this.disconnectSlowClient(client);
-          continue;
-        }
-        client.pendingLive.push(ball);
+      if (ballSeq <= client.lastSentSeq) {
         continue;
       }
-
-      this.sendBallIfNew(client, ballSeq, serialized);
+      if (client.mode === "replaying" || ballSeq !== client.lastSentSeq + 1n) {
+        this.bufferBall(client, ballSeq, ball);
+      } else if (this.sendBallIfNew(client, ballSeq, serialized)) {
+        this.drainPending(client);
+      }
+      if (client.mode === "live") this.scheduleGapRepair(client);
     }
   }
 
@@ -189,7 +191,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     for (const room of this.rooms.values()) {
       for (const client of room) {
         client.closed = true;
-        client.pendingLive.length = 0;
+        this.clearGapTimer(client);
+        client.pendingLive.clear();
         if (
           client.ws.readyState === WebSocket.OPEN ||
           client.ws.readyState === WebSocket.CONNECTING
@@ -263,12 +266,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     let exists: boolean;
     try {
       exists = await this.matches.matchExists(matchId);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Database lookup failed";
-      this.logger.warn(
-        `Failed to verify match ${matchId} during WS upgrade: ${message}`,
-      );
+    } catch {
+      this.logger.warn(`Failed to verify match ${matchId} during WS upgrade`);
       this.reject(socket, 503, "Service Unavailable");
       return;
     }
@@ -300,7 +299,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       matchId,
       mode: "replaying",
       lastSentSeq: sinceSeq,
-      pendingLive: [],
+      pendingLive: new Map(),
+      repairingGap: false,
       isAlive: true,
       closed: false,
     };
@@ -336,31 +336,19 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
         if (ballSeq <= client.lastSentSeq) {
           continue;
         }
+        if (ballSeq !== client.lastSentSeq + 1n) {
+          this.closeWithCleanup(client, 1011, "Replay sequence gap");
+          return;
+        }
         if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball))) {
           return;
         }
       }
 
-      // Drain buffered live events in ascending sequence order until empty before flipping to live.
-      while (!client.closed && client.pendingLive.length > 0) {
-        const batch = client.pendingLive.splice(0);
-        batch.sort((a, b) => a.seq - b.seq);
-        for (const ball of batch) {
-          if (client.closed) {
-            return;
-          }
-          const ballSeq = BigInt(ball.seq);
-          if (ballSeq <= client.lastSentSeq) {
-            continue;
-          }
-          if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball))) {
-            return;
-          }
-        }
-      }
-
       if (!client.closed) {
         client.mode = "live";
+        this.drainPending(client);
+        this.scheduleGapRepair(client);
       }
     } catch (error) {
       if (client.closed) {
@@ -369,14 +357,103 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       if (error instanceof NotFoundException) {
         this.closeWithCleanup(client, 1008, "Match not found");
       } else {
-        const message =
-          error instanceof Error ? error.message : "Replay failed";
         this.logger.warn(
-          `WS replay failed for match ${matchId} since ${sinceSeq.toString()}: ${message}`,
+          `WS replay failed for match ${matchId} since ${sinceSeq.toString()}`,
         );
         this.closeWithCleanup(client, 1011, "Replay failed");
       }
     }
+  }
+
+  private bufferBall(
+    client: ConnectedClient,
+    seq: bigint,
+    ball: BallEventPayload,
+  ): void {
+    if (client.pendingLive.has(seq)) return;
+    if (client.pendingLive.size >= MAX_PENDING_LIVE) {
+      this.disconnectSlowClient(client);
+      return;
+    }
+    client.pendingLive.set(seq, ball);
+  }
+
+  private drainPending(client: ConnectedClient): void {
+    if (client.closed) return;
+    for (const seq of client.pendingLive.keys()) {
+      if (seq <= client.lastSentSeq) client.pendingLive.delete(seq);
+    }
+    while (!client.closed) {
+      const next = client.lastSentSeq + 1n;
+      const ball = client.pendingLive.get(next);
+      if (!ball) break;
+      client.pendingLive.delete(next);
+      if (!this.sendBallIfNew(client, next, JSON.stringify(ball))) return;
+    }
+    if (client.pendingLive.size === 0) this.clearGapTimer(client);
+  }
+
+  private clearGapTimer(client: ConnectedClient): void {
+    if (client.gapTimer) clearTimeout(client.gapTimer);
+    client.gapTimer = undefined;
+    client.gapStartedAt = undefined;
+  }
+
+  private scheduleGapRepair(client: ConnectedClient): void {
+    if (
+      client.closed ||
+      client.pendingLive.size === 0 ||
+      client.gapTimer ||
+      client.repairingGap
+    )
+      return;
+    client.gapStartedAt ??= Date.now();
+    client.gapTimer = setTimeout(() => {
+      client.gapTimer = undefined;
+      void this.repairGap(client);
+    }, GAP_REPAIR_DELAY_MS);
+    client.gapTimer.unref();
+  }
+
+  private async repairGap(client: ConnectedClient): Promise<void> {
+    if (client.closed || client.pendingLive.size === 0) return;
+    client.repairingGap = true;
+    try {
+      await this.reconcileRoom(client.matchId);
+      this.drainPending(client);
+    } catch {
+      // A temporary storage failure can be retried; the cursor never skips missing balls.
+    } finally {
+      client.repairingGap = false;
+    }
+    if (client.closed || client.pendingLive.size === 0) return;
+    if (Date.now() - (client.gapStartedAt ?? Date.now()) >= MAX_GAP_WAIT_MS) {
+      this.closeWithCleanup(client, 1013, "Sequence gap; reconnect");
+    } else {
+      this.scheduleGapRepair(client);
+    }
+  }
+
+  // Share durable history reads across clients and periodically repair terminal
+  // missed Pub/Sub deliveries even when no later notification arrives.
+  private reconcileRoom(matchId: string): Promise<void> {
+    const existing = this.reconcilingRooms.get(matchId);
+    if (existing) return existing;
+    let since: bigint | undefined;
+    for (const client of this.rooms.get(matchId) ?? []) {
+      if (client.closed || client.mode !== "live") continue;
+      if (since === undefined || client.lastSentSeq < since)
+        since = client.lastSentSeq;
+    }
+    if (since === undefined) return Promise.resolve();
+    const read = this.matches
+      .getBallsSince(matchId, since.toString())
+      .then(({ balls }) => {
+        for (const ball of balls) this.deliverBallLocal(matchId, ball);
+      })
+      .finally(() => this.reconcilingRooms.delete(matchId));
+    this.reconcilingRooms.set(matchId, read);
+    return read;
   }
 
   private sendBallIfNew(
@@ -435,7 +512,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
 
   private removeClient(client: ConnectedClient): void {
     client.closed = true;
-    client.pendingLive.length = 0;
+    this.clearGapTimer(client);
+    client.pendingLive.clear();
 
     const room = this.rooms.get(client.matchId);
     if (!room) {
@@ -452,7 +530,7 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       clearInterval(this.heartbeatTimer);
     }
     this.heartbeatTimer = setInterval(() => {
-      for (const room of this.rooms.values()) {
+      for (const [matchId, room] of this.rooms) {
         for (const client of room) {
           if (client.closed || client.ws.readyState !== WebSocket.OPEN) {
             this.removeClient(client);
@@ -466,6 +544,11 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
           client.isAlive = false;
           client.ws.ping();
         }
+        void this.reconcileRoom(matchId).catch(() => {
+          this.logger.warn(
+            `WS history reconciliation failed for match ${matchId}`,
+          );
+        });
       }
     }, HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer.unref?.();

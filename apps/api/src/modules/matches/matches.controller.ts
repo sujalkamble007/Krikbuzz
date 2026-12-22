@@ -66,12 +66,8 @@ export class MatchesController {
             entries: leaderboard.entries,
           });
         }
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Unknown settlement error";
-        this.logger.warn(
-          `Over settlement failed for ${result.closedOverId}: ${message}`,
-        );
+      } catch {
+        this.logger.warn(`Over settlement failed for ${result.closedOverId}`);
       }
     }
 

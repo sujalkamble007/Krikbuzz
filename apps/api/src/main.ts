@@ -8,7 +8,7 @@ async function bootstrap() {
   const env = parseEnvironment(process.env);
   const app = await createApplication(process.env);
   app.enableShutdownHooks();
-  await app.listen(env.port, "0.0.0.0");
+  await app.listen(env.port, env.trustLoopbackProxy ? "127.0.0.1" : "0.0.0.0");
 }
 
 void bootstrap().catch((error) => {

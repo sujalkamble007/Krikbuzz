@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 14, good-to-have (G2) and bonus features
+**Current phase** · 15, production deployment and submission verification
 
-**Next action** · Phase 14 is complete, locally verified (**16/16 suites, 300/300 tests**, `format:check`, `lint`, `typecheck`, `build`), independently reviewed (Security **PASS**, Code Review blocking fixes applied & re-verified), and committed locally. Stop and wait for explicit approval before Phase 15 (production deployment & submission).
+**Next action** · Complete Phase 15 production acceptance, resolve the verified routing, replay and distributed ordering issues, rotate credentials via authorized provider access, and record final evidence. Historical Phase 14 results are retained below.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
@@ -23,7 +23,7 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
 | 13 | Engineering verification | Complete (`59be517`, pushed) | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
 | 14 | Bonus features | Complete, verified locally | G2 `GET /api/matches/:id/summaries` (3 grounded highlights, `P2002` dedup), offline PWA (`manifest.webmanifest`, `icon.svg`, `sw.js`, cached scorecard), Voice Ask (Web Speech API mic + read-aloud), opt-in wicket notifications (deduped per `seq`), **300/300 tests** PASS, Security PASS & Code Review fixes verified |
-| 15 | Deployment and submission | Planned | Public contracts, access, mobile, load and rollback |
+| 15 | Deployment and submission | In progress | Current deployment audit, public contracts, access, mobile, load and rollback |
 
 ## Phase 0 · 21 December 2026
 
