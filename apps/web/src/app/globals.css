@@ -68,6 +68,136 @@ body {
   display: none;
 }
 
+/* Stadium atmosphere utilities (Daytime Test / Floodlit Night T20) */
+.stadium-hero {
+  position: relative;
+  color: #f8fafc;
+  background-color: #064e3b;
+  background-image:
+    radial-gradient(
+      ellipse 80% 60% at 15% -10%,
+      rgba(52, 211, 153, 0.34),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 65% 55% at 92% 0%,
+      rgba(16, 185, 129, 0.22),
+      transparent 60%
+    ),
+    repeating-linear-gradient(
+      -52deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 18px,
+      rgba(0, 0, 0, 0) 18px,
+      rgba(0, 0, 0, 0) 36px
+    ),
+    linear-gradient(135deg, #064e3b 0%, #065f46 42%, #0f172a 100%);
+  border: 1px solid rgba(167, 243, 208, 0.24);
+  box-shadow:
+    0 18px 40px -22px rgba(6, 78, 59, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark .stadium-hero {
+  background-color: #04130f;
+  background-image:
+    radial-gradient(
+      ellipse 70% 60% at 18% -15%,
+      rgba(16, 185, 129, 0.32),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 60% 55% at 88% -8%,
+      rgba(56, 189, 248, 0.16),
+      transparent 60%
+    ),
+    repeating-linear-gradient(
+      -52deg,
+      rgba(52, 211, 153, 0.045) 0px,
+      rgba(52, 211, 153, 0.045) 18px,
+      rgba(0, 0, 0, 0) 18px,
+      rgba(0, 0, 0, 0) 36px
+    ),
+    linear-gradient(145deg, #052e22 0%, #081826 52%, #050b16 100%);
+  border-color: rgba(52, 211, 153, 0.28);
+  box-shadow:
+    0 20px 44px -22px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(16, 185, 129, 0.08),
+    inset 0 1px 0 rgba(167, 243, 208, 0.12);
+}
+
+.pitch-stripe-subtle {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(5, 150, 105, 0.035) 0px,
+    rgba(5, 150, 105, 0.035) 28px,
+    transparent 28px,
+    transparent 56px
+  );
+}
+
+.dark .pitch-stripe-subtle {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(52, 211, 153, 0.04) 0px,
+    rgba(52, 211, 153, 0.04) 28px,
+    transparent 28px,
+    transparent 56px
+  );
+}
+
+@keyframes live-ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+.live-ring {
+  animation: live-ring-pulse 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.card-hover {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.card-hover:hover,
+.card-hover:focus-visible {
+  transform: translateY(-2px);
+  border-color: rgba(5, 150, 105, 0.45);
+  box-shadow:
+    0 12px 26px -14px rgba(15, 23, 42, 0.2),
+    0 0 0 1px rgba(16, 185, 129, 0.14);
+}
+
+.dark .card-hover:hover,
+.dark .card-hover:focus-visible {
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow:
+    0 14px 28px -14px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(52, 211, 153, 0.16);
+}
+
+.boundary-bar-four {
+  border-left: 3px solid var(--accent-four);
+}
+
+.boundary-bar-six {
+  border-left: 3px solid var(--accent-six);
+}
+
+.boundary-bar-wicket {
+  border-left: 3px solid var(--accent-live);
+}
+
 @keyframes event-flash {
   0% {
     box-shadow: 0 0 0 0 var(--flash-emerald-ring);
@@ -107,7 +237,13 @@ body {
   }
 
   .event-flash,
-  .event-flash-wicket {
+  .event-flash-wicket,
+  .live-ring {
     animation: none !important;
+  }
+
+  .card-hover:hover,
+  .card-hover:focus-visible {
+    transform: none !important;
   }
 }

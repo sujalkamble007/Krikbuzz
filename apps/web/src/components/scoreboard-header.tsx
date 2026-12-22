@@ -35,27 +35,23 @@ const CONNECTION_META: Record<
 > = {
   connected: {
     label: "Live",
-    dotClass: "bg-emerald-500 dark:bg-emerald-400 motion-safe:animate-pulse",
-    pillClass:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-200",
+    dotClass: "bg-emerald-300 motion-safe:animate-pulse",
+    pillClass: "border-emerald-300/45 bg-emerald-400/20 text-emerald-50",
   },
   reconnecting: {
     label: "Reconnecting…",
-    dotClass: "bg-amber-500 dark:bg-amber-400 motion-safe:animate-pulse",
-    pillClass:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/50 dark:bg-amber-500/15 dark:text-amber-200",
+    dotClass: "bg-amber-300 motion-safe:animate-pulse",
+    pillClass: "border-amber-300/45 bg-amber-400/20 text-amber-50",
   },
   connecting: {
     label: "Connecting…",
-    dotClass: "bg-sky-500 dark:bg-sky-400 motion-safe:animate-pulse",
-    pillClass:
-      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/50 dark:bg-sky-500/15 dark:text-sky-200",
+    dotClass: "bg-sky-300 motion-safe:animate-pulse",
+    pillClass: "border-sky-300/45 bg-sky-400/20 text-sky-50",
   },
   closed: {
     label: "Offline",
-    dotClass: "bg-rose-500 dark:bg-rose-400",
-    pillClass:
-      "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/15 dark:text-rose-200",
+    dotClass: "bg-rose-300",
+    pillClass: "border-rose-300/45 bg-rose-500/25 text-rose-50",
   },
 };
 
@@ -162,8 +158,13 @@ export function ScoreboardHeader({
   return (
     <section
       aria-label="Live scoreboard"
-      className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-[var(--text-primary)] shadow-sm dark:shadow-lg sm:p-5"
+      className="stadium-hero relative overflow-hidden rounded-2xl border border-emerald-700/40 p-4 text-white shadow-lg dark:border-emerald-400/25 dark:shadow-2xl sm:p-5"
     >
+      <span
+        aria-hidden="true"
+        className="pitch-stripe-subtle pointer-events-none absolute inset-0 opacity-30"
+      />
+
       {flashClass && (
         <span
           key={latestBall ? `flash-${latestBall.seq}` : "idle"}
@@ -172,203 +173,220 @@ export function ScoreboardHeader({
         />
       )}
 
-      {/* Top metadata + connection status */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <FormatPill format={`T${DEFAULT_INNINGS_OVERS}`} />
-          {roundNo !== null && (
-            <span className="rounded-md border border-[var(--border-subtle)] bg-slate-50 px-2 py-0.5 font-medium text-[var(--text-secondary)] tabular-nums dark:bg-slate-950/80">
-              Round {roundNo}
-            </span>
-          )}
-          {inningsNo !== null && (
-            <span className="rounded-md border border-[var(--border-subtle)] bg-slate-50 px-2 py-0.5 font-medium text-[var(--text-secondary)] tabular-nums dark:bg-slate-950/80">
-              Innings {inningsNo}
-            </span>
-          )}
-          {target !== null && (
-            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 tabular-nums dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">
-              Target {target}
-            </span>
-          )}
+      <div className="relative z-10">
+        {/* Top metadata + connection status */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <FormatPill
+              format={`T${DEFAULT_INNINGS_OVERS}`}
+              className="!border-white/20 !bg-white/12 !text-white backdrop-blur-sm"
+            />
+            {roundNo !== null && (
+              <span className="rounded-md border border-white/15 bg-white/10 px-2 py-0.5 font-semibold text-white/95 tabular-nums backdrop-blur-sm">
+                Round {roundNo}
+              </span>
+            )}
+            {inningsNo !== null && (
+              <span className="rounded-md border border-white/15 bg-white/10 px-2 py-0.5 font-semibold text-white/95 tabular-nums backdrop-blur-sm">
+                Innings {inningsNo}
+              </span>
+            )}
+            {target !== null && (
+              <span className="rounded-md border border-amber-300/45 bg-amber-400/20 px-2 py-0.5 font-bold text-amber-100 tabular-nums backdrop-blur-sm">
+                Target {target}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {socketState === "connected" ? (
+              <StatusPill state="LIVE" label={connection.label} />
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-sm ${connection.pillClass}`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${connection.dotClass}`}
+                  aria-hidden="true"
+                />
+                {connection.label}
+              </span>
+            )}
+
+            {socketState !== "connected" && (
+              <button
+                type="button"
+                onClick={onReconnect}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/25 bg-white/12 px-3 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-white/40 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+              >
+                Reconnect
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {socketState === "connected" ? (
-            <StatusPill state="LIVE" label={connection.label} />
-          ) : (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${connection.pillClass}`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${connection.dotClass}`}
-                aria-hidden="true"
-              />
-              {connection.label}
-            </span>
-          )}
+        {/* Over/Score Banner */}
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            {match ? (
+              <>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <TeamCrest
+                      shortName={match.homeTeam.shortName}
+                      size="md"
+                      className="ring-2 ring-white/30 shadow-sm"
+                    />
+                    <span className="text-xs font-bold tracking-wider text-white">
+                      {match.homeTeam.shortName}
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white/75">
+                    vs
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <TeamCrest
+                      shortName={match.awayTeam.shortName}
+                      size="md"
+                      className="ring-2 ring-white/30 shadow-sm"
+                    />
+                    <span className="text-xs font-bold tracking-wider text-white">
+                      {match.awayTeam.shortName}
+                    </span>
+                  </div>
+                </div>
+                <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                  {match.homeTeam.name}{" "}
+                  <span className="font-normal text-white/60">vs</span>{" "}
+                  {match.awayTeam.name}
+                </h1>
+                {battingTeam && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-emerald-300"
+                    />
+                    Batting: {battingTeam.name} ({battingTeam.shortName})
+                  </p>
+                )}
+              </>
+            ) : (
+              <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                Match centre
+              </h1>
+            )}
+          </div>
 
-          {socketState !== "connected" && (
+          <div className="flex flex-wrap items-end justify-between gap-4 sm:flex-col sm:items-end sm:gap-1.5">
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-4xl font-black leading-none tracking-tight text-white tabular-nums drop-shadow-sm sm:text-5xl">
+                {score ? `${score.runs}/${score.wickets}` : "0/0"}
+              </span>
+              <span className="rounded-md border border-white/15 bg-black/20 px-2 py-0.5 text-xs font-bold text-emerald-100 tabular-nums backdrop-blur-sm sm:text-sm">
+                {score ? score.overs : "0.0"} ov
+              </span>
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100/80 tabular-nums sm:text-sm">
+              CRR{" "}
+              <span className="font-extrabold text-white">
+                {formatRunRate(currentRunRate)}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {/* Projected Score / Chase Target & RRR Ticker Strip */}
+        {(chaseSummary !== null || projectedScore !== null) && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/25 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm sm:text-sm">
+            {chaseSummary !== null ? (
+              <>
+                <span className="tabular-nums text-white/95">
+                  {chaseSummary.primary}
+                </span>
+                {chaseSummary.rrr !== null && (
+                  <span className="rounded-md border border-amber-300/40 bg-amber-400/20 px-2 py-0.5 text-xs font-extrabold text-amber-100 tabular-nums">
+                    RRR {chaseSummary.rrr}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-emerald-100/85">
+                  Projected score ({DEFAULT_INNINGS_OVERS} ov at current rate)
+                </span>
+                <span className="rounded-md border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-xs font-extrabold text-emerald-50 tabular-nums">
+                  {projectedScore}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Admin Simulate Control */}
+        {isAdmin && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-100/80">
+              Admin match controls
+            </span>
             <button
               type="button"
-              onClick={onReconnect}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-slate-50 px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-emerald-500 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-slate-950 dark:hover:border-emerald-400/60 dark:hover:bg-slate-800"
+              onClick={onSimulate}
+              disabled={simulating}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-white px-4 text-sm font-bold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Reconnect
+              {simulating ? "Simulating…" : "Simulate ball"}
             </button>
-          )}
-        </div>
-      </div>
-
-      {/* Matchup + Scoreline */}
-      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          {match ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-2">
-                  <TeamCrest shortName={match.homeTeam.shortName} size="md" />
-                  <span className="text-xs font-bold tracking-wide text-[var(--text-primary)]">
-                    {match.homeTeam.shortName}
-                  </span>
-                </div>
-                <span className="text-xs font-semibold uppercase text-[var(--text-secondary)]">
-                  vs
-                </span>
-                <div className="flex items-center gap-2">
-                  <TeamCrest shortName={match.awayTeam.shortName} size="md" />
-                  <span className="text-xs font-bold tracking-wide text-[var(--text-primary)]">
-                    {match.awayTeam.shortName}
-                  </span>
-                </div>
-              </div>
-              <h1 className="mt-2 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-                {match.homeTeam.name}{" "}
-                <span className="font-normal text-[var(--text-secondary)]">
-                  vs
-                </span>{" "}
-                {match.awayTeam.name}
-              </h1>
-              {battingTeam && (
-                <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300/90">
-                  Batting: {battingTeam.name} ({battingTeam.shortName})
-                </p>
-              )}
-            </>
-          ) : (
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-              Match centre
-            </h1>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-end justify-between gap-4 sm:flex-col sm:items-end sm:gap-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold leading-none tracking-tight text-[var(--text-primary)] tabular-nums sm:text-5xl">
-              {score ? `${score.runs}/${score.wickets}` : "0/0"}
-            </span>
-            <span className="text-sm font-medium text-[var(--text-secondary)] tabular-nums sm:text-base">
-              ({score ? score.overs : "0.0"} ov)
-            </span>
           </div>
-          <p className="text-xs font-medium text-[var(--text-secondary)] tabular-nums sm:text-sm">
-            CRR{" "}
-            <span className="font-semibold text-[var(--text-primary)]">
-              {formatRunRate(currentRunRate)}
-            </span>
-          </p>
-        </div>
-      </div>
-
-      {/* Projected score / Required rate callout strip */}
-      {(chaseSummary !== null || projectedScore !== null) && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] dark:border-slate-800 dark:bg-slate-950/70 sm:text-sm">
-          {chaseSummary !== null ? (
-            <>
-              <span className="tabular-nums">{chaseSummary.primary}</span>
-              {chaseSummary.rrr !== null && (
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 tabular-nums dark:bg-amber-500/20 dark:text-amber-200">
-                  RRR {chaseSummary.rrr}
-                </span>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="text-[var(--text-secondary)]">
-                Projected score ({DEFAULT_INNINGS_OVERS} ov at current rate)
-              </span>
-              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 tabular-nums dark:bg-emerald-500/20 dark:text-emerald-200">
-                {projectedScore}
-              </span>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Admin Simulate Control */}
-      {isAdmin && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Admin match controls
-          </span>
-          <button
-            type="button"
-            onClick={onSimulate}
-            disabled={simulating}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300"
-          >
-            {simulating ? "Simulating…" : "Simulate ball"}
-          </button>
-        </div>
-      )}
-
-      {/* Inline simulate error */}
-      {simulateError && (
-        <div
-          role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-100"
-        >
-          {simulateError}
-        </div>
-      )}
-
-      {/* Recent 12 balls strip */}
-      <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Recent balls
-          </span>
-          {stripBalls.length > 0 && (
-            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              Last {stripBalls.length}
-            </span>
-          )}
-        </div>
-
-        {stripBalls.length === 0 ? (
-          <p className="mt-2 text-xs text-[var(--text-secondary)]">
-            Waiting for first ball of the match…
-          </p>
-        ) : (
-          <ol
-            aria-label="Recent deliveries"
-            className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            {stripBalls.map((ball) => {
-              const label = describeBall(ball);
-              return (
-                <li key={ball.seq} className="shrink-0" title={label}>
-                  <span className="sr-only">{label}</span>
-                  <BallCircle
-                    label={formatBallBadge(ball)}
-                    variant={getBallCircleVariant(ball)}
-                    className="h-9 min-w-[2.25rem] w-auto px-2"
-                  />
-                </li>
-              );
-            })}
-          </ol>
         )}
+
+        {/* Inline simulate error */}
+        {simulateError && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-300/50 bg-rose-950/60 px-3.5 py-2.5 text-sm font-medium text-rose-100 backdrop-blur-sm"
+          >
+            {simulateError}
+          </div>
+        )}
+
+        {/* Recent 12 balls tactile ribbon */}
+        <div className="mt-4 border-t border-white/15 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-100/85">
+              Recent balls
+            </span>
+            {stripBalls.length > 0 && (
+              <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/90 tabular-nums">
+                Last {stripBalls.length}
+              </span>
+            )}
+          </div>
+
+          {stripBalls.length === 0 ? (
+            <p className="mt-2 text-xs font-medium text-emerald-100/75">
+              Waiting for first ball of the match…
+            </p>
+          ) : (
+            <ol
+              aria-label="Recent deliveries"
+              className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-1"
+            >
+              {stripBalls.map((ball) => {
+                const label = describeBall(ball);
+                return (
+                  <li key={ball.seq} className="shrink-0" title={label}>
+                    <span className="sr-only">{label}</span>
+                    <BallCircle
+                      label={formatBallBadge(ball)}
+                      variant={getBallCircleVariant(ball)}
+                      className="h-9 min-w-[2.25rem] w-auto px-2 shadow-md ring-1 ring-white/20"
+                    />
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
       </div>
     </section>
   );
