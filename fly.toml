@@ -1,44 +1,46 @@
-# Krikbuzz Live API + WebSocket Hub + Always-Live Simulator
-# Update `app` to your chosen unique Fly.io app name before deploying.
-app = "krikbuzz-live-api"
-primary_region = "sin"
+# fly.toml app configuration file generated for krikbuzz-live-api-sujal on 2026-12-22T13:46:15Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'krikbuzz-live-api-sujal'
+primary_region = 'sin'
 
 [build]
-  dockerfile = "Dockerfile.api"
+  dockerfile = 'Dockerfile.api'
 
 [env]
-  NODE_ENV = "production"
-  PORT = "3001"
-  LOG_LEVEL = "info"
-  JWT_EXPIRES_IN = "1h"
-  SIMULATOR_ENABLED = "true"
-  SIMULATOR_INTERVAL_MS = "2000"
-  MATCH_MAX_OVERS = "5"
-  COMMENTARY_WORKER_ENABLED = "true"
-  REDIS_PUBSUB_ENABLED = "true"
+  COMMENTARY_WORKER_ENABLED = 'true'
+  JWT_EXPIRES_IN = '1h'
+  LOG_LEVEL = 'info'
+  MATCH_MAX_OVERS = '5'
+  NODE_ENV = 'production'
+  PORT = '3001'
+  REDIS_PUBSUB_ENABLED = 'true'
+  SIMULATOR_ENABLED = 'true'
+  SIMULATOR_INTERVAL_MS = '2000'
 
 [http_service]
   internal_port = 3001
   force_https = true
-  # Keep the always-live demo simulator and native WebSocket hub running 24/7.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
-  processes = ["app"]
+  processes = ['app']
 
   [http_service.concurrency]
-    type = "connections"
+    type = 'connections'
     hard_limit = 500
     soft_limit = 250
 
   [[http_service.checks]]
-    grace_period = "15s"
-    interval = "30s"
-    method = "GET"
-    path = "/api/health"
-    timeout = "5s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '15s'
+    method = 'GET'
+    path = '/api/health'
 
 [[vm]]
-  memory = "512mb"
-  cpu_kind = "shared"
+  memory = '512mb'
+  cpu_kind = 'shared'
   cpus = 1
