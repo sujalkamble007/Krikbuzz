@@ -1,20 +1,77 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef2f6;
+  --bg-elevated: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent-emerald: #059669;
+  --accent-emerald-bright: #10b981;
+  --accent-live: #dc2626;
+  --accent-four: #0284c7;
+  --accent-six: #7c3aed;
+  --flash-emerald-ring: rgba(5, 150, 105, 0.35);
+  --flash-emerald-border: rgba(16, 185, 129, 0.75);
+  --flash-wicket-ring: rgba(220, 38, 38, 0.38);
+  --flash-wicket-border: rgba(220, 38, 38, 0.75);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+.dark {
   color-scheme: dark;
-  background: #080f1c;
-  color: #f1f5f9;
-  font-family: system-ui, sans-serif;
+  --bg-canvas: #080f1c;
+  --bg-surface: #0f172a;
+  --bg-subtle: #111c30;
+  --bg-elevated: #131f33;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #8b9bb4;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --accent-emerald: #34d399;
+  --accent-emerald-bright: #10b981;
+  --accent-live: #f87171;
+  --accent-four: #38bdf8;
+  --accent-six: #a78bfa;
+  --flash-emerald-ring: rgba(16, 185, 129, 0.45);
+  --flash-emerald-border: rgba(52, 211, 153, 0.85);
+  --flash-wicket-ring: rgba(244, 63, 94, 0.5);
+  --flash-wicket-border: rgba(251, 113, 133, 0.9);
 }
 
 body {
   margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes event-flash {
   0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
-    border-color: rgba(52, 211, 153, 0.85);
+    box-shadow: 0 0 0 0 var(--flash-emerald-ring);
+    border-color: var(--flash-emerald-border);
   }
   100% {
     box-shadow: 0 0 0 12px rgba(16, 185, 129, 0);
@@ -23,8 +80,8 @@ body {
 
 @keyframes event-flash-wicket {
   0% {
-    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5);
-    border-color: rgba(251, 113, 133, 0.9);
+    box-shadow: 0 0 0 0 var(--flash-wicket-ring);
+    border-color: var(--flash-wicket-border);
   }
   100% {
     box-shadow: 0 0 0 12px rgba(244, 63, 94, 0);

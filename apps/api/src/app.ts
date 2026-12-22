@@ -57,6 +57,7 @@ import {
   RedisChatRateLimiter,
   RuleBasedModerationProvider,
 } from "./modules/chat";
+import { FeedController, FeedService } from "./modules/feed";
 import {
   MatchesController,
   MatchesService,
@@ -176,6 +177,14 @@ class AppModule {
               "*.GROQ_API_KEY1",
               "GROQ_API_KEY2",
               "*.GROQ_API_KEY2",
+              "cricApiKey",
+              "*.cricApiKey",
+              "CRICAPI_KEY",
+              "*.CRICAPI_KEY",
+              "sportmonksApiToken",
+              "*.sportmonksApiToken",
+              "SPORTMONKS_API_TOKEN",
+              "*.SPORTMONKS_API_TOKEN",
             ],
             serializers: {
               req: (req) => ({
@@ -191,6 +200,7 @@ class AppModule {
         HealthController,
         AuthController,
         MatchesController,
+        FeedController,
         PredictionsController,
         ChatController,
         CommentaryController,
@@ -214,6 +224,7 @@ class AppModule {
         JwtAuthGuard,
         RolesGuard,
         MatchesService,
+        FeedService,
         PredictionsService,
         ChatService,
         RedisPubSubBusService,

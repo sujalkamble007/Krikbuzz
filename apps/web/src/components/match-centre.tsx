@@ -273,21 +273,21 @@ function buildAriaAnnouncement(
 function MatchCentreSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Loading match">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-        <div className="h-4 w-32 rounded bg-slate-800" />
-        <div className="mt-4 h-9 w-48 rounded bg-slate-800" />
-        <div className="mt-3 h-4 w-64 max-w-full rounded bg-slate-800/80" />
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+        <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
+        <div className="mt-4 h-9 w-48 rounded bg-slate-200 dark:bg-slate-800" />
+        <div className="mt-3 h-4 w-64 max-w-full rounded bg-slate-200/80 dark:bg-slate-800/80" />
         <div className="mt-5 flex gap-2">
-          <div className="h-8 w-8 rounded-full bg-slate-800" />
-          <div className="h-8 w-8 rounded-full bg-slate-800" />
-          <div className="h-8 w-8 rounded-full bg-slate-800" />
+          <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800" />
         </div>
       </div>
-      <div className="h-11 w-full rounded-xl border border-slate-800 bg-slate-900/70" />
+      <div className="h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
       <div className="space-y-3">
-        <div className="h-20 rounded-xl border border-slate-800 bg-slate-900/60" />
-        <div className="h-20 rounded-xl border border-slate-800 bg-slate-900/60" />
-        <div className="h-20 rounded-xl border border-slate-800 bg-slate-900/60" />
+        <div className="h-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+        <div className="h-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+        <div className="h-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
       </div>
     </div>
   );
@@ -302,12 +302,14 @@ function ScorecardTable({
 }) {
   const summariesSection =
     summaries.length > 0 ? (
-      <section className="rounded-2xl border border-emerald-400/25 bg-slate-900/90 p-4 sm:p-5">
+      <section className="rounded-2xl border border-emerald-200 bg-[var(--bg-surface)] p-4 shadow-sm dark:border-emerald-400/25 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Innings Summaries (3 Highlights)
           </h2>
-          <span className="text-xs text-emerald-300">Grounded recap</span>
+          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            Grounded recap
+          </span>
         </div>
         <div className="mt-3 space-y-3">
           {summaries.map((item) => {
@@ -320,20 +322,20 @@ function ScorecardTable({
             return (
               <article
                 key={item.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5"
+                className="rounded-xl border border-[var(--border-subtle)] bg-slate-50 p-3.5 dark:bg-slate-950/60"
               >
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
                   {label}
                 </p>
                 {item.highlights.length > 0 ? (
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-200">
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-[var(--text-primary)]">
                     {item.highlights.slice(0, 3).map((highlight, idx) => (
                       <li key={`${item.id}-${idx}`}>{highlight}</li>
                     ))}
                   </ul>
                 ) : (
                   item.summaryText && (
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">
                       {item.summaryText}
                     </p>
                   )
@@ -349,11 +351,11 @@ function ScorecardTable({
     return (
       <div className="space-y-4">
         {summariesSection}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center">
-          <h2 className="text-base font-semibold text-slate-100">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-sm">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Over-by-over summary
           </h2>
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
             Scorecard populates after the first delivery is recorded.
           </p>
         </section>
@@ -364,12 +366,12 @@ function ScorecardTable({
   return (
     <div className="space-y-4">
       {summariesSection}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Over-by-over summary
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[var(--text-secondary)]">
             Derived strictly from recorded deliveries
           </p>
         </div>
@@ -377,7 +379,7 @@ function ScorecardTable({
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[320px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 <th scope="col" className="py-2.5 pr-3">
                   Round
                 </th>
@@ -398,24 +400,24 @@ function ScorecardTable({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80 tabular-nums text-slate-200">
+            <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums text-[var(--text-primary)]">
               {overGroups.map((group) => (
                 <tr
                   key={`${group.roundNo}:${group.innings}:${group.over}`}
-                  className="hover:bg-slate-800/40"
+                  className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
                 >
-                  <td className="py-2.5 pr-3 font-medium text-slate-100">
+                  <td className="py-2.5 pr-3 font-medium text-[var(--text-primary)]">
                     {group.roundNo}
                   </td>
                   <td className="px-3 py-2.5">{group.innings}</td>
                   <td className="px-3 py-2.5">{group.over}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-emerald-300">
+                  <td className="px-3 py-2.5 text-right font-semibold text-emerald-700 dark:text-emerald-300">
                     {group.totalRuns}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-rose-300">
+                  <td className="px-3 py-2.5 text-right font-medium text-rose-600 dark:text-rose-300">
                     {group.wickets}
                   </td>
-                  <td className="py-2.5 pl-3 text-right text-slate-300">
+                  <td className="py-2.5 pl-3 text-right text-[var(--text-secondary)]">
                     {group.balls.length}
                   </td>
                 </tr>
@@ -488,6 +490,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const initialSnapshotSeqRef = useRef(0);
   const notifiedWicketsRef = useRef<Set<number>>(new Set());
   const wicketAlertsEnabledRef = useRef(false);
+  const lastFetchedSummaryKeyRef = useRef<string | null>(null);
   const wsClientRef = useRef<MatchSocketClient | null>(null);
   const tabRefs = useRef<Partial<Record<MatchTabId, HTMLButtonElement | null>>>(
     {},
@@ -809,26 +812,35 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     writeScorecardCache(matchId, loadState.match, balls);
   }, [matchId, loadState, balls]);
 
-  // Wait until the REST snapshot's high-water sequence has been replayed. The
-  // socket being open only confirms the transport, not that history is complete.
-  // Coalesce closely spaced innings changes (including reconnect bursts).
+  // Phase 15 replay burst fix: only fetch innings summaries once the socket is
+  // connected, history has caught up to the REST snapshot high-water mark, and
+  // no new roundNo:innings change has arrived for 1.5s.
   useEffect(() => {
-    if (summaryRefreshKey === null || isOffline) {
+    if (
+      summaryRefreshKey === null ||
+      socketState !== "connected" ||
+      isOffline
+    ) {
+      return;
+    }
+    const fetchKey = `${matchId}:${summaryRefreshKey}`;
+    if (lastFetchedSummaryKeyRef.current === fetchKey) {
       return;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetchInningsSummaries(matchId, controller.signal).then((items) => {
         if (controller.signal.aborted) return;
+        lastFetchedSummaryKeyRef.current = fetchKey;
         setSummariesState({ matchId, items });
       });
-    }, 350);
+    }, 1500);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [matchId, summaryRefreshKey, isOffline]);
+  }, [matchId, summaryRefreshKey, socketState, isOffline]);
 
   const recentBalls = useMemo(() => {
     if (balls.length <= 12) return [...balls].reverse();
@@ -932,20 +944,23 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
   if (loadState.status === "not_found") {
     return (
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-sm sm:p-8">
+        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           404 · Not found
         </p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-100">
+        <h1 className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
           Match not found
         </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
+        <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
           We couldn&apos;t find a match with ID{" "}
-          <span className="font-mono text-slate-100">{matchId}</span>.
+          <span className="font-mono text-[var(--text-primary)]">
+            {matchId}
+          </span>
+          .
         </p>
         <Link
           href="/"
-          className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300"
         >
           Back to matches
         </Link>
@@ -956,24 +971,26 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   if (loadState.status === "error") {
     return (
       <section
-        className="rounded-2xl border border-rose-500/40 bg-slate-900/90 p-6 sm:p-8"
+        className="rounded-2xl border border-rose-200 bg-[var(--bg-surface)] p-6 shadow-sm dark:border-rose-500/40 sm:p-8"
         role="alert"
       >
-        <h1 className="text-xl font-semibold text-slate-100">
+        <h1 className="text-xl font-semibold text-[var(--text-primary)]">
           Unable to load match
         </h1>
-        <p className="mt-2 text-sm text-rose-200">{loadState.message}</p>
+        <p className="mt-2 text-sm text-rose-700 dark:text-rose-200">
+          {loadState.message}
+        </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => setLoadAttempt((value) => value + 1)}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300"
           >
             Retry
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-950 px-4 text-sm font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-slate-50 px-4 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-slate-400 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-slate-950 dark:hover:border-slate-500 dark:hover:bg-slate-800"
           >
             Back to matches
           </Link>
@@ -988,7 +1005,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-sm font-medium text-amber-200"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200"
         >
           Offline mode — showing cached scorecard.
         </div>
@@ -1018,8 +1035,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             aria-pressed={wicketAlertsEnabled}
             className={
               wicketAlertsEnabled
-                ? "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-400/15 px-3.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                : "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                ? "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-emerald-400/50 dark:bg-emerald-400/15 dark:text-emerald-200 dark:hover:bg-emerald-400/20"
+                : "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-primary)] shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:border-slate-500 dark:hover:bg-slate-800"
             }
           >
             <svg
@@ -1043,7 +1060,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       )}
 
       <div
-        className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/80 p-1"
+        className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-sm"
         role="tablist"
         aria-label="Match centre sections"
       >
@@ -1066,8 +1083,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={
                   selected
-                    ? "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg bg-emerald-400/15 px-3.5 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                    : "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                    ? "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg bg-emerald-50 px-3.5 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400/15 dark:text-emerald-300 dark:ring-emerald-400/40"
+                    : "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-slate-100 hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 }
               >
                 {tab.label}
