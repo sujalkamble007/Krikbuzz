@@ -8,6 +8,8 @@ import {
   sendChatMessage,
   type ChatMessageDto,
 } from "../lib/chat-client";
+import { playCricketSound } from "../lib/cricket-fx";
+import { emitCommentaryTagline } from "./commentary-toast";
 import { useAuth } from "./auth-provider";
 
 export interface ChatPanelProps {
@@ -50,27 +52,27 @@ function getErrorAlertStyle(status: number | null): {
   if (status === 422) {
     return {
       containerClass:
-        "rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100",
+        "rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-400/50 dark:bg-rose-500/15 dark:text-rose-100",
       title: "Message blocked by moderation",
     };
   }
   if (status === 429) {
     return {
       containerClass:
-        "rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-sm text-amber-100",
+        "rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/50 dark:bg-amber-500/15 dark:text-amber-100",
       title: "Rate limit reached",
     };
   }
   if (status === 503) {
     return {
       containerClass:
-        "rounded-xl border border-sky-400/40 bg-sky-500/10 px-4 py-3 text-sm text-sky-100",
+        "rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-400/40 dark:bg-sky-500/10 dark:text-sky-100",
       title: "Moderation temporarily unavailable",
     };
   }
   return {
     containerClass:
-      "rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100",
+      "rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100",
     title: "Could not send message",
   };
 }
@@ -82,9 +84,9 @@ function ChatSkeleton() {
       aria-busy="true"
       aria-label="Loading chat messages"
     >
-      <div className="h-14 animate-pulse rounded-xl bg-slate-800/70" />
-      <div className="h-16 animate-pulse rounded-xl bg-slate-800/50" />
-      <div className="h-14 animate-pulse rounded-xl bg-slate-800/60" />
+      <div className="h-14 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+      <div className="h-16 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+      <div className="h-14 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
     </div>
   );
 }
@@ -135,6 +137,8 @@ export function ChatPanel({
       return;
     }
 
+    playCricketSound("click");
+    emitCommentaryTagline("chat");
     setSubmitting(true);
     setSendError(null);
     setSendErrorStatus(null);
@@ -175,15 +179,17 @@ export function ChatPanel({
   const errorAlertStyle = getErrorAlertStyle(sendErrorStatus);
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">Fan chat</h2>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            Fan chat
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             Live match banter · AI-moderated
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300 tabular-nums">
+        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 tabular-nums dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
           {messages.length} {messages.length === 1 ? "message" : "messages"}
         </span>
       </div>
@@ -192,17 +198,19 @@ export function ChatPanel({
         <ChatSkeleton />
       ) : error && messages.length === 0 ? (
         <div
-          className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4"
+          className="mt-4 rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-500/40 dark:bg-rose-500/10"
           role="alert"
         >
-          <p className="text-sm font-medium text-rose-100">
+          <p className="text-sm font-medium text-rose-900 dark:text-rose-100">
             Unable to load chat messages
           </p>
-          <p className="mt-1 text-xs text-rose-200/90">{error}</p>
+          <p className="mt-1 text-xs text-rose-800/90 dark:text-rose-200/90">
+            {error}
+          </p>
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
           >
             Retry
           </button>
@@ -211,14 +219,14 @@ export function ChatPanel({
         <>
           {error && (
             <div
-              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-100"
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
               role="alert"
             >
               <span>{error}</span>
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 text-xs font-semibold text-rose-50 transition-colors hover:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-3 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
               >
                 Retry
               </button>
@@ -226,11 +234,11 @@ export function ChatPanel({
           )}
 
           {messages.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-6 text-center">
-              <p className="text-sm font-medium text-slate-200">
+            <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
                 No messages yet. Start the match banter!
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
                 Approved messages appear here in real time for this match.
               </p>
             </div>
@@ -241,7 +249,7 @@ export function ChatPanel({
               role="log"
               aria-live="polite"
               aria-label="Approved fan chat messages"
-              className="mt-4 max-h-[380px] space-y-2.5 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/50 p-3"
+              className="mt-4 max-h-[380px] space-y-2.5 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3"
             >
               {messages.map((message) => {
                 const isOwn =
@@ -253,8 +261,8 @@ export function ChatPanel({
                     key={message.id}
                     className={
                       isOwn
-                        ? "rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2.5"
-                        : "rounded-xl border border-slate-800 bg-slate-900/85 px-3.5 py-2.5"
+                        ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 dark:border-emerald-400/30 dark:bg-emerald-400/10"
+                        : "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5"
                     }
                   >
                     <header className="flex flex-wrap items-center justify-between gap-2">
@@ -262,14 +270,14 @@ export function ChatPanel({
                         <span
                           className={
                             isOwn
-                              ? "text-xs font-semibold text-emerald-200"
-                              : "text-xs font-semibold text-slate-200"
+                              ? "text-xs font-semibold text-emerald-800 dark:text-emerald-200"
+                              : "text-xs font-semibold text-[var(--text-secondary)]"
                           }
                         >
                           {message.userName}
                         </span>
                         {isOwn && (
-                          <span className="rounded-full border border-emerald-400/40 bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-200">
+                          <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-400/20 dark:text-emerald-200">
                             You
                           </span>
                         )}
@@ -277,13 +285,13 @@ export function ChatPanel({
                       {formattedTime && (
                         <time
                           dateTime={message.createdAt}
-                          className="text-[11px] text-slate-400 tabular-nums"
+                          className="text-[11px] text-[var(--text-muted)] tabular-nums"
                         >
                           {formattedTime}
                         </time>
                       )}
                     </header>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-100">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text-primary)]">
                       {message.text}
                     </p>
                   </article>
@@ -294,21 +302,21 @@ export function ChatPanel({
         </>
       )}
 
-      <div className="mt-4 border-t border-slate-800 pt-4">
+      <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
         {authLoading ? (
           <div
-            className="h-12 animate-pulse rounded-xl bg-slate-800/60"
+            className="h-12 animate-pulse rounded-xl bg-[var(--bg-subtle)]"
             aria-busy="true"
             aria-label="Checking login status"
           />
         ) : !user || !token ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
-            <p className="text-sm text-slate-300">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <p className="text-sm text-[var(--text-secondary)]">
               Join the conversation with other fans watching this match.
             </p>
             <Link
               href="/login"
-              className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:mt-0 sm:w-auto"
+              className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 sm:mt-0 sm:w-auto"
             >
               Log in to join fan chat
             </Link>
@@ -361,12 +369,12 @@ export function ChatPanel({
                       ? "chat-composer-hint chat-send-error"
                       : "chat-composer-hint"
                   }
-                  className="min-h-[44px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-h-[44px] flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/30"
                 />
                 <button
                   type="submit"
                   disabled={submitting || trimmedDraft.length === 0}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
                 >
                   {submitting ? "Sending…" : "Send"}
                 </button>
@@ -375,13 +383,13 @@ export function ChatPanel({
 
             <div
               id="chat-composer-hint"
-              className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400"
+              className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]"
             >
               <span>Max 5 messages per 10s · AI-moderated</span>
               <span
                 className={
                   charsRemaining <= 20
-                    ? "font-medium text-amber-300 tabular-nums"
+                    ? "font-medium text-amber-600 tabular-nums dark:text-amber-300"
                     : "tabular-nums"
                 }
               >

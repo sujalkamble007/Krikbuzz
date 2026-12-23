@@ -79,17 +79,19 @@ function extractCommentaryItems(data: unknown): CommentaryItemDto[] {
 export async function fetchCommentary(
   matchId: string,
   signal?: AbortSignal,
+  since?: number,
 ): Promise<Record<number, string>> {
+  const url =
+    since !== undefined && Number.isFinite(since) && since >= 0
+      ? `/api/matches/${encodeURIComponent(matchId)}/commentary?since=${encodeURIComponent(String(Math.floor(since)))}`
+      : `/api/matches/${encodeURIComponent(matchId)}/commentary`;
   let response: Response;
   try {
-    response = await fetch(
-      `/api/matches/${encodeURIComponent(matchId)}/commentary`,
-      {
-        method: "GET",
-        cache: "no-store",
-        signal,
-      },
-    );
+    response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
   } catch {
     return {};
   }

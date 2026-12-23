@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { BallEventPayload, MatchSummaryDto } from "../lib/matches-client";
+import { playCricketSound } from "../lib/cricket-fx";
+import { emitCommentaryTagline } from "./commentary-toast";
 import {
   PREDICTION_BUCKETS,
   PredictionsApiError,
@@ -77,6 +79,8 @@ export function PredictionsPanel({
       return;
     }
 
+    playCricketSound("shot");
+    emitCommentaryTagline("predict");
     setSubmitting(true);
     setErrorMessage(null);
     setErrorStatus(null);
@@ -111,33 +115,33 @@ export function PredictionsPanel({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Next-over prediction
           </h2>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Predict total runs scored in{" "}
-            <span className="font-semibold text-emerald-300 tabular-nums">
+            <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
               Over {target.over}
             </span>{" "}
             of{" "}
-            <span className="font-semibold text-slate-100 tabular-nums">
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               Innings {target.innings}
             </span>
             .
           </p>
         </div>
 
-        <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300 tabular-nums">
+        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 tabular-nums dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
           Innings {target.innings} · Over {target.over}
         </span>
       </div>
 
-      <p className="mt-3 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-300">
+      <p className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
         Scoring:{" "}
-        <span className="font-semibold text-slate-100 tabular-nums">
+        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
           10 pts exact · 3 pts adjacent · 0 pts miss
         </span>
         . Locks automatically on the first delivery (including wides and
@@ -146,22 +150,22 @@ export function PredictionsPanel({
 
       {authLoading ? (
         <div
-          className="mt-5 h-24 animate-pulse rounded-xl bg-slate-800/60"
+          className="mt-5 h-24 animate-pulse rounded-xl bg-[var(--bg-subtle)]"
           aria-busy="true"
           aria-label="Checking login status"
         />
       ) : !user || !token ? (
-        <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/60 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
-          <p className="text-sm text-slate-300">
+        <div className="mt-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">
             Sign in as a fan to lock in your prediction for Over{" "}
-            <span className="tabular-nums font-medium text-slate-100">
+            <span className="font-medium text-[var(--text-primary)] tabular-nums">
               {target.over}
             </span>{" "}
             and climb the round leaderboard.
           </p>
           <Link
             href="/login"
-            className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:mt-0 sm:w-auto"
+            className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 sm:mt-0 sm:w-auto"
           >
             Log in to submit predictions
           </Link>
@@ -170,7 +174,7 @@ export function PredictionsPanel({
         <div className="mt-5 space-y-4">
           {submittedBucket !== null && (
             <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-400/40 dark:bg-emerald-400/10 dark:text-emerald-100"
               role="status"
             >
               <span>
@@ -180,7 +184,7 @@ export function PredictionsPanel({
                 </span>
                 .
               </span>
-              <span className="inline-flex items-center rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/50 tabular-nums">
+              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-300 tabular-nums dark:bg-emerald-400/20 dark:text-emerald-200 dark:ring-emerald-400/50">
                 Submitted: {submittedBucket} runs
               </span>
             </div>
@@ -191,8 +195,8 @@ export function PredictionsPanel({
               role="alert"
               className={
                 errorStatus === 409
-                  ? "rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
-                  : "rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
+                  ? "rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100"
+                  : "rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
               }
             >
               <p className="font-medium">
@@ -227,16 +231,16 @@ export function PredictionsPanel({
                   }}
                   className={
                     isSubmittedChoice
-                      ? "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-emerald-400 bg-emerald-400/20 px-3 py-2.5 text-center text-emerald-100 transition-colors disabled:cursor-default"
+                      ? "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-emerald-500 bg-emerald-50 px-3 py-2.5 text-center text-emerald-900 transition-colors disabled:cursor-default dark:border-emerald-400 dark:bg-emerald-400/20 dark:text-emerald-100"
                       : isSelected
-                        ? "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-emerald-400 bg-emerald-400/15 px-3 py-2.5 text-center text-emerald-200 ring-1 ring-emerald-400/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-                        : "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-center text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                        ? "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-emerald-600 bg-emerald-50 px-3 py-2.5 text-center text-emerald-800 ring-1 ring-emerald-500/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-400 dark:bg-emerald-400/15 dark:text-emerald-200 dark:ring-emerald-400/50 dark:focus-visible:outline-emerald-400"
+                        : "flex min-h-[56px] flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-center text-[var(--text-primary)] transition-colors hover:border-emerald-400 hover:bg-emerald-50/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:focus-visible:outline-emerald-400"
                   }
                 >
                   <span className="text-base font-bold tabular-nums">
                     {bucket}
                   </span>
-                  <span className="mt-0.5 text-[11px] text-slate-400">
+                  <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                     {BUCKET_DESCRIPTIONS[bucket]}
                   </span>
                 </button>
@@ -252,7 +256,7 @@ export function PredictionsPanel({
             onClick={() => {
               void handleSubmit();
             }}
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400 sm:w-auto"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 sm:w-auto"
           >
             {submitting
               ? "Submitting…"

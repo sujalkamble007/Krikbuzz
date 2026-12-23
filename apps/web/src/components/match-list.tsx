@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { playCricketSound } from "../lib/cricket-fx";
+import { emitCommentaryTagline } from "./commentary-toast";
 import {
   type FeedMatchDto,
   type FeedMatchStatus,
@@ -211,7 +213,11 @@ function FeaturedDemoHero({ match }: { match: MatchSummaryDto }) {
   return (
     <Link
       href={`/matches/${encodeURIComponent(match.id)}`}
-      className="stadium-hero group relative block min-h-[44px] overflow-hidden rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 p-5 text-white shadow-xl transition-all hover:border-emerald-300/60 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:p-7"
+      onClick={() => {
+        playCricketSound("shot");
+        emitCommentaryTagline("enter");
+      }}
+      className="stadium-hero btn-cricket group relative block min-h-[44px] overflow-hidden rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 p-5 text-white shadow-xl transition-all hover:border-emerald-300/60 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:p-7"
     >
       {/* Subtle decorative floodlight & cricket pitch/seam arcs */}
       <svg
@@ -661,6 +667,7 @@ export function MatchList() {
 
   const handleSelectTab = (tab: FeedMatchStatus) => {
     if (tab === activeTab) return;
+    playCricketSound("click");
     setActiveTab(tab);
     setCurrentPage(1);
     void loadFeed(tab, selectedCountry, true);
@@ -688,6 +695,7 @@ export function MatchList() {
   };
 
   const handleRefresh = () => {
+    playCricketSound("click");
     setCurrentPage(1);
     void loadFeatured(false);
     void loadFeed(activeTab, selectedCountry, true);
@@ -846,7 +854,7 @@ export function MatchList() {
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="btn-cricket inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
           >
             Refresh
           </button>
@@ -874,7 +882,7 @@ export function MatchList() {
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => handleSelectTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`min-h-[44px] rounded-lg px-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                className={`btn-cricket min-h-[44px] rounded-lg px-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
                   isSelected
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -975,7 +983,10 @@ export function MatchList() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              <div
+                key={`${activeTab}-${selectedCountry}-${safePage}`}
+                className="panel-enter grid grid-cols-1 gap-3.5 md:grid-cols-2"
+              >
                 {paginatedMatches.map((match) => (
                   <FeedFixtureCard key={match.id} match={match} />
                 ))}

@@ -17,6 +17,8 @@ import {
   type ChatMessageDto,
 } from "../lib/chat-client";
 import { fetchCommentary, isCommentaryEvent } from "../lib/commentary-client";
+import { playCricketSound } from "../lib/cricket-fx";
+import { playBatShot } from "../lib/cricket-sound";
 import {
   describeBall,
   fetchMatches,
@@ -43,6 +45,7 @@ import { AskPanel } from "./ask-panel";
 import { useAuth } from "./auth-provider";
 import { BallFeed } from "./ball-feed";
 import { ChatPanel } from "./chat-panel";
+import { emitCommentaryTagline } from "./commentary-toast";
 import { LeaderboardPanel } from "./leaderboard-panel";
 import { PredictionsPanel } from "./predictions-panel";
 import { ScoreboardHeader } from "./scoreboard-header";
@@ -85,6 +88,11 @@ interface InningsSummaryDto {
 
 const NOOP_SUBSCRIBE = () => () => {};
 const MAX_CACHED_BALLS = 60;
+const REPLAY_WINDOW_BALLS = 60;
+const MAX_RENDERED_BALLS = 120;
+const MAX_MAP_BALLS = 120;
+const SCORECARD_CACHE_THROTTLE_MS = 2000;
+const FLUSH_THROTTLE_MS = 120;
 
 function getScorecardCacheKey(matchId: string): string {
   return `krikbuzz:scorecard:${matchId}`;
@@ -485,9 +493,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }
 
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
+  const pendingBallsRef = useRef<BallEventPayload[]>([]);
+  const flushRafRef = useRef<number | null>(null);
+  const flushTimeoutRef = useRef<number | null>(null);
+  const cacheTimerRef = useRef<number | null>(null);
+  const lastCacheWriteAtRef = useRef(0);
   const chatMapRef = useRef<Map<string, ChatMessageDto>>(new Map());
   const highestSeqRef = useRef(0);
   const initialSnapshotSeqRef = useRef(0);
+  const initialSocketSeqRef = useRef(0);
   const notifiedWicketsRef = useRef<Set<number>>(new Set());
   const wicketAlertsEnabledRef = useRef(false);
   const lastFetchedSummaryKeyRef = useRef<string | null>(null);
@@ -500,11 +514,30 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     wicketAlertsEnabledRef.current = wicketAlertsEnabled;
   }, [wicketAlertsEnabled]);
 
-  const ingestBall = useCallback(
-    (ball: BallEventPayload) => {
-      const map = ballsMapRef.current;
+  const flushPendingBalls = useCallback(() => {
+    if (flushRafRef.current !== null) {
+      window.cancelAnimationFrame(flushRafRef.current);
+      flushRafRef.current = null;
+    }
+    if (flushTimeoutRef.current !== null) {
+      window.clearTimeout(flushTimeoutRef.current);
+      flushTimeoutRef.current = null;
+    }
+
+    const batch = pendingBallsRef.current;
+    if (batch.length === 0) {
+      return;
+    }
+    pendingBallsRef.current = [];
+
+    const map = ballsMapRef.current;
+    let changed = false;
+    let nextAnnouncement: string | null = null;
+    let latestLiveMilestone: BallEventPayload | null = null;
+
+    for (const ball of batch) {
       if (map.has(ball.seq)) {
-        return;
+        continue;
       }
 
       const previousHighestBall =
@@ -513,6 +546,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           : null;
 
       map.set(ball.seq, ball);
+      changed = true;
 
       if (ball.seq > highestSeqRef.current) {
         highestSeqRef.current = ball.seq;
@@ -521,7 +555,11 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         if (ball.seq > initialSnapshotSeqRef.current) {
           const announcement = buildAriaAnnouncement(ball, previousHighestBall);
           if (announcement) {
-            setLiveAnnouncement(announcement);
+            nextAnnouncement = announcement;
+          }
+
+          if (ball.isWicket || ball.batRuns === 6 || ball.batRuns === 4) {
+            latestLiveMilestone = ball;
           }
 
           if (
@@ -545,12 +583,102 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           }
         }
       }
+    }
 
-      const sorted = [...map.values()].sort((a, b) => a.seq - b.seq);
-      setBalls(sorted);
+    if (!changed) {
+      return;
+    }
+
+    if (latestLiveMilestone !== null) {
+      if (latestLiveMilestone.isWicket) {
+        playCricketSound("wicket");
+        emitCommentaryTagline("wicket");
+      } else if (latestLiveMilestone.batRuns === 6) {
+        playCricketSound("six");
+        emitCommentaryTagline("six");
+      } else if (latestLiveMilestone.batRuns === 4) {
+        playCricketSound("boundary");
+        emitCommentaryTagline("four");
+      }
+    }
+
+    const sorted = [...map.values()].sort((a, b) => a.seq - b.seq);
+    if (map.size > MAX_MAP_BALLS) {
+      const overflow = sorted.length - MAX_MAP_BALLS;
+      for (let i = 0; i < overflow; i += 1) {
+        const oldest = sorted[i];
+        if (oldest) {
+          map.delete(oldest.seq);
+        }
+      }
+    }
+
+    const trimmed =
+      sorted.length > MAX_RENDERED_BALLS
+        ? sorted.slice(-MAX_RENDERED_BALLS)
+        : sorted;
+    setBalls(trimmed);
+
+    if (nextAnnouncement) {
+      setLiveAnnouncement(nextAnnouncement);
+    }
+  }, [matchId]);
+
+  const scheduleFlushPendingBalls = useCallback(() => {
+    if (flushRafRef.current !== null || flushTimeoutRef.current !== null) {
+      return;
+    }
+    flushTimeoutRef.current = window.setTimeout(() => {
+      flushTimeoutRef.current = null;
+      if (
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function"
+      ) {
+        flushRafRef.current = window.requestAnimationFrame(() => {
+          flushRafRef.current = null;
+          flushPendingBalls();
+        });
+      } else {
+        flushPendingBalls();
+      }
+    }, FLUSH_THROTTLE_MS);
+  }, [flushPendingBalls]);
+
+  const enqueueBall = useCallback(
+    (ball: BallEventPayload) => {
+      if (ballsMapRef.current.has(ball.seq)) {
+        return;
+      }
+      pendingBallsRef.current.push(ball);
+      scheduleFlushPendingBalls();
     },
-    [matchId],
+    [scheduleFlushPendingBalls],
   );
+
+  const ingestBall = useCallback(
+    (ball: BallEventPayload) => {
+      if (ballsMapRef.current.has(ball.seq)) {
+        return;
+      }
+      pendingBallsRef.current.push(ball);
+      flushPendingBalls();
+    },
+    [flushPendingBalls],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (flushRafRef.current !== null) {
+        window.cancelAnimationFrame(flushRafRef.current);
+        flushRafRef.current = null;
+      }
+      if (flushTimeoutRef.current !== null) {
+        window.clearTimeout(flushTimeoutRef.current);
+        flushTimeoutRef.current = null;
+      }
+      pendingBallsRef.current = [];
+    };
+  }, [matchId]);
 
   const ingestChatMessage = useCallback(
     (message: ChatMessageDto) => {
@@ -585,10 +713,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     ballsMapRef.current.clear();
+    pendingBallsRef.current = [];
     chatMapRef.current.clear();
     notifiedWicketsRef.current.clear();
     highestSeqRef.current = 0;
     initialSnapshotSeqRef.current = 0;
+    initialSocketSeqRef.current = 0;
 
     void fetchMatches(controller.signal)
       .then((matches) => {
@@ -599,6 +729,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           return;
         }
         initialSnapshotSeqRef.current = found.lastSeq;
+        initialSocketSeqRef.current = Math.max(
+          0,
+          found.lastSeq - REPLAY_WINDOW_BALLS,
+        );
         setLoadState({ status: "ready", match: found, fromCache: false });
       })
       .catch((error: unknown) => {
@@ -611,12 +745,22 @@ export function MatchCentre({ matchId }: { matchId: string }) {
               highestSeqRef.current = cachedBall.seq;
             }
           }
-          initialSnapshotSeqRef.current = Math.max(
+          const nextSnapshotSeq = Math.max(
             cached.match.lastSeq,
             highestSeqRef.current,
           );
+          initialSnapshotSeqRef.current = nextSnapshotSeq;
+          initialSocketSeqRef.current = Math.max(
+            0,
+            nextSnapshotSeq - REPLAY_WINDOW_BALLS,
+          );
+          const sortedCached = [...ballsMapRef.current.values()].sort(
+            (a, b) => a.seq - b.seq,
+          );
           setBalls(
-            [...ballsMapRef.current.values()].sort((a, b) => a.seq - b.seq),
+            sortedCached.length > MAX_RENDERED_BALLS
+              ? sortedCached.slice(-MAX_RENDERED_BALLS)
+              : sortedCached,
           );
           setLoadState({
             status: "ready",
@@ -709,7 +853,11 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
     const controller = new AbortController();
 
-    void fetchCommentary(matchId, controller.signal).then((entries) => {
+    void fetchCommentary(
+      matchId,
+      controller.signal,
+      initialSocketSeqRef.current,
+    ).then((entries) => {
       if (controller.signal.aborted) return;
       setCommentaryState((prev) => {
         const base = prev.matchId === matchId ? prev.entries : {};
@@ -729,12 +877,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
     const client = createMatchSocketClient({
       matchId,
-      initialSeq: 0,
+      initialSeq: initialSocketSeqRef.current,
       onBall: (message) => {
         if (!isBallEventPayload(message)) {
           return;
         }
-        ingestBall(message);
+        enqueueBall(message);
       },
       onMessage: (message) => {
         if (isCommentaryEvent(message) && message.matchId === matchId) {
@@ -790,7 +938,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         wsClientRef.current = null;
       }
     };
-  }, [matchId, matchReady, ingestBall, ingestChatMessage]);
+  }, [matchId, matchReady, enqueueBall, ingestChatMessage]);
 
   const latestBall =
     balls.length > 0 ? (balls[balls.length - 1] ?? null) : null;
@@ -804,12 +952,43 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       ? inningsKey
       : null;
 
-  // Persist lightweight scorecard snapshot for offline viewing.
+  // Persist lightweight scorecard snapshot for offline viewing (throttled to 2s).
   useEffect(() => {
     if (loadState.status !== "ready" || loadState.fromCache) {
       return;
     }
-    writeScorecardCache(matchId, loadState.match, balls);
+    const matchSnapshot = loadState.match;
+    const ballsSnapshot = balls;
+
+    const writeNow = () => {
+      lastCacheWriteAtRef.current = Date.now();
+      writeScorecardCache(matchId, matchSnapshot, ballsSnapshot);
+    };
+
+    const elapsed = Date.now() - lastCacheWriteAtRef.current;
+    if (elapsed >= SCORECARD_CACHE_THROTTLE_MS) {
+      if (cacheTimerRef.current !== null) {
+        window.clearTimeout(cacheTimerRef.current);
+        cacheTimerRef.current = null;
+      }
+      writeNow();
+      return;
+    }
+
+    if (cacheTimerRef.current !== null) {
+      window.clearTimeout(cacheTimerRef.current);
+    }
+    cacheTimerRef.current = window.setTimeout(() => {
+      cacheTimerRef.current = null;
+      writeNow();
+    }, SCORECARD_CACHE_THROTTLE_MS - elapsed);
+
+    return () => {
+      if (cacheTimerRef.current !== null) {
+        window.clearTimeout(cacheTimerRef.current);
+        cacheTimerRef.current = null;
+      }
+    };
   }, [matchId, loadState, balls]);
 
   // Phase 15 replay burst fix: only fetch innings summaries once the socket is
@@ -898,6 +1077,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       return;
     }
 
+    playBatShot("crack");
     setSimulating(true);
     setSimulateError(null);
     try {
@@ -934,6 +1114,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     if (!nextTab) return;
 
     event.preventDefault();
+    playBatShot("knock");
     setActiveTab(nextTab.id);
     tabRefs.current[nextTab.id]?.focus();
   };
@@ -1079,7 +1260,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                 aria-selected={selected}
                 aria-controls={`panel-${tab.id}`}
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id !== activeTab) {
+                    playBatShot("knock");
+                  }
+                  setActiveTab(tab.id);
+                }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={
                   selected
@@ -1095,11 +1281,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       </div>
 
       <div
+        key={activeTab}
         id={`panel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`tab-${activeTab}`}
         tabIndex={0}
-        className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
       >
         {activeTab === "live" && (
           <BallFeed groups={overGroups} commentaryBySeq={commentaryBySeq} />

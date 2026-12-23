@@ -1,10 +1,8 @@
-import { Logger, ServiceUnavailableException } from "@nestjs/common";
+import { Logger } from "@nestjs/common";
 import { z } from "zod";
-import {
-  DEFAULT_GROQ_TIMEOUT_MS,
-  callGroqWithFailover,
-  normalizeGroqApiKeys,
-} from "../ai/groq-client";
+import { callGroqWithFailover, normalizeGroqApiKeys } from "../ai/groq-client";
+
+const DEFAULT_MODERATION_TIMEOUT_MS = 6000;
 import type { ModerationProvider, ModerationResult } from "./chat.types";
 
 const moderationOutputSchema = z.object({
@@ -24,11 +22,12 @@ const MODERATION_SYSTEM_PROMPT = [
 export class GroqModerationProvider implements ModerationProvider {
   private readonly logger = new Logger(GroqModerationProvider.name);
   private readonly apiKeys: string[];
+  private readonly fallback = new RuleBasedModerationProvider(false);
 
   constructor(
     apiKeys: string | readonly string[],
     private readonly model: string,
-    private readonly timeoutMs = DEFAULT_GROQ_TIMEOUT_MS,
+    private readonly timeoutMs = DEFAULT_MODERATION_TIMEOUT_MS,
     private readonly fetchFn?: typeof fetch,
   ) {
     this.apiKeys = normalizeGroqApiKeys(apiKeys);
@@ -57,8 +56,10 @@ export class GroqModerationProvider implements ModerationProvider {
 
       return parsedResult.data;
     } catch {
-      this.logger.warn("Moderation provider request failed; failing closed");
-      throw new ServiceUnavailableException("Moderation service unavailable");
+      this.logger.warn(
+        "Groq moderation unavailable; falling back to local rule-based moderation",
+      );
+      return this.fallback.moderate(text);
     }
   }
 }
@@ -86,10 +87,12 @@ const ABUSIVE_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
 export class RuleBasedModerationProvider implements ModerationProvider {
   private readonly logger = new Logger(RuleBasedModerationProvider.name);
 
-  constructor() {
-    this.logger.warn(
-      "GROQ_API_KEY is not set; using deterministic local rule-based moderation fallback",
-    );
+  constructor(logStartupWarning = true) {
+    if (logStartupWarning) {
+      this.logger.warn(
+        "GROQ_API_KEY is not set; using deterministic local rule-based moderation fallback",
+      );
+    }
   }
 
   async moderate(text: string): Promise<ModerationResult> {

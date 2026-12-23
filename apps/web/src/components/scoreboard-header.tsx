@@ -7,6 +7,8 @@ import {
   formatBallBadge,
   formatRunRate,
 } from "../lib/matches-client";
+import { playCricketSound } from "../lib/cricket-fx";
+import { emitCommentaryTagline } from "./commentary-toast";
 import {
   BallCircle,
   type BallCircleVariant,
@@ -330,7 +332,11 @@ export function ScoreboardHeader({
             </span>
             <button
               type="button"
-              onClick={onSimulate}
+              onClick={() => {
+                playCricketSound("shot");
+                emitCommentaryTagline("simulate");
+                onSimulate();
+              }}
               disabled={simulating}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-white px-4 text-sm font-bold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
             >

@@ -104,16 +104,21 @@ export default function SignupPage() {
   return (
     <main
       id="main-content"
-      className="mx-auto flex min-h-[calc(100vh-61px)] w-full max-w-md flex-col justify-center px-4 py-10 sm:px-6"
+      className="page-fade-in mx-auto flex min-h-[calc(100vh-61px)] w-full max-w-md flex-col justify-center px-4 py-10 sm:px-6"
     >
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
-        <p className="text-sm font-semibold tracking-wide text-emerald-400">
-          Krikbuzz Live
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-100 sm:text-3xl">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm sm:p-6">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            Twelfthman
+          </p>
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            You&apos;re in the game.
+          </p>
+        </div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Create account
         </h1>
-        <p className="mt-2 text-sm text-slate-300">
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
           Join as a fan to follow matches live, predict overs, and chat.
         </p>
 
@@ -121,7 +126,7 @@ export default function SignupPage() {
           <div
             role="alert"
             aria-live="assertive"
-            className="mt-5 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3.5 py-3 text-sm text-rose-200"
+            className="mt-5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-3 text-sm text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-200"
           >
             {formError}
           </div>
@@ -131,7 +136,7 @@ export default function SignupPage() {
           <div>
             <label
               htmlFor="signup-name"
-              className="block text-sm font-medium text-slate-200"
+              className="block text-sm font-medium text-[var(--text-primary)]"
             >
               Name
             </label>
@@ -152,14 +157,14 @@ export default function SignupPage() {
               aria-describedby={
                 fieldErrors.name ? "signup-name-error" : undefined
               }
-              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-slate-100 placeholder-slate-500 transition-colors focus:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400 sm:text-sm"
               placeholder="Your name"
             />
             {fieldErrors.name && (
               <p
                 id="signup-name-error"
                 role="alert"
-                className="mt-1.5 text-sm text-rose-300"
+                className="mt-1.5 text-sm text-rose-600 dark:text-rose-300"
               >
                 {fieldErrors.name}
               </p>
@@ -169,7 +174,7 @@ export default function SignupPage() {
           <div>
             <label
               htmlFor="signup-email"
-              className="block text-sm font-medium text-slate-200"
+              className="block text-sm font-medium text-[var(--text-primary)]"
             >
               Email
             </label>
@@ -191,14 +196,14 @@ export default function SignupPage() {
               aria-describedby={
                 fieldErrors.email ? "signup-email-error" : undefined
               }
-              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-slate-100 placeholder-slate-500 transition-colors focus:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400 sm:text-sm"
               placeholder="you@example.com"
             />
             {fieldErrors.email && (
               <p
                 id="signup-email-error"
                 role="alert"
-                className="mt-1.5 text-sm text-rose-300"
+                className="mt-1.5 text-sm text-rose-600 dark:text-rose-300"
               >
                 {fieldErrors.email}
               </p>
@@ -208,7 +213,7 @@ export default function SignupPage() {
           <div>
             <label
               htmlFor="signup-password"
-              className="block text-sm font-medium text-slate-200"
+              className="block text-sm font-medium text-[var(--text-primary)]"
             >
               Password
             </label>
@@ -231,12 +236,12 @@ export default function SignupPage() {
                   ? "signup-password-help signup-password-error"
                   : "signup-password-help"
               }
-              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-base text-slate-100 placeholder-slate-500 transition-colors focus:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400 sm:text-sm"
               placeholder="Create a password"
             />
             <p
               id="signup-password-help"
-              className="mt-1.5 text-xs text-slate-400"
+              className="mt-1.5 text-xs text-[var(--text-muted)]"
             >
               Use at least 8 characters.
             </p>
@@ -244,7 +249,7 @@ export default function SignupPage() {
               <p
                 id="signup-password-error"
                 role="alert"
-                className="mt-1 text-sm text-rose-300"
+                className="mt-1 text-sm text-rose-600 dark:text-rose-300"
               >
                 {fieldErrors.password}
               </p>
@@ -254,17 +259,17 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
           >
             {isSubmitting ? "Creating account…" : "Sign up"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-300">
+        <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="inline-flex min-h-[44px] items-center font-semibold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] items-center font-semibold text-emerald-600 underline-offset-4 hover:text-emerald-700 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:text-emerald-300 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
           >
             Log in
           </Link>

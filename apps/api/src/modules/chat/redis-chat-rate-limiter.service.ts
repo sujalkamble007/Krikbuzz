@@ -3,7 +3,6 @@ import {
   Injectable,
   Logger,
   type OnModuleDestroy,
-  ServiceUnavailableException,
 } from "@nestjs/common";
 import Redis from "ioredis";
 import { randomUUID } from "node:crypto";
@@ -43,6 +42,7 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
   private readonly client: Redis;
   private readonly windowMs = CHAT_RATE_LIMIT_WINDOW_MS;
   private readonly limit = CHAT_RATE_LIMIT_MAX_MESSAGES;
+  private readonly fallbackWindows = new Map<string, number[]>();
 
   constructor(@Inject(APP_ENV) env: AppEnvironment) {
     this.client = new Redis(env.redisUrl, {
@@ -53,6 +53,34 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
     });
     // Prevent unhandled 'error' events from crashing the process when Redis is temporarily down.
     this.client.on("error", () => {});
+  }
+
+  private consumeFallback(userId: string, now: number): ChatRateLimitResult {
+    const cutoff = now - this.windowMs;
+    if (this.fallbackWindows.size > 10_000) {
+      for (const [key, timestamps] of this.fallbackWindows.entries()) {
+        const recent = timestamps.filter((ts) => ts > cutoff);
+        if (recent.length === 0) {
+          this.fallbackWindows.delete(key);
+        } else {
+          this.fallbackWindows.set(key, recent);
+        }
+      }
+    }
+
+    const recent = (this.fallbackWindows.get(userId) ?? []).filter(
+      (ts) => ts > cutoff,
+    );
+    if (recent.length >= this.limit) {
+      const oldestTs = recent[0] ?? now;
+      const retryAfterMs = Math.max(1, oldestTs + this.windowMs - now);
+      this.fallbackWindows.set(userId, recent);
+      return { allowed: false, retryAfterMs };
+    }
+
+    recent.push(now);
+    this.fallbackWindows.set(userId, recent);
+    return { allowed: true, retryAfterMs: 0 };
   }
 
   async consume(userId: string): Promise<ChatRateLimitResult> {
@@ -82,8 +110,10 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
       const retryAfterMs = Math.max(0, Number(raw[1]) || 0);
       return { allowed, retryAfterMs };
     } catch {
-      this.logger.warn("Redis chat rate limiter unavailable; failing closed");
-      throw new ServiceUnavailableException("Rate limit service unavailable");
+      this.logger.warn(
+        "Redis chat rate limiter unavailable; falling back to in-memory sliding window",
+      );
+      return this.consumeFallback(userId, now);
     }
   }
 

@@ -1,7 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Krikbuzz Live">
-  <rect width="192" height="192" rx="40" fill="#080f1c"/>
-  <circle cx="96" cy="96" r="58" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-width="8"/>
-  <path d="M56 64c24 18 48 42 66 74" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 9"/>
-  <path d="M70 50c24 18 48 42 66 74" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 9"/>
-  <path d="M40 100h26l14-26 20 48 16-32 12 10h24" fill="none" stroke="#ecfdf5" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Twelfthman">
+  <defs>
+    <linearGradient id="tm-bg" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#062820"/>
+    </linearGradient>
+    <linearGradient id="tm-shield" x1="96" y1="24" x2="96" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="tm-stroke" x1="36" y1="28" x2="156" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <clipPath id="tm-shield-clip">
+      <path d="M96 22 156 44v46c0 39.2-25.8 66.2-60 80-34.2-13.8-60-40.8-60-80V44L96 22Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Deep slate tile -->
+  <rect width="192" height="192" rx="40" fill="url(#tm-bg)"/>
+
+  <!-- Shield body -->
+  <path
+    d="M96 22 156 44v46c0 39.2-25.8 66.2-60 80-34.2-13.8-60-40.8-60-80V44L96 22Z"
+    fill="url(#tm-shield)"
+    stroke="url(#tm-stroke)"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner cricket-ball seam arcs clipped inside shield -->
+  <g clip-path="url(#tm-shield-clip)" opacity="0.7">
+    <circle cx="96" cy="96" r="54" fill="none" stroke="#10b981" stroke-opacity="0.22" stroke-width="2"/>
+    <path
+      d="M42 138c26-10 46-32 62-66 10-22 24-38 42-48"
+      fill="none"
+      stroke="#34d399"
+      stroke-width="3.5"
+      stroke-linecap="round"
+      stroke-dasharray="7 7"
+    />
+    <path
+      d="M52 150c26-10 46-32 62-66 10-22 24-38 42-48"
+      fill="none"
+      stroke="#10b981"
+      stroke-width="3.5"
+      stroke-linecap="round"
+      stroke-dasharray="7 7"
+    />
+  </g>
+
+  <!-- Subtle top turf accent bar -->
+  <path d="M72 44h48" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- Bold "12" crest -->
+  <text
+    x="96"
+    y="116"
+    text-anchor="middle"
+    font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    font-size="68"
+    font-weight="900"
+    letter-spacing="-3"
+    fill="#ecfdf5"
+  >12</text>
+
+  <!-- Subtle bottom stitch dot -->
+  <circle cx="96" cy="144" r="4" fill="#34d399"/>
 </svg>

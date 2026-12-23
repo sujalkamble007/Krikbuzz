@@ -12,6 +12,8 @@ import {
   MAX_ASK_QUESTION_LENGTH,
   askMatch,
 } from "../lib/ask-client";
+import { playCricketSound } from "../lib/cricket-fx";
+import { emitCommentaryTagline } from "./commentary-toast";
 
 interface BrowserSpeechRecognitionAlternative {
   readonly transcript: string;
@@ -210,6 +212,10 @@ export function AskPanel({ matchId }: AskPanelProps) {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!submitting && trimmedQuestion.length > 0) {
+      playCricketSound("shot");
+      emitCommentaryTagline("ask");
+    }
     void submitQuestion(question);
   };
 
@@ -229,6 +235,8 @@ export function AskPanel({ matchId }: AskPanelProps) {
   };
 
   const handleToggleVoiceInput = () => {
+    playCricketSound("click");
+    emitCommentaryTagline("mic");
     if (listening) {
       recognitionRef.current?.stop();
       setListening(false);
@@ -304,24 +312,26 @@ export function AskPanel({ matchId }: AskPanelProps) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Ask the Match
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
             Answers come strictly from recorded match data. Unsupported
             questions are refused.
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300 tabular-nums">
+        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 tabular-nums dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
           {entries.length} {entries.length === 1 ? "answer" : "answers"}
         </span>
       </div>
 
       <div className="mt-4">
-        <p className="text-xs font-medium text-slate-300">Quick questions</p>
+        <p className="text-xs font-medium text-[var(--text-secondary)]">
+          Quick questions
+        </p>
         <div
           className="mt-2 flex flex-wrap gap-2"
           role="group"
@@ -333,7 +343,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
               type="button"
               disabled={submitting}
               onClick={() => handleSuggestionClick(suggestion)}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-left text-xs font-medium text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-400/10 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-400/10 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
             >
               {suggestion}
             </button>
@@ -345,7 +355,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="ask-question-input"
-            className="text-xs font-medium text-slate-300"
+            className="text-xs font-medium text-[var(--text-secondary)]"
           >
             Ask a question about this match
           </label>
@@ -353,8 +363,8 @@ export function AskPanel({ matchId }: AskPanelProps) {
             id="ask-char-counter"
             className={
               charsRemaining <= 25
-                ? "text-xs font-medium text-amber-300 tabular-nums"
-                : "text-xs text-slate-400 tabular-nums"
+                ? "text-xs font-medium text-amber-600 tabular-nums dark:text-amber-300"
+                : "text-xs text-[var(--text-muted)] tabular-nums"
             }
           >
             {charsRemaining} left
@@ -381,7 +391,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                 error ? "ask-char-counter ask-error-banner" : "ask-char-counter"
               }
               autoComplete="off"
-              className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-[44px] w-full flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400"
             />
             {canRecognizeSpeech && (
               <button
@@ -395,8 +405,8 @@ export function AskPanel({ matchId }: AskPanelProps) {
                 title={listening ? "Listening… tap to stop" : "Voice question"}
                 className={
                   listening
-                    ? "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-rose-400/60 bg-rose-500/20 text-rose-200 transition-colors hover:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    : "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950 text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-400/10 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    ? "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-rose-400 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-400/60 dark:bg-rose-500/20 dark:text-rose-200 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
+                    : "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-400/10 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
                 }
               >
                 <svg
@@ -419,7 +429,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
           <button
             type="submit"
             disabled={submitting || trimmedQuestion.length === 0}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
           >
             {submitting && (
               <svg
@@ -452,14 +462,14 @@ export function AskPanel({ matchId }: AskPanelProps) {
         <div
           id="ask-error-banner"
           role="alert"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
         >
           <p className="min-w-0 flex-1 break-words">{error}</p>
           <button
             type="button"
             disabled={submitting || trimmedQuestion.length === 0}
             onClick={handleRetry}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-rose-300/40 bg-rose-500/20 px-4 text-xs font-semibold text-rose-50 transition-colors hover:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-4 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
           >
             Retry
           </button>
@@ -468,7 +478,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
 
       {submitting && (
         <div
-          className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 text-sm text-slate-300"
+          className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-secondary)]"
           role="status"
           aria-live="polite"
         >
@@ -478,11 +488,11 @@ export function AskPanel({ matchId }: AskPanelProps) {
 
       <div className="mt-5">
         {entries.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6 text-center">
-            <p className="text-sm font-medium text-slate-200">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
               No questions asked yet
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               Pick a quick question above or type your own to get verified match
               stats.
             </p>
@@ -498,27 +508,27 @@ export function AskPanel({ matchId }: AskPanelProps) {
               return (
                 <article
                   key={entry.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4"
                 >
                   <header className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
                       Question
                     </p>
                     {formattedTime && (
                       <time
                         dateTime={entry.createdAt}
-                        className="text-[11px] text-slate-400 tabular-nums"
+                        className="text-[11px] text-[var(--text-muted)] tabular-nums"
                       >
                         {formattedTime}
                       </time>
                     )}
                   </header>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-slate-100">
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-[var(--text-primary)]">
                     {entry.question}
                   </p>
-                  <div className="mt-3 border-t border-slate-800/80 pt-3">
+                  <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                         Verified answer
                       </p>
                       {canSpeak && (
@@ -532,7 +542,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                               ? "Stop reading answer"
                               : "Listen to answer"
                           }
-                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-emerald-400 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -553,7 +563,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                         </button>
                       )}
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text-primary)]">
                       {entry.answer}
                     </p>
                   </div>

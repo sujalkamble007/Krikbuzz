@@ -2,13 +2,15 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AuthNav } from "../components/auth-nav";
 import { AuthProvider } from "../components/auth-provider";
+import { CommentaryToast } from "../components/commentary-toast";
 import { PwaRegister } from "../components/pwa-register";
 import { ThemeProvider } from "../components/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Krikbuzz Live",
-  description: "Follow the match, ball by ball.",
+  title: "Twelfthman — You're in the game.",
+  description:
+    "You're in the game. Live ball-by-ball cricket match centre with AI.",
   manifest: "/manifest.webmanifest",
   icons: [{ url: "/icon.svg", type: "image/svg+xml" }],
 };
@@ -42,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <AuthNav />
             {children}
           </AuthProvider>
+          <CommentaryToast />
         </ThemeProvider>
       </body>
     </html>

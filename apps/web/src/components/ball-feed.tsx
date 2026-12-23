@@ -37,6 +37,34 @@ function getDeliveryRowClasses(ball: BallEventPayload): string {
   return "hover:bg-slate-50/80 dark:hover:bg-slate-800/35";
 }
 
+function CommentaryMicIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      fill="none"
+      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+    >
+      <rect
+        x="5.5"
+        y="1.75"
+        width="5"
+        height="7.5"
+        rx="2.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2M5.75 14.5h4.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function BallFeed({
   groups,
   commentaryBySeq,
@@ -50,6 +78,13 @@ export function BallFeed({
         </p>
       </section>
     );
+  }
+
+  let newestSeq = -1;
+  for (const group of groups) {
+    for (const ball of group.balls) {
+      if (ball.seq > newestSeq) newestSeq = ball.seq;
+    }
   }
 
   return (
@@ -89,17 +124,19 @@ export function BallFeed({
             <ul className="divide-y divide-[var(--border-subtle)]">
               {group.balls.map((ball) => {
                 const description = describeBall(ball);
-                const commentary = commentaryBySeq?.[ball.seq];
+                const aiCommentary = commentaryBySeq?.[ball.seq];
+                const groundedFallback = `${description} — score ${ball.score.runs}/${ball.score.wickets} (${ball.score.overs} ov).`;
                 const rowClasses = getDeliveryRowClasses(ball);
+                const isNewest = ball.seq === newestSeq;
                 return (
                   <li
                     key={ball.seq}
-                    className={`flex items-start gap-3 px-4 py-3 transition-colors ${rowClasses}`}
+                    className={`flex items-start gap-3 px-4 py-3 transition-[background-color,border-color,box-shadow] duration-300 ease-out ${rowClasses} ${isNewest ? "ball-enter ball-row-enter" : ""}`}
                   >
                     <BallCircle
                       label={formatBallBadge(ball)}
                       variant={getBallCircleVariant(ball)}
-                      className="mt-0.5 h-8 min-w-[2.25rem] w-auto px-1.5 shadow-xs"
+                      className="mt-0.5 h-8 min-w-[2.25rem] w-auto px-1.5 shadow-xs transition-transform duration-200"
                     />
 
                     <div className="min-w-0 flex-1">
@@ -117,15 +154,30 @@ export function BallFeed({
                         </span>
                       </div>
 
-                      {commentary && (
-                        <p className="mt-1.5 flex flex-wrap items-baseline gap-1.5 border-t border-[var(--border-subtle)]/70 pt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                          <span className="inline-flex shrink-0 items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
-                            Verified
-                          </span>
-                          <span className="min-w-0 break-words text-[var(--text-primary)]">
-                            {commentary}
-                          </span>
-                        </p>
+                      {aiCommentary ? (
+                        <div className="mt-2 flex items-start gap-2 rounded-lg border border-slate-200/90 bg-slate-50/95 px-2.5 py-2 text-xs leading-relaxed text-slate-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-100 dark:shadow-none">
+                          <CommentaryMicIcon />
+                          <p className="min-w-0 flex-1 break-words">
+                            <span className="mr-1.5 inline-flex shrink-0 items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-baseline dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              Verified
+                            </span>
+                            <span className="text-[12.5px] font-medium text-slate-800 dark:text-slate-100">
+                              {aiCommentary}
+                            </span>
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="mt-2 flex items-start gap-2 rounded-lg border border-dashed border-slate-200/80 bg-slate-50/50 px-2.5 py-1.5 text-xs leading-relaxed text-[var(--text-secondary)] dark:border-slate-700/50 dark:bg-slate-800/30">
+                          <CommentaryMicIcon />
+                          <p className="min-w-0 flex-1 break-words">
+                            <span className="mr-1.5 inline-flex shrink-0 items-center rounded border border-slate-200 bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] align-baseline dark:border-slate-600/60 dark:bg-slate-900/60">
+                              Live log
+                            </span>
+                            <span className="text-[12px] font-normal text-[var(--text-secondary)]">
+                              {groundedFallback}
+                            </span>
+                          </p>
+                        </div>
                       )}
                     </div>
                   </li>
