@@ -80,6 +80,19 @@ export class MatchesApiError extends Error {
   }
 }
 
+/** Keep request deadlines working in Safari versions without AbortSignal.timeout. */
+export function requestTimeoutSignal(milliseconds: number): AbortSignal {
+  const timeout = (
+    AbortSignal as typeof AbortSignal & {
+      timeout?: (ms: number) => AbortSignal;
+    }
+  ).timeout;
+  if (timeout) return timeout(milliseconds);
+  const controller = new AbortController();
+  globalThis.setTimeout(() => controller.abort(), milliseconds);
+  return controller.signal;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -273,7 +286,7 @@ export async function restartDemoMatch(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ roundNo }),
-    signal: AbortSignal.timeout(10000),
+    signal: requestTimeoutSignal(10000),
   });
   if (!response.ok) {
     throw new MatchesApiError(

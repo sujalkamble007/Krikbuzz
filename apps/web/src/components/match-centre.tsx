@@ -32,6 +32,7 @@ import {
   groupBallsByOver,
   isBallEventPayload,
   MatchesApiError,
+  requestTimeoutSignal,
   restartDemoMatch,
   simulateNextBall,
   type BallEventPayload,
@@ -824,7 +825,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       stallMs: 12000,
       ballStallMs: matchId === "demo" ? 6000 : undefined,
       fetchHistory: async (since) =>
-        (await fetchBallsSince(matchId, since, AbortSignal.timeout(8000))).map(
+        (await fetchBallsSince(matchId, since, requestTimeoutSignal(8000))).map(
           (ball) => ({ ...ball }),
         ),
       applyBalls: (batch, isReplay) => {
@@ -1241,7 +1242,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       // Read the authoritative active round after success, conflict, or an
       // uncertain network failure; the next live delivery uses the same cursor.
       try {
-        const matches = await fetchMatches(AbortSignal.timeout(8000));
+        const matches = await fetchMatches(requestTimeoutSignal(8000));
         const found = matches.find((item) => item.id === matchId);
         if (found) applyMatchMetadata(found);
         if (found && found.lastSeq > highestSeqRef.current) {

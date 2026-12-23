@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getDisplayBall, getTargetNextOver } from "../src/lib/match-display.ts";
+import { requestTimeoutSignal } from "../src/lib/matches-client.ts";
 
 const match = {
   id: "demo",
@@ -17,6 +18,25 @@ const ball = {
   over: 2,
   score: { wickets: 0, overs: "1.3", runs: 10 },
 };
+
+test("keeps request deadlines working without AbortSignal.timeout", async () => {
+  const original = AbortSignal.timeout;
+  Object.defineProperty(AbortSignal, "timeout", {
+    value: undefined,
+    configurable: true,
+  });
+  try {
+    const signal = requestTimeoutSignal(5);
+    assert.equal(signal.aborted, false);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.equal(signal.aborted, true);
+  } finally {
+    Object.defineProperty(AbortSignal, "timeout", {
+      value: original,
+      configurable: true,
+    });
+  }
+});
 
 test("do not replace current metadata score with older replay deliveries", () => {
   assert.equal(getDisplayBall(match, ball), null);

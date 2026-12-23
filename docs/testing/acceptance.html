@@ -147,10 +147,12 @@
   <article>
     <b>M2 · Live feed<br />12 points</b><em>Partial</em
     ><span
-      >208 consecutive stored deliveries across rounds 451–454. After skipping
-      the opening partial innings, all 196 totals, wickets, overs and run rates
-      matched, including 12 illegal balls. The Safari display lagged behind the
-      stored score.</span
+      >Backend scoring and persistence now pass focused sequence, legal-ball,
+      run-rate, replay and outbox checks. Local 50-client fan-out delivered all
+      5,000 test receipts with a 76 ms maximum. Safari-compatible request
+      deadlines now protect metadata and history loading when AbortSignal.timeout
+      is unavailable. Production browser verification of per-ball display and
+      round transitions remains pending.</span
     >
   </article>
   <article>

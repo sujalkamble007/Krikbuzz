@@ -1,5 +1,13 @@
 # Test results
 
+## Phase 19 M2 live-feed increment · 23 December 2026
+
+- Backend audit passed 35 focused matches/realtime/simulator/distributed tests and confirmed monotonic sequences, persisted score fields, legal-ball overs, run rate, REST replay and outbox publication.
+- Cricket engine passed 128/128 tests with 100% statements, functions and lines and 96.81% branch coverage.
+- Local 50-client × 100-delivery fan-out received all 5,000 deliveries with p50 43 ms, p95 61 ms and max 76 ms.
+- Frontend replaced direct `AbortSignal.timeout()` calls with a Safari-compatible deadline helper for ball history, metadata refresh and restart. Web tests passed 30/30, lint and typecheck passed, and the webpack production build passed.
+- Production Safari/browser verification remains pending. It must confirm the displayed runs, wickets, legal-ball overs and run rate advance with each delivered ball, including reconnect and round transitions.
+
 ## Phase 19 M1 reviewer match management · 23 December 2026
 
 - Fresh isolated local PostgreSQL database migrated and seeded with four migrations. Redis testing used database 15.
