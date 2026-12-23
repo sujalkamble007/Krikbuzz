@@ -1,5 +1,9 @@
 # Task board
 
+| Task | Phase | Owner | Dependency | Exclusive paths | Status | Acceptance | Evidence |
+|---|---:|---|---|---|---|---|---|
+| P19-CHAT-01 | 19 | Principal engineer, sequential fallback after subagent usage limit | Stakeholder M5 gap | `apps/api/src/modules/chat/`, `apps/api/src/app.ts`, `apps/api/test/chat-provider-failure.spec.ts` | Local checks passed, deployment pending | Reject chat on provider or shared Redis failure; never persist unmoderated messages | Regression tests 3/3, full suite 347/347, lint, typecheck and API build passed |
+
 **23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
 
 Only the orchestrator updates this board. Status refers to the current review cycle and its actual verification evidence. Historical phase tasks are retained. Phase 18 is ready for local visual review. The fixtures specialist implemented home and match listings. The match centre specialist updated the scoreboard, navigation and feed. The forms specialist updated authentication and fan panels. The orchestrator integrated navigation, branding, theme and assets. Cross-review covered score order, mobile widths, target sizing and contrast. See [verification](testing/TEST_RESULTS.md).

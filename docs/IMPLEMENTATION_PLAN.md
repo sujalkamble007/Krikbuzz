@@ -1,5 +1,9 @@
 # Krikbuzz Live implementation plan
 
+## Phase 19 — Stakeholder acceptance remediation
+
+The current acceptance baseline is [the stakeholder report](testing/acceptance.html). Work through the supplied Phase 19 roadmap in verified increments. The first remaining chat safety increment requires AI moderation and a shared Redis rate limit to reject submissions when either dependency is unavailable. Later increments require live browser, provider, scale and bonus verification before stakeholder sign-off. Preserve the required HTTP and WebSocket contracts, the demo sequence and stored match history. Record each measured result in [progress](PROGRESS.md).
+
 Use this document for scope and acceptance criteria. The [original assignment](ASSIGNMENT.md) takes precedence. Use [progress](PROGRESS.md) for actual results and approvals. [Requirements](REQUIREMENTS.md) define the scoring rubric and business rules. [Contracts](api/API_CONTRACT.md) preserve the required payloads and plan examples. [Engineering guidance](../AGENTS.md) applies in every phase. Phase 12 implements good-to-have G1, and Phase 14 includes good-to-have G2 alongside the explicit bonus features. The remaining detailed design and verification targets come from our implementation plan.
 
 ## Delivery workflow

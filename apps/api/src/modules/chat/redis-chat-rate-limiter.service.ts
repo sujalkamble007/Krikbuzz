@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -45,7 +46,6 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
   private readonly pool: RedisFailoverPool;
   private readonly windowMs = CHAT_RATE_LIMIT_WINDOW_MS;
   private readonly limit = CHAT_RATE_LIMIT_MAX_MESSAGES;
-  private readonly fallbackWindows = new Map<string, number[]>();
 
   constructor(@Inject(APP_ENV) env: AppEnvironment) {
     const urls =
@@ -56,34 +56,6 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
       urls,
       new RedisCommandBudget(env.redisDailyCommandLimit),
     );
-  }
-
-  private consumeFallback(userId: string, now: number): ChatRateLimitResult {
-    const cutoff = now - this.windowMs;
-    if (this.fallbackWindows.size > 10_000) {
-      for (const [key, timestamps] of this.fallbackWindows.entries()) {
-        const recent = timestamps.filter((ts) => ts > cutoff);
-        if (recent.length === 0) {
-          this.fallbackWindows.delete(key);
-        } else {
-          this.fallbackWindows.set(key, recent);
-        }
-      }
-    }
-
-    const recent = (this.fallbackWindows.get(userId) ?? []).filter(
-      (ts) => ts > cutoff,
-    );
-    if (recent.length >= this.limit) {
-      const oldestTs = recent[0] ?? now;
-      const retryAfterMs = Math.max(1, oldestTs + this.windowMs - now);
-      this.fallbackWindows.set(userId, recent);
-      return { allowed: false, retryAfterMs };
-    }
-
-    recent.push(now);
-    this.fallbackWindows.set(userId, recent);
-    return { allowed: true, retryAfterMs: 0 };
   }
 
   async consume(userId: string): Promise<ChatRateLimitResult> {
@@ -115,9 +87,9 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
       return { allowed, retryAfterMs };
     } catch {
       this.logger.warn(
-        "Redis chat rate limiter unavailable or budget reached; falling back to in-memory sliding window",
+        "Redis chat rate limiter unavailable or budget reached; rejecting chat submission",
       );
-      return this.consumeFallback(userId, now);
+      throw new ServiceUnavailableException("Chat temporarily unavailable.");
     }
   }
 

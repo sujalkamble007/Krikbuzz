@@ -1,5 +1,9 @@
 # Test results
 
+## Phase 19 chat failure increment · 23 December 2026
+
+Regression test `apps/api/test/chat-provider-failure.spec.ts` failed in its first two moderation cases against the previous implementation, which allowed ordinary messages after provider errors. After the fix, all three new cases pass, including an unavailable shared Redis counter. Full local `pnpm test` passed with 193 API, 128 cricket engine and 26 database tests. The initial sandbox run could not reach PostgreSQL, and the authorized local-service run passed. `pnpm lint`, `pnpm typecheck` and the API production build passed. Live provider calls, chat in two processes and deployed HTTP 503 behavior have not yet been checked.
+
 ## Stakeholder acceptance · 23 December 2026
 
 **On hold.** Open the [printable report](acceptance.html), [live receipt evidence](acceptance-receipts.json) and [public smoke observations](acceptance-smoke.json). Reviewed Git revision 2e97dc0. Production revision unconfirmed.

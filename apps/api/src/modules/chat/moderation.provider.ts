@@ -1,4 +1,4 @@
-import { Logger } from "@nestjs/common";
+import { Logger, ServiceUnavailableException } from "@nestjs/common";
 import { z } from "zod";
 import { callGroqWithFailover, normalizeGroqApiKeys } from "../ai/groq-client";
 
@@ -22,7 +22,6 @@ const MODERATION_SYSTEM_PROMPT = [
 export class GroqModerationProvider implements ModerationProvider {
   private readonly logger = new Logger(GroqModerationProvider.name);
   private readonly apiKeys: string[];
-  private readonly fallback = new RuleBasedModerationProvider(false);
 
   constructor(
     apiKeys: string | readonly string[],
@@ -57,9 +56,9 @@ export class GroqModerationProvider implements ModerationProvider {
       return parsedResult.data;
     } catch {
       this.logger.warn(
-        "Groq moderation unavailable; falling back to local rule-based moderation",
+        "Groq moderation unavailable; rejecting chat submission",
       );
-      return this.fallback.moderate(text);
+      throw new ServiceUnavailableException("Moderation service unavailable.");
     }
   }
 }

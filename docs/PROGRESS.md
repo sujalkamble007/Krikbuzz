@@ -1,5 +1,7 @@
 # Phase progress
 
+**Phase 19 in progress · chat safety increment.** Compared the stakeholder [acceptance report](testing/acceptance.html) to the newer repository commits. Added regression tests for AI moderation provider failure, invalid provider output and Redis counter failure. Chat now returns 503 during these failures instead of accepting locally moderated messages or using a process-local rate counter. Focused tests passed 3/3. Full local suite passed 193 API, 128 cricket engine and 26 database tests. Lint, typecheck and API build passed. Deployed chat behavior, actual AI moderation and two-process Redis behavior remain unverified. Subagent launches were blocked by a usage limit, so this increment was implemented sequentially.
+
 **23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
 
 **Current phase** · 18, Twelfthman redesign. The Phase 16–17 feed and branding are present in the starting revision 6595989. See [local results](testing/TEST_RESULTS.md). Visual acceptance and deployment remain pending.

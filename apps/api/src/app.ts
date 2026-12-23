@@ -57,7 +57,6 @@ import {
   MODERATION_PROVIDER,
   type ModerationProvider,
   RedisChatRateLimiter,
-  RuleBasedModerationProvider,
 } from "./modules/chat";
 import { FeedController, FeedService } from "./modules/feed";
 import {
@@ -109,9 +108,7 @@ class AppModule {
       overrides?.loginRateLimiter ?? new InMemoryLoginRateLimiter();
     const moderationProvider =
       overrides?.moderationProvider ??
-      (env.groqApiKeys.length > 0
-        ? new GroqModerationProvider(env.groqApiKeys, env.groqModerationModel)
-        : new RuleBasedModerationProvider());
+      new GroqModerationProvider(env.groqApiKeys, env.groqModerationModel);
     const commentaryGenerator =
       overrides?.commentaryGenerator ??
       (env.groqApiKeys.length > 0
