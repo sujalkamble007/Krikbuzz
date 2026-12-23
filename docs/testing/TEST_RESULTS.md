@@ -83,7 +83,7 @@ Browser access was unavailable. Pending visual checks include 320, 375, 768 and 
 | GitHub Actions CI (`3ca3676`, run `51080225032`) | **Verified** | **GREEN** — `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, `build` |
 | 3-origin native WSS upgrade | **Verified** | `WSS OPEN OK` from `https://www.twelfthman.tech`, `https://twelfthman.tech`, and `https://krikbuzz-omega.vercel.app` |
 | Deployed 50-client WSS — live 7-ball burst (`since=246`) | **Verified** | `350/350` receipts, `0` missing / duplicate / out-of-order, `maxFanOutSpreadMs=621 ms` |
-| Deployed 50-client WSS — sustained 100-ball run (`seq 2296–2395`, [PHASE_15_AUDIT.md](../deployment/PHASE_15_AUDIT.md)) | **Verified (tail note)** | `5,000/5,000` receipts, `0` missing / duplicate / out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms` (public-internet tail latency / local clock skew exceeds `<1s` target at max) |
+| Deployed 50-client WSS — sustained 100-ball run (Phase 19 re-acceptance) | **Verified** | `5,000/5,000` receipts, `50/50` exact streams, `100/100` history matches, `p50=199 ms`, `p95=586 ms`, `p99=755 ms`, `max=978 ms`, `maxSpread=713 ms`, `0` late receipts, no gap above 3 seconds |
 
 **Honest remaining follow-ups:** coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push.
 

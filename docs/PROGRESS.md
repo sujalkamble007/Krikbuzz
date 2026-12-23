@@ -1,5 +1,14 @@
 # Phase progress
 
+**Phase 19 M3 deployed realtime acceptance · 24 December 2026 · complete.** A
+fresh production 50-client × 100-delivery probe received all 5,000 deliveries
+in exact order and matched all 100 REST-history records. The measured tail was
+`p50=199 ms`, `p95=586 ms`, `p99=755 ms`, `max=978 ms`, with `0` receipts at or
+above one second, `maxSpread=713 ms`, and no delivery gap above three seconds.
+The probe's separate AI-count gate was excluded from the M3 result because AI
+provider quota was exhausted; realtime sequence, replay and latency gates all
+passed.
+
 **AI quota remediation · 24 December 2026 · implemented locally.** Commentary
 fallbacks are now terminal outbox results, so provider failures no longer cause
 ten repeated attempts per delivery. Groq key/model cooldowns use exponential
@@ -41,7 +50,7 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 3 | Authentication | Complete (`c54b7f1`, pushed) | Argon2id, HS256 JWT, RBAC guards, login rate limit, protected admin provision, `/login` & `/signup`, 65/65 tests (`39` API + `26` DB) + Phase 0, Security & Code reviews PASS |
 | 4 | Cricket engine | Complete (`5c08182`, pushed) | Pure immutable `packages/cricket-engine/`, 128/128 tests (100% stmt/fn/line, 96.81% branch), 193/193 total monorepo tests, Code review PASS |
 | 5 | Simulator | Complete (`69fb8a3`, pushed) | Match-locked `advanceDelivery`, monotonic `seq` across rounds, transactional outbox, admin simulate, cursor replay, 208/208 tests (`54` API + `128` engine + `26` DB), Security fix verified & Code review PASS |
-| 6 | WebSocket infrastructure | Complete (`8b14d35`, pushed); deployed 50-client WSS verified in Phase 15 | Local 50×100 (`p50=26ms p95=49ms max=58ms`, 0 loss/dup/reorder); Phase 15 deployed 50-client 7-ball (`350/350`) & 100-ball (`5,000/5,000`, `p50=211ms p95=672ms p99=881ms max=1,415ms`) |
+| 6 | WebSocket infrastructure | Complete (`8b14d35`, pushed); Phase 19 deployed acceptance complete | Local 50×100 (`p50=26ms p95=49ms max=58ms`, 0 loss/dup/reorder); latest production 50×100 (`5,000/5,000`, `p50=199ms p95=586ms p99=755ms max=978ms`, `maxSpread=713ms`, 0 late) |
 | 7 | Match centre | Complete (`61de65b`, pushed) | Mobile-first `/` & `/matches/[id]`, live WS dedup, scoreboard, recent 12 balls, over-grouped feed, scorecard, keyboard tabs, anti-flood ARIA, admin simulate, A11y fixes verified |
 | 8 | Predictions and rankings | Complete (`04565a2`, pushed) | Match-locked next-over cutoff, opening wide/no-ball lock, 3×3 matrix (`0/5/6/10/11`), idempotent settlement, live WS `leaderboard`, tied ranks, round isolation, 228/228 tests, Security & Code reviews PASS |
 | 9 | Fan chat | Complete (`71ee1fb`, pushed) | Atomic Redis Lua 5/10s `429`, Groq + fail-closed `503` moderation, `422` pre-persist/pre-broadcast block, room isolation, safe `409`/`422`/`429` error messages, live WS UI, 237/237 tests, Security & Code reviews PASS |
@@ -50,7 +59,7 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
 | 13 | Engineering verification | Complete (`59be517`, pushed) | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
 | 14 | Bonus features | Complete, verified locally | G2 `GET /api/matches/:id/summaries` (3 grounded highlights, `P2002` dedup), offline PWA (`manifest.webmanifest`, `icon.svg`, `sw.js`, cached scorecard), Voice Ask (Web Speech API mic + read-aloud), opt-in wicket notifications (deduped per `seq`), **300/300 tests** PASS, Security PASS & Code Review fixes verified |
-| 15 | Deployment and submission | Live & audited (follow-ups open) | Live Vercel + Fly.io `sin` + Neon PG17 + Upstash Redis; CI green (`c89df26`, `3ca3676`); 3 origins `WSS OPEN OK`; 50-client WSS runs complete (`max=1,415 ms` tail vs `<1s` target); see [PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md) |
+| 15 | Deployment and submission | Live & audited (follow-ups open) | Live Vercel + Fly.io `sin` + Neon PG17 + Upstash Redis; CI green (`c89df26`, `3ca3676`); 3 origins `WSS OPEN OK`; latest 50-client WSS run passed (`max=978 ms`, `maxSpread=713 ms`); see [PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md) |
 
 ## Phase 0 · 21 December 2026
 
