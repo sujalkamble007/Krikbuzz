@@ -19,8 +19,6 @@ export type AskIntent = AllowedAskIntent | "UNSUPPORTED";
 
 export interface AskResponseDto {
   readonly answer: string;
-  readonly fallback?: boolean;
-  readonly quotaRetryAt?: string;
 }
 
 export const ASK_REFUSAL_MESSAGE =

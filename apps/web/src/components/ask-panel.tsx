@@ -120,7 +120,6 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quotaRetryAt, setQuotaRetryAt] = useState<string | null>(null);
-  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [entriesState, setEntriesState] = useState<{
     matchId: string;
@@ -174,7 +173,10 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
   const trimmedQuestion = question.trim();
   const charsRemaining = MAX_ASK_QUESTION_LENGTH - question.length;
 
-  const submitQuestion = async (rawQuestion: string) => {
+  const submitQuestion = async (
+    rawQuestion: string,
+    mode: "ai" | "facts" = "ai",
+  ) => {
     const cleaned = rawQuestion.trim();
     if (submitting || cleaned.length === 0) {
       return;
@@ -187,11 +189,15 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
     setSubmitting(true);
     setError(null);
     setQuotaRetryAt(null);
-    setFallbackNotice(null);
     setQuestion(cleaned);
 
     try {
-      const response = await askMatch(matchId, cleaned, controller.signal);
+      const response = await askMatch(
+        matchId,
+        cleaned,
+        mode,
+        controller.signal,
+      );
       if (controller.signal.aborted) {
         return;
       }
@@ -203,16 +209,6 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
         answer: response.answer,
         createdAt: new Date().toISOString(),
       };
-
-      if (response.fallback) {
-        setFallbackNotice(
-          response.quotaRetryAt
-            ? `Our free AI assistant is taking a short breather. We answered from the verified match record, and AI wording will return around ${QUOTA_TIME_FORMATTER.format(new Date(response.quotaRetryAt))}.`
-            : "Our free AI assistant is taking a short breather. We answered from the verified match record, so you can keep following the action.",
-        );
-      } else {
-        setFallbackNotice(null);
-      }
 
       setEntriesState((prev) => {
         const current = prev.matchId === matchId ? prev.items : [];
@@ -270,6 +266,13 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
       return;
     }
     void submitQuestion(trimmedQuestion);
+  };
+
+  const handleFactBased = () => {
+    if (trimmedQuestion.length === 0 || submitting) {
+      return;
+    }
+    void submitQuestion(trimmedQuestion, "facts");
   };
 
   const handleToggleVoiceInput = () => {
@@ -440,7 +443,6 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
                   setError(null);
                   setQuotaRetryAt(null);
                 }
-                setFallbackNotice(null);
               }}
               placeholder="e.g., Who hit the most boundaries?"
               aria-describedby={
@@ -555,24 +557,26 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
               <p>{error}</p>
             )}
           </div>
-          <button
-            type="button"
-            disabled={submitting || trimmedQuestion.length === 0}
-            onClick={handleRetry}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-4 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-teal-400"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {fallbackNotice && !error && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100"
-        >
-          {fallbackNotice}
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              disabled={submitting || trimmedQuestion.length === 0}
+              onClick={handleRetry}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-4 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-teal-400"
+            >
+              Retry
+            </button>
+            {quotaRetryAt && (
+              <button
+                type="button"
+                disabled={submitting || trimmedQuestion.length === 0}
+                onClick={handleFactBased}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-teal-300 bg-teal-50 px-4 text-xs font-semibold text-teal-900 transition-colors hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-300/40 dark:bg-teal-500/20 dark:text-teal-50 dark:hover:bg-teal-500/30 dark:focus-visible:outline-teal-400"
+              >
+                Fact-Based
+              </button>
+            )}
+          </div>
         </div>
       )}
 

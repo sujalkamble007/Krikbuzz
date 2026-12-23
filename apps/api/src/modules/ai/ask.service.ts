@@ -35,6 +35,7 @@ import {
 const askBodySchema = z
   .object({
     question: z.string().trim().min(1).max(300),
+    mode: z.enum(["ai", "facts"]).default("ai"),
   })
   .strict();
 
@@ -468,7 +469,10 @@ export class AskService {
 
     let intent: AskIntent;
     try {
-      intent = await this.classifier.classify(question);
+      intent =
+        parsed.data.mode === "facts"
+          ? await this.deterministicFallback.classify(question)
+          : await this.classifier.classify(question);
     } catch {
       intent = await this.deterministicFallback.classify(question);
     }
@@ -546,28 +550,16 @@ export class AskService {
       snapshot,
       this.env.matchMaxOvers,
     );
-    try {
-      return {
-        answer: await this.answerGenerator.generate({
-          question,
-          intent,
-          verifiedFacts,
-        }),
-      };
-    } catch (error) {
-      // Quota exhaustion is an expected provider condition. Return the
-      // already-verified database answer rather than blocking a fan; other
-      // provider failures remain visible as service-unavailable responses.
-      if (!isAiQuotaExhaustedError(error)) throw error;
-      const response = (error as ServiceUnavailableException).getResponse();
-      return {
-        answer: `Here’s the latest verified match update: ${verifiedFacts}`,
-        fallback: true,
-        quotaRetryAt:
-          isRecord(response) && typeof response.retryAt === "string"
-            ? response.retryAt
-            : undefined,
-      };
+    if (parsed.data.mode === "facts") {
+      return { answer: verifiedFacts };
     }
+
+    return {
+      answer: await this.answerGenerator.generate({
+        question,
+        intent,
+        verifiedFacts,
+      }),
+    };
   }
 }

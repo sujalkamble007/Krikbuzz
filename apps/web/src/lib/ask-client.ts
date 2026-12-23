@@ -2,8 +2,6 @@ export const MAX_ASK_QUESTION_LENGTH = 300;
 
 export interface AskResponseDto {
   answer: string;
-  fallback?: boolean;
-  quotaRetryAt?: string;
 }
 
 export class AskApiError extends Error {
@@ -122,6 +120,7 @@ async function parseAskError(response: Response): Promise<AskApiError> {
 export async function askMatch(
   matchId: string,
   question: string,
+  mode: "ai" | "facts" = "ai",
   signal?: AbortSignal,
 ): Promise<AskResponseDto> {
   let response: Response;
@@ -131,7 +130,7 @@ export async function askMatch(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, mode }),
       cache: "no-store",
       signal,
     });
@@ -166,10 +165,5 @@ export async function askMatch(
     );
   }
 
-  return {
-    answer: data.answer,
-    fallback: data.fallback === true,
-    quotaRetryAt:
-      typeof data.quotaRetryAt === "string" ? data.quotaRetryAt : undefined,
-  };
+  return { answer: data.answer };
 }
