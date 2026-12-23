@@ -38,7 +38,7 @@ interface BrowserSpeechRecognition {
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -76,6 +76,7 @@ function getSpeechSynthesisSupported(): boolean {
 
 export interface AskPanelProps {
   matchId: string;
+  active?: boolean;
 }
 
 interface AskTranscriptEntry {
@@ -107,12 +108,13 @@ function formatTimestamp(isoTimestamp: string): string {
   return TIME_FORMATTER.format(date);
 }
 
-export function AskPanel({ matchId }: AskPanelProps) {
+export function AskPanel({ matchId, active = true }: AskPanelProps) {
   const [question, setQuestion] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [entriesState, setEntriesState] = useState<{
     matchId: string;
     items: AskTranscriptEntry[];
@@ -137,7 +139,12 @@ export function AskPanel({ matchId }: AskPanelProps) {
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
-      recognitionRef.current?.abort();
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
+      }
       recognitionRef.current = null;
       try {
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -148,6 +155,13 @@ export function AskPanel({ matchId }: AskPanelProps) {
       }
     };
   }, [matchId]);
+
+  useEffect(() => {
+    if (!active) {
+      recognitionRef.current?.abort();
+      if (canSpeak) window.speechSynthesis.cancel();
+    }
+  }, [active, canSpeak]);
 
   const entries = entriesState.matchId === matchId ? entriesState.items : [];
   const trimmedQuestion = question.trim();
@@ -248,29 +262,43 @@ export function AskPanel({ matchId }: AskPanelProps) {
       return;
     }
 
-    setError(null);
+    setVoiceError(null);
     const recognition = new RecognitionCtor();
-    recognition.lang = "en-US";
+    recognition.lang = "en-IN";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
       const transcript =
         event.results[0]?.[0]?.transcript
           ?.trim()
           .slice(0, MAX_ASK_QUESTION_LENGTH) ?? "";
       if (transcript.length > 0) {
         setQuestion(transcript);
-        void submitQuestion(transcript);
+        setError(null);
+        inputRef.current?.focus();
+      } else {
+        setVoiceError("No speech recognized. Try again or type your question.");
       }
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
       setListening(false);
       recognitionRef.current = null;
+      if (event.error === "aborted") return;
+      setVoiceError(
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "Microphone permission is required. You can type your question."
+          : event.error === "no-speech"
+            ? "No speech recognized. Try again or type your question."
+            : "Voice input is unavailable. You can type your question.",
+      );
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
       setListening(false);
       recognitionRef.current = null;
     };
@@ -282,6 +310,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
     } catch {
       setListening(false);
       recognitionRef.current = null;
+      setVoiceError("Could not start voice input. You can type your question.");
     }
   };
 
@@ -291,6 +320,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
     }
 
     try {
+      setVoiceError(null);
       window.speechSynthesis.cancel();
       if (speakingId === entryId) {
         setSpeakingId(null);
@@ -308,6 +338,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
       window.speechSynthesis.speak(utterance);
     } catch {
       setSpeakingId(null);
+      setVoiceError("Could not read the answer aloud.");
     }
   };
 
@@ -398,7 +429,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                 disabled={submitting}
                 onClick={handleToggleVoiceInput}
                 aria-label={
-                  listening ? "Stop voice input" : "Ask with voice input"
+                  listening ? "Stop voice input" : "Dictate a question"
                 }
                 aria-pressed={listening}
                 title={listening ? "Listening… tap to stop" : "Voice question"}
@@ -456,6 +487,20 @@ export function AskPanel({ matchId }: AskPanelProps) {
           </button>
         </div>
       </form>
+
+      {listening && (
+        <p role="status" className="mt-2 text-xs text-[var(--text-secondary)]">
+          Listening… Speak your question.
+        </p>
+      )}
+      {voiceError && (
+        <p
+          role="alert"
+          className="mt-2 text-xs text-rose-700 dark:text-rose-200"
+        >
+          {voiceError}
+        </p>
+      )}
 
       {error && (
         <div

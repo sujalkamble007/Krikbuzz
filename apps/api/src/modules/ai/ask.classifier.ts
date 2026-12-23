@@ -48,6 +48,8 @@ const UNSUPPORTED_CONTEXT_PATTERNS: readonly RegExp[] = [
   /\b(football|soccer|premier\s+league|la\s+liga|champions\s+league|fifa|nba|basketball|tennis|wimbledon|nfl|baseball|mlb|hockey|nhl|rugby|golf|badminton|kabaddi|formula\s*1|f1|motogp|chess|boxing|ufc|mma|olympics)\b/i,
   // External / non-match topics
   /\b(weather|temperature|rain\s+forecast|stock|bitcoin|crypto|election|president|prime\s+minister|recipe|movie|capital\s+of|ipl\s+20\d{2}|world\s+cup\s+20\d{2})\b/i,
+  /\b(all[- ]time|career\s+(?:runs|record|average|statistics|stats)|ipl|world\s+cup|big\s+bash|champions\s+trophy|other\s+match|different\s+match|previous\s+match|another\s+match)\b/i,
+  /\bhow\s+many\s+(?:runs|wickets|sixes|fours)\s+(?:will|would)\b/i,
 ];
 
 export function isUnsupportedContext(question: string): boolean {

@@ -5,6 +5,7 @@ export const submitPredictionSchema = z
   .object({
     innings: z.number().int().min(1).max(2),
     over: z.number().int().min(1),
+    roundNo: z.number().int().positive().optional(),
     bucket: z.enum(["0-5", "6-10", "11+"]),
   })
   .strict();

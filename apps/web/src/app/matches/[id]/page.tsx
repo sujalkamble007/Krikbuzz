@@ -9,7 +9,7 @@ export default async function MatchPage({ params }: MatchPageProps) {
 
   return (
     <main id="main-content" className="mx-auto w-full max-w-6xl px-4 pb-8">
-      <MatchCentre matchId={id} />
+      <MatchCentre key={id} matchId={id} />
     </main>
   );
 }

@@ -25,6 +25,7 @@ const EXPECTED_TABLES = [
   "commentaries",
   "innings_summaries",
   "outbox_events",
+  "push_subscriptions",
 ] as const;
 
 const EXPECTED_MODEL_NAMES = [
@@ -43,6 +44,7 @@ const EXPECTED_MODEL_NAMES = [
   "Commentary",
   "InningsSummary",
   "OutboxEvent",
+  "PushSubscription",
 ] as const;
 
 const EXPECTED_DELEGATES = [
@@ -61,10 +63,11 @@ const EXPECTED_DELEGATES = [
   "commentary",
   "inningsSummary",
   "outboxEvent",
+  "pushSubscription",
 ] as const;
 
 describe("Prisma schema contract", () => {
-  it("exposes all 15 domain models on Prisma.ModelName and PrismaClient", () => {
+  it("exposes all 16 domain models on Prisma.ModelName and PrismaClient", () => {
     const modelNames = Object.values(Prisma.ModelName).sort();
     expect(modelNames).toEqual([...EXPECTED_MODEL_NAMES].sort());
 
@@ -80,7 +83,7 @@ describe("Prisma schema contract", () => {
     }
   });
 
-  it("maps all 15 Prisma models to the exact table names from DATABASE_DESIGN.md", () => {
+  it("maps all 16 Prisma models to the exact table names from DATABASE_DESIGN.md", () => {
     const dbTableNames = Prisma.dmmf.datamodel.models
       .map((model) => model.dbName ?? model.name)
       .sort();

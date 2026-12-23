@@ -12,6 +12,22 @@ import {
   type CommentaryResponseDto,
 } from "./commentary.types";
 
+const commentarySelect = {
+  ballId: true,
+  text: true,
+  source: true,
+  status: true,
+  createdAt: true,
+} as const;
+
+type StoredCommentary = {
+  ballId: string;
+  text: string;
+  source: string;
+  status: string;
+  createdAt: Date;
+};
+
 type CommentaryProvenance = {
   source: "ai" | "fallback" | "legacy";
   status: "generated" | "fallback" | "legacy";
@@ -66,95 +82,71 @@ export class CommentaryService {
       return null;
     }
 
-    const existing = await this.prisma.commentary.findUnique({
-      where: { ballId: ball.id },
-      select: {
-        ballId: true,
-        text: true,
-        source: true,
-        status: true,
-        createdAt: true,
-      },
+    const findExisting = () =>
+      this.prisma.commentary.findUnique({
+        where: { ballId: ball.id },
+        select: commentarySelect,
+      });
+    const toItem = (row: StoredCommentary): CommentaryItemDto => ({
+      seq: Number(ball.seq),
+      ballId: row.ballId,
+      text: row.text,
+      ...toProvenance(row),
+      createdAt: row.createdAt.toISOString(),
     });
-    if (existing) {
-      return {
-        seq: Number(ball.seq),
-        ballId: existing.ballId,
-        text: existing.text,
-        ...toProvenance(existing),
-        createdAt: existing.createdAt.toISOString(),
-      };
+    const existing = await findExisting();
+    if (existing && existing.source !== "fallback") {
+      return toItem(existing);
     }
 
     const generated = await this.generator.generate(input);
     const validatedText = validateCommentaryLine(generated.text);
-
-    let saved: {
-      ballId: string;
-      text: string;
-      source: string;
-      status: string;
-      createdAt: Date;
+    const data = {
+      text: validatedText,
+      source: generated.source,
+      status: generated.source === "ai" ? "generated" : "fallback",
     };
-    try {
-      saved = await this.prisma.commentary.create({
-        data: {
-          ballId: ball.id,
-          text: validatedText,
-          source: generated.source,
-          status: generated.source === "ai" ? "generated" : "fallback",
-        },
-        select: {
-          ballId: true,
-          text: true,
-          source: true,
-          status: true,
-          createdAt: true,
-        },
-      });
-    } catch (error) {
-      if (isPrismaUniqueError(error)) {
-        const duplicate = await this.prisma.commentary.findUnique({
-          where: { ballId: ball.id },
-          select: {
-            ballId: true,
-            text: true,
-            source: true,
-            status: true,
-            createdAt: true,
-          },
+    let saved: StoredCommentary | null = null;
+    let changed = false;
+    if (!existing) {
+      try {
+        saved = await this.prisma.commentary.create({
+          data: { ballId: ball.id, ...data },
+          select: commentarySelect,
         });
-        if (duplicate) {
-          return {
-            seq: Number(ball.seq),
-            ballId: duplicate.ballId,
-            text: duplicate.text,
-            ...toProvenance(duplicate),
-            createdAt: duplicate.createdAt.toISOString(),
-          };
-        }
+        changed = true;
+      } catch (error) {
+        if (!isPrismaUniqueError(error)) throw error;
       }
-      throw error;
     }
 
-    const event: CommentaryEventPayload = {
-      type: "commentary",
-      matchId: input.matchId,
-      seq: Number(ball.seq),
-      ballId: saved.ballId,
-      text: saved.text,
-      source: generated.source,
-      createdAt: saved.createdAt.toISOString(),
-    };
-    this.realtimeHub.broadcastEvent(input.matchId, { ...event });
+    if (!saved) {
+      // Only the first successful AI retry may replace a fallback. Concurrent
+      // retries and historical rows must never overwrite generated commentary.
+      if (generated.source === "ai") {
+        const update = await this.prisma.commentary.updateMany({
+          where: { ballId: ball.id, source: "fallback" },
+          data,
+        });
+        changed = update.count === 1;
+      }
+      saved = await findExisting();
+      if (!saved) throw new Error("Commentary row missing after write");
+    }
 
-    return {
-      seq: event.seq,
-      ballId: event.ballId,
-      text: event.text,
-      ...toProvenance(saved),
-      createdAt: event.createdAt,
-    };
+    if (changed) {
+      const event: CommentaryEventPayload = {
+        type: "commentary",
+        matchId: input.matchId,
+        seq: Number(ball.seq),
+        ballId: saved.ballId,
+        text: saved.text,
+        source: saved.source === "ai" ? "ai" : "fallback",
+        createdAt: saved.createdAt.toISOString(),
+      };
+      this.realtimeHub.broadcastEvent(input.matchId, { ...event });
+    }
+    return toItem(saved);
   }
 
   async getCommentaryForMatch(

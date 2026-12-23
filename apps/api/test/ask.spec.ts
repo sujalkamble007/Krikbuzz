@@ -1103,6 +1103,10 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
       "What is the football score?",
       "Who will win the next match?",
       "What is the NBA score tonight?",
+      "Who is the all-time top scorer?",
+      "What is the IPL score?",
+      "How many runs will the batter score?",
+      "Who is the top scorer in the other match?",
     ])("refuses unsupported context question: %s", async (question) => {
       const answer = await askMatch(activeChase.matchId, question);
       expect(answer.toLowerCase()).toMatch(
@@ -1238,6 +1242,28 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
       ]);
       expect(result).not.toContain(TEST_GROQ_KEY_1);
       expect(result).not.toContain(TEST_GROQ_KEY_2);
+    });
+
+    it("shares one timeout budget across all failover keys", async () => {
+      const mockFetch = jest.fn(async () => {
+        jest.setSystemTime(Date.now() + 1001);
+        return new Response("rate limited", { status: 429 });
+      });
+      jest.useFakeTimers();
+      try {
+        await expect(
+          callGroqWithFailover({
+            apiKeys: ["deadline-first", "deadline-second"],
+            model: "deadline-test-model",
+            messages: [{ role: "user", content: "Question" }],
+            timeoutMs: 1000,
+            fetchFn: mockFetch,
+          }),
+        ).rejects.toThrow("timed out");
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("throws a safe error without leaking API keys when all keys fail", async () => {

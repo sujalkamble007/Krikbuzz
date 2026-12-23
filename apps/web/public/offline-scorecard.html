@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline scorecard · Twelfthman</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #0b1821;
+        color: #f8fafc;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+      .pitch {
+        border: 1px solid #277a67;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        background:
+          repeating-linear-gradient(
+            -52deg,
+            #ffffff09 0 18px,
+            transparent 18px 36px
+          ),
+          linear-gradient(115deg, #054439, #09192a);
+      }
+      .score {
+        font-size: clamp(2.5rem, 12vw, 4.5rem);
+        font-weight: 800;
+        margin: 0.5rem 0;
+        font-variant-numeric: tabular-nums;
+      }
+      p {
+        line-height: 1.5;
+      }
+      button {
+        min-height: 44px;
+        background: #14765e;
+        color: white;
+        border: 1px solid #80c9af;
+        border-radius: 0.5rem;
+        padding: 0.6rem 1rem;
+        font: inherit;
+      }
+      button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+      }
+      .muted {
+        color: #bdcdd0;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+    <script src="/offline-scorecard.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Offline scorecard</h1>
+      <p id="status" role="status">Loading saved match…</p>
+      <section
+        id="scorecard"
+        class="pitch"
+        aria-label="Last saved score"
+        hidden
+      >
+        <p id="match-label"></p>
+        <p id="score" class="score"></p>
+        <p id="overs"></p>
+        <p id="sync-time" class="muted"></p>
+      </section>
+      <p><button id="retry" type="button">Reconnect</button></p>
+      <p class="muted">Live features resume when a connection is available.</p>
+    </main>
+  </body>
+</html>

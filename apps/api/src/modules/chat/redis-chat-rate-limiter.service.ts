@@ -48,12 +48,10 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
   private readonly limit = CHAT_RATE_LIMIT_MAX_MESSAGES;
 
   constructor(@Inject(APP_ENV) env: AppEnvironment) {
-    const urls =
-      env.redisUrls && env.redisUrls.length > 0
-        ? env.redisUrls
-        : [env.redisUrl];
+    // Independent Redis providers do not share the sliding-window counters.
+    // Keep all chat writers on the same authoritative store.
     this.pool = new RedisFailoverPool(
-      urls,
+      [env.redisUrl],
       new RedisCommandBudget(env.redisDailyCommandLimit),
     );
   }

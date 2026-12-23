@@ -6,9 +6,7 @@ import {
   type OnModuleInit,
 } from "@nestjs/common";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
-import { CommentaryQueueService, toCommentaryInput } from "../ai";
-import { PredictionsService } from "../predictions";
-import { RealtimeHubService } from "../realtime";
+import { MatchOutboxService } from "./match-outbox.service";
 import { MatchesService } from "./matches.service";
 
 @Injectable()
@@ -20,9 +18,7 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnvironment,
     private readonly matches: MatchesService,
-    private readonly realtimeHub: RealtimeHubService,
-    private readonly predictions: PredictionsService,
-    private readonly commentaryQueue: CommentaryQueueService,
+    private readonly outbox: MatchOutboxService,
   ) {}
 
   onModuleInit(): void {
@@ -55,42 +51,25 @@ export class MatchSimulatorService implements OnModuleInit, OnModuleDestroy {
     if (this.stopped) {
       return;
     }
+    let nextDueAt = Date.now() + this.env.simulatorIntervalMs;
     try {
       const result = await this.matches.advanceDelivery("demo", {
         enforceDueSlot: true,
       });
       if (result.advanced) {
-        this.realtimeHub.broadcastBall("demo", result.ball);
-        void this.commentaryQueue.enqueueBall(toCommentaryInput(result.ball));
-
-        if (result.closedOverId !== null) {
-          try {
-            const settled = await this.predictions.settleOver(
-              result.closedOverId,
-            );
-            if (settled.settled) {
-              const leaderboard = await this.predictions.getLeaderboard(
-                "demo",
-                String(settled.roundNo),
-              );
-              this.realtimeHub.broadcastEvent("demo", {
-                type: "leaderboard",
-                matchId: "demo",
-                roundNo: settled.roundNo,
-                entries: leaderboard.entries,
-              });
-            }
-          } catch {
-            this.logger.warn(
-              `Over settlement failed for ${result.closedOverId}`,
-            );
-          }
-        }
+        nextDueAt =
+          new Date(result.ball.createdAt).getTime() +
+          this.env.simulatorIntervalMs;
+        this.outbox.onBallCommitted(result.ball);
+      } else {
+        nextDueAt = result.nextDueAt.getTime();
       }
     } catch {
       this.logger.warn("Simulator tick failed for demo");
+      nextDueAt = Date.now() + this.env.simulatorIntervalMs;
     } finally {
-      this.scheduleNext(this.env.simulatorIntervalMs);
+      // Use the persisted due time; database round-trips must not accumulate in the interval.
+      this.scheduleNext(Math.max(1, nextDueAt - Date.now()));
     }
   }
 }

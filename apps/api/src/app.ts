@@ -63,12 +63,15 @@ import {
   MatchesController,
   MatchesService,
   MatchSimulatorService,
+  MatchOutboxService,
 } from "./modules/matches";
 import {
   PredictionsController,
   PredictionsService,
 } from "./modules/predictions";
 import { RealtimeHubService, RedisPubSubBusService } from "./modules/realtime";
+import { PushController } from "./modules/push/push.controller";
+import { PushService } from "./modules/push/push.service";
 
 export interface ApplicationOverrides {
   prisma?: PrismaClient;
@@ -208,6 +211,12 @@ class AppModule {
               "*.sportmonksApiToken",
               "SPORTMONKS_API_TOKEN",
               "*.SPORTMONKS_API_TOKEN",
+              "vapidPrivateKey",
+              "*.vapidPrivateKey",
+              "VAPID_PRIVATE_KEY",
+              "*.VAPID_PRIVATE_KEY",
+              "*.endpoint",
+              "*.auth",
             ],
             serializers: {
               req: (req) => ({
@@ -229,6 +238,7 @@ class AppModule {
         CommentaryController,
         InningsSummaryController,
         AskController,
+        PushController,
       ],
       providers: [
         { provide: APP_ENV, useValue: env },
@@ -261,7 +271,9 @@ class AppModule {
           inject: [PRISMA_CLIENT],
         },
         AskService,
+        PushService,
         MatchSimulatorService,
+        MatchOutboxService,
       ],
     };
   }
@@ -302,7 +314,7 @@ export async function createApplication(
   app.setGlobalPrefix("api");
   app.enableCors({
     origin: env.origins,
-    methods: ["GET", "POST", "OPTIONS"],
+    methods: ["GET", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   });
   app.useGlobalFilters(new SafeExceptionFilter());

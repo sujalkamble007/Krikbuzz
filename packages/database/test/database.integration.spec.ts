@@ -29,6 +29,7 @@ const EXPECTED_TABLES = [
   "commentaries",
   "innings_summaries",
   "outbox_events",
+  "push_subscriptions",
 ] as const;
 
 interface TrackedFixtures {
@@ -296,7 +297,7 @@ describe("Database schema and constraint integration", () => {
     await prisma.$disconnect();
   });
 
-  it("contains all 15 domain tables in information_schema.tables", async () => {
+  it("contains all 16 domain tables in information_schema.tables", async () => {
     const rows = await prisma.$queryRaw<Array<{ table_name: string }>>`
       SELECT table_name
       FROM information_schema.tables

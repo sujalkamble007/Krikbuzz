@@ -155,9 +155,22 @@ export async function saveScorecardSnapshot(
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
-      const putRequest = store.put(validated);
-
-      putRequest.onerror = () => finish(false);
+      // Serialize comparison and write so a slower tab cannot overwrite a
+      // newer scorecard with an older sequence.
+      const currentRequest = store.get(validated.matchId);
+      currentRequest.onsuccess = () => {
+        const current = validateScorecardSnapshot(currentRequest.result);
+        if (
+          current &&
+          (current.lastSeq > validated.lastSeq ||
+            (current.lastSeq === validated.lastSeq &&
+              Date.parse(current.syncedAt) > Date.parse(validated.syncedAt)))
+        )
+          return;
+        const putRequest = store.put(validated);
+        putRequest.onerror = () => finish(false);
+      };
+      currentRequest.onerror = () => finish(false);
       tx.oncomplete = () => finish(true);
       tx.onerror = () => finish(false);
       tx.onabort = () => finish(false);

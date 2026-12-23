@@ -1,5 +1,13 @@
 import type { DeliveryInput, ExtraType } from "@krikbuzz/cricket-engine";
 
+export const MATCH_OUTBOX_DESTINATIONS = {
+  realtime: "realtime.v2",
+  commentary: "commentary.v2",
+  settlement: "settlement.v2",
+  innings: "innings-summary.v2",
+  wicket: "wicket.v2",
+} as const;
+
 export interface BallEventScore {
   runs: number;
   wickets: number;
@@ -71,6 +79,7 @@ export type AdvanceResult =
   | {
       advanced: false;
       reason: "not_due";
+      nextDueAt: Date;
     }
   | {
       advanced: true;

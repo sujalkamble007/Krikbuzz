@@ -414,10 +414,19 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       const outboxResult = await pool.query<OutboxRow>(
         `SELECT event_type, destination, payload
          FROM outbox_events
-         WHERE match_id = $1 AND event_type = 'ball' AND destination = 'realtime'`,
+         WHERE match_id = $1 AND event_type = 'ball' AND destination = 'realtime.v2'`,
         [mainMatch.matchId],
       );
       expect(outboxResult.rows).toHaveLength(1);
+      const commentaryRows = await pool.query<OutboxRow>(
+        `SELECT event_type, destination, payload FROM outbox_events
+         WHERE match_id = $1 AND destination = 'commentary.v2'`,
+        [mainMatch.matchId],
+      );
+      expect(commentaryRows.rows).toHaveLength(1);
+      expect(commentaryRows.rows[0]?.payload).toEqual(
+        outboxResult.rows[0]?.payload,
+      );
     });
   });
 
@@ -545,6 +554,28 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
   });
 
   describe("Competing scheduler concurrency", () => {
+    it("keeps the persisted over limit through both innings after configuration changes", async () => {
+      const fixture = await seedSyntheticMatch(pool);
+      createdMatches.push(fixture);
+      const simulator = app.get(MatchesService);
+      for (let ball = 0; ball < 6; ball += 1) {
+        const outcome = await simulator.advanceDelivery(fixture.matchId, {
+          maxOvers: ball === 0 ? 1 : 20,
+          delivery: { batRuns: 1, extraRuns: 0, isWicket: false },
+        });
+        expect(outcome.advanced).toBe(true);
+      }
+      const { matches } = await simulator.listMatches();
+      const current = matches.find((match) => match.id === fixture.matchId);
+      expect(current?.maxOvers).toBe(1);
+      expect(current?.predictionEligibility).toEqual({
+        roundNo: 1,
+        innings: 2,
+        over: 1,
+        open: true,
+      });
+    });
+
     it("allows exactly one concurrent tick to advance when enforceDueSlot is true", async () => {
       await pool.query(
         `UPDATE matches

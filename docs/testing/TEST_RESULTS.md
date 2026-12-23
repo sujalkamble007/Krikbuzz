@@ -1,5 +1,23 @@
 # Test results
 
+## Phase 19 remediation & bonus verification · 23 December 2026
+
+| Check / suite | Status | Verified result |
+|---|---|---|
+| `pnpm format:check` | **Verified** | Exit 0 — all matched files Prettier-formatted (formatted `realtime-hub.service.ts`) |
+| `pnpm lint` | **Verified** | Exit 0 — `4/4` packages pass |
+| `pnpm typecheck` | **Verified** | Exit 0 — `6/6` tasks pass |
+| `pnpm --filter @krikbuzz/database db:migrate` | **Verified** | `4` migrations present, no pending migrations (includes `push_subscriptions` and `outbox_destination_index`) |
+| `@krikbuzz/cricket-engine` tests | **Verified** | `2/2` suites, **`128/128`** tests (100% stmt/fn/line, 96.81% branch) |
+| `@krikbuzz/database` tests | **Verified** | `2/2` suites, **`26/26`** live PostgreSQL 17 integration/concurrency tests |
+| `@krikbuzz/web` tests (`node --test apps/web/test/*.test.mjs`) | **Verified** | **`19/19`** tests (commentary upgrades, match display, offline scorecard, SW v3, WS recovery watchdog) |
+| `@krikbuzz/api` tests | **Verified** | `19/19` suites, **`221/221`** tests (incl. `push.spec.ts`, `outbox-relay.spec.ts`, `match-simulator.spec.ts`, `chat-provider-failure.spec.ts`, `redis-failover.spec.ts`, `distributed-realtime.spec.ts`) |
+| Local 50-client × 100-delivery WS load (`realtime.spec.ts`) | **Verified** | `receipts=5000 p50=63ms p95=76ms max=86ms` (`0` missing/dup/reordered) |
+| `@krikbuzz/api` production build | **Verified** | Exit 0 — `tsc -p tsconfig.build.json` |
+| `@krikbuzz/web` production build | **Verified** | Exit 0 — Next.js 16.5.3 Turbopack (`5/5` static pages, clean `.next`) |
+
+**External / deployed checks still pending:** Confirm `OPENROUTER_API_KEY` and optional `VAPID_*` credentials on Fly.io, re-run live stakeholder acceptance after deployment, and verify 512 MB Fly VM memory headroom before enabling `API_DUAL_PROCESS=true`.
+
 ## Phase 19 chat failure increment · 23 December 2026
 
 Regression test `apps/api/test/chat-provider-failure.spec.ts` failed in its first two moderation cases against the previous implementation, which allowed ordinary messages after provider errors. After the fix, all three new cases pass, including an unavailable shared Redis counter. Full local `pnpm test` passed with 193 API, 128 cricket engine and 26 database tests. The initial sandbox run could not reach PostgreSQL, and the authorized local-service run passed. `pnpm lint`, `pnpm typecheck` and the API production build passed. Live provider calls, chat in two processes and deployed HTTP 503 behavior have not yet been checked.

@@ -19,7 +19,6 @@ import {
   type Prisma,
   type PrismaClient,
   matchRepository,
-  outboxRepository,
   parseSeqCursor,
   runInTransaction,
   safeSeqToNumber,
@@ -27,6 +26,7 @@ import {
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { PRISMA_CLIENT } from "../auth";
 import { generateDeliveryInput } from "./delivery-generator";
+import { MATCH_OUTBOX_DESTINATIONS } from "./matches.types";
 import type {
   AdvanceOptions,
   AdvanceResult,
@@ -263,6 +263,7 @@ export class MatchesService {
   async getBallsSince(
     matchId: string,
     sinceRaw?: string,
+    limit?: number,
   ): Promise<{ balls: BallEventPayload[] }> {
     let sinceSeq: bigint;
     try {
@@ -283,6 +284,7 @@ export class MatchesService {
         seq: { gt: sinceSeq },
       },
       orderBy: { seq: "asc" },
+      take: limit,
       include: {
         over: {
           select: {
@@ -343,7 +345,11 @@ export class MatchesService {
         match.nextDueAt !== null &&
         match.nextDueAt.getTime() > now.getTime()
       ) {
-        return { advanced: false, reason: "not_due" } as const;
+        return {
+          advanced: false,
+          reason: "not_due",
+          nextDueAt: match.nextDueAt,
+        } as const;
       }
 
       // Load active round, or initialize round 1 if none exists.
@@ -538,7 +544,9 @@ export class MatchesService {
           battingPlayerIds,
         );
         const secondInningsState = startSecondInnings(nextState, {
-          maxOvers,
+          // The format belongs to the active round. Future rounds can use the
+          // latest setting, but both innings in this round share the same limit.
+          maxOvers: nextState.maxOvers,
           ...secondInningsStarters,
         });
         const secondInnings = await tx.innings.create({
@@ -635,13 +643,47 @@ export class MatchesService {
         createdAt: now,
       });
 
-      await outboxRepository.enqueue(tx, {
+      const outboxBase = {
         matchId,
         eventId: `ball:${matchId}:${nextSeq.toString()}`,
         eventType: "ball",
-        destination: "realtime",
-        payload: toJsonValue(ball),
         nextAttemptAt: now,
+      };
+      const outboxRows: Prisma.OutboxEventCreateManyInput[] = [
+        {
+          ...outboxBase,
+          destination: MATCH_OUTBOX_DESTINATIONS.realtime,
+          payload: toJsonValue(ball),
+        },
+        {
+          ...outboxBase,
+          destination: MATCH_OUTBOX_DESTINATIONS.commentary,
+          payload: toJsonValue(ball),
+        },
+      ];
+      if (shouldCloseOver) {
+        outboxRows.push({
+          ...outboxBase,
+          destination: MATCH_OUTBOX_DESTINATIONS.settlement,
+          payload: toJsonValue({ overId: over.id }),
+        });
+      }
+      if (applied.inningsCompleted) {
+        outboxRows.push({
+          ...outboxBase,
+          destination: MATCH_OUTBOX_DESTINATIONS.innings,
+          payload: toJsonValue({ inningsId: innings.id }),
+        });
+      }
+      if (ball.isWicket) {
+        outboxRows.push({
+          ...outboxBase,
+          destination: MATCH_OUTBOX_DESTINATIONS.wicket,
+          payload: toJsonValue(ball),
+        });
+      }
+      await tx.outboxEvent.createMany({
+        data: outboxRows,
       });
 
       return {

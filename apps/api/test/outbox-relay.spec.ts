@@ -9,6 +9,7 @@ import type {
   ReleaseOutboxInput,
 } from "@krikbuzz/database";
 import { OutboxRelayService } from "../src/modules/realtime/outbox-relay.service";
+import { pubSubEnvelopeSchema } from "../src/modules/realtime/redis-pubsub-bus.service";
 
 class InMemoryOutboxRepository implements OutboxRepository {
   readonly rows = new Map<string, OutboxEvent>();
@@ -67,6 +68,8 @@ class InMemoryOutboxRepository implements OutboxRepository {
       .filter(
         (row) =>
           row.publishedAt === null &&
+          (input.destinations === undefined ||
+            input.destinations.includes(row.destination)) &&
           row.nextAttemptAt <= now &&
           (row.claimExpiresAt === null || row.claimExpiresAt <= now),
       )
@@ -198,6 +201,27 @@ describe("OutboxRelayService", () => {
     expect(stored?.publishedAt).toEqual(now);
     expect(stored?.claimToken).toBeNull();
     expect(stored?.claimExpiresAt).toBeNull();
+  });
+
+  it("claims only the configured destination and preserves historical and other worker rows", async () => {
+    const repo = new InMemoryOutboxRepository();
+    repo.seed(makeEvent({ id: "legacy", destination: "realtime" }));
+    repo.seed(makeEvent({ id: "ai", destination: "commentary.v2" }));
+    repo.seed(makeEvent({ id: "live", destination: "realtime.v2" }));
+    const relay = new OutboxRelayService({
+      prisma: createMockPrisma(),
+      outboxRepository: repo,
+      activatedAt,
+      destinations: ["realtime.v2"],
+      logger: {},
+    });
+    const handler = jest.fn(async () => undefined);
+    relay.registerHandler("realtime.v2", handler);
+    expect((await relay.drainOnce(now)).published).toBe(1);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(repo.rows.get("live")?.publishedAt).toEqual(now);
+    expect(repo.rows.get("legacy")?.attemptCount).toBe(0);
+    expect(repo.rows.get("ai")?.attemptCount).toBe(0);
   });
 
   it("skips historical rows before activatedAt without calling handler or setting publishedAt", async () => {
@@ -381,5 +405,43 @@ describe("OutboxRelayService", () => {
     relay.stop();
     jest.advanceTimersByTime(5_000);
     expect(repo.claimCount).toBe(1);
+  });
+});
+
+describe("Innings summary relay event", () => {
+  it("accepts a grounded three-highlight AI summary in its own match room", () => {
+    const envelope = {
+      instanceId: "instance-a",
+      kind: "event",
+      matchId: "demo",
+      payload: {
+        type: "summary",
+        matchId: "demo",
+        summary: {
+          inningsId: "completed-innings",
+          roundNo: 1,
+          inningsNo: 1,
+          teamName: "India",
+          teamShortName: "IND",
+          summary: "India scored 25 runs.",
+          highlights: ["25 runs", "1 wicket", "5 overs"],
+          createdAt: "2026-12-23T06:01:00.000Z",
+          source: "ai",
+        },
+      },
+    };
+    expect(pubSubEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    expect(
+      pubSubEnvelopeSchema.safeParse({ ...envelope, matchId: "other" }).success,
+    ).toBe(false);
+    expect(
+      pubSubEnvelopeSchema.safeParse({
+        ...envelope,
+        payload: {
+          ...envelope.payload,
+          summary: { ...envelope.payload.summary, highlights: ["one"] },
+        },
+      }).success,
+    ).toBe(false);
   });
 });

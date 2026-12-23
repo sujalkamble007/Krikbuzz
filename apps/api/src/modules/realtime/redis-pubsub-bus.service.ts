@@ -19,7 +19,7 @@ const ballEventScoreSchema = z.object({
   runRate: z.number().nullable(),
 });
 
-const ballEventPayloadSchema = z.object({
+export const ballEventPayloadSchema = z.object({
   type: z.literal("ball"),
   seq: z.number().int().positive().safe(),
   matchId: z.string().min(1),
@@ -37,11 +37,34 @@ const ballEventPayloadSchema = z.object({
   createdAt: z.string(),
 });
 
+const summaryEventSchema = z.object({
+  type: z.literal("summary"),
+  matchId: z.string().min(1),
+  summary: z.object({
+    inningsId: z.string().min(1),
+    roundNo: z.number().int().positive(),
+    inningsNo: z.number().int().positive(),
+    teamName: z.string().min(1),
+    teamShortName: z.string().min(1),
+    summary: z.string().min(1),
+    highlights: z.array(z.string().min(1)).length(3),
+    createdAt: z.string().datetime(),
+    source: z.literal("ai"),
+  }),
+});
+
 const genericEventPayloadSchema = z
   .object({
     type: z.string().min(1),
   })
-  .passthrough();
+  .passthrough()
+  .refine(
+    (event) =>
+      event.type !== "summary" || summaryEventSchema.safeParse(event).success,
+    {
+      message: "Invalid innings summary event",
+    },
+  );
 
 export const pubSubEnvelopeSchema = z
   .discriminatedUnion("kind", [
@@ -60,7 +83,16 @@ export const pubSubEnvelopeSchema = z
   ])
   .refine((env) => env.kind !== "ball" || env.matchId === env.payload.matchId, {
     message: "Ball matchId mismatch",
-  });
+  })
+  .refine(
+    (env) =>
+      env.kind !== "event" ||
+      env.payload.type !== "summary" ||
+      env.matchId === env.payload.matchId,
+    {
+      message: "Summary matchId mismatch",
+    },
+  );
 
 export type PubSubEnvelope =
   | {
@@ -206,25 +238,36 @@ export class RedisPubSubBusService implements OnModuleDestroy {
     }
   }
 
-  async publishBall(matchId: string, payload: BallEventPayload): Promise<void> {
-    await this.publishEnvelope({
-      instanceId: this.instanceId,
-      kind: "ball",
-      matchId,
-      payload,
-    });
+  async publishBall(
+    matchId: string,
+    payload: BallEventPayload,
+    reliable = false,
+  ): Promise<void> {
+    await this.publishEnvelope(
+      {
+        instanceId: this.instanceId,
+        kind: "ball",
+        matchId,
+        payload,
+      },
+      reliable,
+    );
   }
 
   async publishEvent(
     matchId: string,
     payload: { type: string; [key: string]: unknown },
+    reliable = false,
   ): Promise<void> {
-    await this.publishEnvelope({
-      instanceId: this.instanceId,
-      kind: "event",
-      matchId,
-      payload,
-    });
+    await this.publishEnvelope(
+      {
+        instanceId: this.instanceId,
+        kind: "event",
+        matchId,
+        payload,
+      },
+      reliable,
+    );
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -245,7 +288,10 @@ export class RedisPubSubBusService implements OnModuleDestroy {
     ]);
   }
 
-  private async publishEnvelope(envelope: PubSubEnvelope): Promise<void> {
+  private async publishEnvelope(
+    envelope: PubSubEnvelope,
+    reliable = false,
+  ): Promise<void> {
     if (!this.enabled || this.destroyed) {
       return;
     }
@@ -262,6 +308,7 @@ export class RedisPubSubBusService implements OnModuleDestroy {
       this.logger.warn(
         "Redis Pub/Sub publish failed; local delivery unaffected",
       );
+      if (reliable) throw new Error("Redis event publication unavailable");
     }
   }
 

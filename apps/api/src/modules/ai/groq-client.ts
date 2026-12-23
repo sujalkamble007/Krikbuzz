@@ -101,6 +101,7 @@ export async function callGroqWithFailover(
 
   const fetchImpl = options.fetchFn ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_GROQ_TIMEOUT_MS;
+  const deadlineMs = Date.now() + timeoutMs;
   const payload: Record<string, unknown> = {
     model: options.model,
     temperature: options.temperature ?? 0,
@@ -122,8 +123,10 @@ export async function callGroqWithFailover(
   for (let index = 0; index < orderedKeys.length; index += 1) {
     const apiKey = orderedKeys[index];
     const hasNextKey = index < orderedKeys.length - 1;
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) throw new Error("Groq request timed out");
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), remainingMs);
 
     try {
       const response = await fetchImpl(

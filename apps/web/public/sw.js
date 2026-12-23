@@ -1,5 +1,11 @@
-const CACHE_NAME = "twelfthman-shell-v3";
-const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "twelfthman-shell-v4";
+const SHELL_ASSETS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/offline-scorecard.html",
+  "/offline-scorecard.js",
+];
 const DEFAULT_PUSH_TITLE = "Twelfthman Live";
 const DEFAULT_PUSH_BODY = "Match update available";
 const DEFAULT_PUSH_URL = "/matches/demo";
@@ -87,9 +93,18 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() =>
-          caches.match("/").then((cached) => cached || Response.error()),
-        ),
+        .catch(() => {
+          const fallback = /^\/matches\/[^/]+\/?$/.test(url.pathname)
+            ? "/offline-scorecard.html"
+            : url.pathname === "/"
+              ? "/"
+              : null;
+          return fallback
+            ? caches
+                .match(fallback)
+                .then((cached) => cached || Response.error())
+            : Response.error();
+        }),
     );
     return;
   }
@@ -135,11 +150,19 @@ self.addEventListener("push", (event) => {
       ? payload.body.trim()
       : DEFAULT_PUSH_BODY;
   const url = resolveSafeRelativeUrl(payload ? payload.url : null);
+  const tag =
+    payload &&
+    typeof payload.tag === "string" &&
+    /^wicket-[1-9]\d{0,15}$/.test(payload.tag) &&
+    Number.isSafeInteger(Number(payload.tag.slice(7)))
+      ? payload.tag
+      : undefined;
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: "/icon.svg",
+      tag,
       data: { url },
     }),
   );

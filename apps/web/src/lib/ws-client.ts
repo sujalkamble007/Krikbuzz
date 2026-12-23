@@ -1,5 +1,5 @@
 export type MatchSocketState =
-  "connecting" | "connected" | "reconnecting" | "closed";
+  "connecting" | "catching_up" | "connected" | "reconnecting" | "closed";
 
 export interface BallMessage {
   type: "ball";
@@ -15,6 +15,7 @@ export interface MatchSocketOptions {
   fetchHistory?: (since: number) => Promise<BallMessage[]>;
   applyBalls?: (balls: BallMessage[], isReplay: boolean) => boolean;
   stallMs?: number;
+  ballStallMs?: number;
   onMessage?: (message: Record<string, unknown>) => void;
   onStateChange?: (state: MatchSocketState) => void;
   onGap?: (expectedSeq: number, receivedSeq: number) => void;
@@ -102,6 +103,7 @@ export function createMatchSocketClient(
     fetchHistory,
     applyBalls,
     stallMs,
+    ballStallMs,
     onMessage,
     onStateChange,
     onGap,
@@ -118,6 +120,7 @@ export function createMatchSocketClient(
   let socket: WebSocket | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  let ballStallTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectAttempt = 0;
   let connectionGeneration = 0;
   let closed = false;
@@ -156,8 +159,32 @@ export function createMatchSocketClient(
     }, stallMs);
   };
 
+  const clearBallStallTimer = () => {
+    if (ballStallTimer !== undefined) {
+      globalThis.clearTimeout(ballStallTimer);
+      ballStallTimer = undefined;
+    }
+  };
+
+  const armBallStallTimer = () => {
+    if (
+      !ballStallMs ||
+      !Number.isFinite(ballStallMs) ||
+      ballStallMs <= 0 ||
+      closed
+    )
+      return;
+    clearBallStallTimer();
+    ballStallTimer = globalThis.setTimeout(() => {
+      ballStallTimer = undefined;
+      detachAndCloseSocket("Delivery feed stalled");
+      scheduleReconnect();
+    }, ballStallMs);
+  };
+
   const detachAndCloseSocket = (reason: string) => {
     clearStallTimer();
+    clearBallStallTimer();
     if (!socket) return;
     const current = socket;
     socket = undefined;
@@ -229,6 +256,7 @@ export function createMatchSocketClient(
     }
 
     socket = currentSocket;
+    armStallTimer();
 
     currentSocket.onopen = () => {
       if (
@@ -240,6 +268,7 @@ export function createMatchSocketClient(
       }
       setState("connected");
       armStallTimer();
+      armBallStallTimer();
     };
 
     currentSocket.onmessage = (event) => {
@@ -289,6 +318,7 @@ export function createMatchSocketClient(
           }
         }
         lastSeq = payload.seq;
+        armBallStallTimer();
         onBall?.(payload);
         return;
       }
@@ -317,6 +347,7 @@ export function createMatchSocketClient(
         return;
       }
       clearStallTimer();
+      clearBallStallTimer();
       socket = undefined;
       scheduleReconnect();
     };
@@ -337,6 +368,7 @@ export function createMatchSocketClient(
       return;
     }
 
+    setState("catching_up");
     const since = lastSeq;
     void fetchHistory(since)
       .then((history) => {

@@ -1,4 +1,4 @@
-import type { OutboxEvent, Prisma } from "@prisma/client";
+import { Prisma, type OutboxEvent } from "@prisma/client";
 import type {
   ClaimOutboxBatchInput,
   DbClient,
@@ -79,12 +79,17 @@ export class PrismaOutboxRepository implements OutboxRepository {
 
     const now = input.now ?? new Date();
     const leaseExpiresAt = new Date(now.getTime() + input.leaseDurationMs);
+    if (input.destinations?.length === 0) return [];
+    const destinationFilter = input.destinations
+      ? Prisma.sql`AND destination IN (${Prisma.join(input.destinations)})`
+      : Prisma.empty;
 
     const rows = await tx.$queryRaw<RawOutboxEventRow[]>`
       WITH due AS (
         SELECT id
         FROM outbox_events
         WHERE published_at IS NULL
+          ${destinationFilter}
           AND next_attempt_at <= ${now}
           AND (claim_expires_at IS NULL OR claim_expires_at <= ${now})
         ORDER BY next_attempt_at ASC, id ASC

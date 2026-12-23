@@ -499,6 +499,55 @@ describe("Phase 6 Real-Time WebSocket Infrastructure", () => {
     }
   }, 15_000);
 
+  it("pages long socket history before queued live balls without duplicates", async () => {
+    const history = Array.from({ length: 300 }, (_, i) =>
+      makeSyntheticBall(cleanupMatch.matchId, i + 1),
+    );
+    const read = jest
+      .spyOn(matchesService, "getBallsSince")
+      .mockImplementation(async (_id, since, limit) => {
+        if (since === "0") {
+          hub.broadcastBall(
+            cleanupMatch.matchId,
+            makeSyntheticBall(cleanupMatch.matchId, 301),
+          );
+        }
+        return {
+          balls: history
+            .filter((ball) => ball.seq > Number(since ?? "0"))
+            .slice(0, limit),
+        };
+      });
+    const received: number[] = [];
+    const socket = new WebSocket(
+      `${wsBaseUrl}/ws?matchId=${cleanupMatch.matchId}&since=0`,
+      { origin: "http://localhost:3000" },
+    );
+    socket.on("message", (raw) => {
+      const frame = JSON.parse(raw.toString()) as BallEventPayload;
+      if (frame.type === "ball") received.push(frame.seq);
+    });
+    try {
+      await waitForOpen(socket);
+      await waitForCondition(
+        () => received.includes(301),
+        5000,
+        "all history pages and live ball",
+      );
+      expect(received).toEqual(Array.from({ length: 301 }, (_, i) => i + 1));
+      expect(read.mock.calls.map(([, since, limit]) => [since, limit])).toEqual(
+        [
+          ["0", 128],
+          ["128", 128],
+          ["256", 128],
+        ],
+      );
+    } finally {
+      read.mockRestore();
+      await closeSocket(socket);
+    }
+  });
+
   it("removes disconnected clients and cleans up empty room entries", async () => {
     const CLIENT_COUNT = 5;
     const sockets: WebSocket[] = [];

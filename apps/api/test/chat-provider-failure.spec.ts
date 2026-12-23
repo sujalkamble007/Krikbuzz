@@ -64,4 +64,30 @@ describe("chat moderation provider failure", () => {
       execute.mockRestore();
     }
   });
+
+  it("does not switch chat counters to an independent fallback Redis", async () => {
+    const constructor = jest.spyOn(RedisFailoverPool.prototype, "execute");
+    constructor.mockImplementation(async function (this: RedisFailoverPool) {
+      const urls = Reflect.get(this, "urls") as string[];
+      expect(urls).toEqual(["redis://localhost:6379"]);
+      return [1, 0] as never;
+    });
+    const env = parseEnvironment({
+      DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+      REDIS_URL: "redis://localhost:6379",
+      REDIS_FALLBACK_URL: "redis://localhost:6380",
+      CORS_ORIGINS: "http://localhost:3000",
+      JWT_SECRET: "test_only_jwt_secret_for_jest_suites_1234567890",
+    });
+    const limiter = new RedisChatRateLimiter(env);
+    try {
+      await expect(limiter.consume("fan-1")).resolves.toEqual({
+        allowed: true,
+        retryAfterMs: 0,
+      });
+    } finally {
+      await limiter.onModuleDestroy();
+      constructor.mockRestore();
+    }
+  });
 });

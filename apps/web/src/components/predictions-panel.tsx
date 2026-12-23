@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { BallEventPayload, MatchSummaryDto } from "../lib/matches-client";
+import { getTargetNextOver, type TargetOver } from "../lib/match-display";
 import { playCricketSound } from "../lib/cricket-fx";
 import { emitCommentaryTagline } from "./commentary-toast";
 import {
@@ -17,6 +18,7 @@ export interface PredictionsPanelProps {
   matchId: string;
   match: MatchSummaryDto;
   latestBall: BallEventPayload | null;
+  available: boolean;
 }
 
 const BUCKET_DESCRIPTIONS: Record<PredictionBucket, string> = {
@@ -24,80 +26,6 @@ const BUCKET_DESCRIPTIONS: Record<PredictionBucket, string> = {
   "6-10": "Steady scoring",
   "11+": "Big over",
 };
-
-const DEFAULT_MAX_OVERS = 20;
-
-interface TargetOver {
-  innings: number;
-  over: number;
-  roundNo: number | null;
-  open: boolean;
-}
-
-function getTargetNextOver(
-  match: MatchSummaryDto,
-  latestBall: BallEventPayload | null,
-): TargetOver {
-  const maxOvers =
-    typeof match.maxOvers === "number" && match.maxOvers >= 1
-      ? match.maxOvers
-      : DEFAULT_MAX_OVERS;
-  const eligibility = match.predictionEligibility ?? null;
-
-  if (latestBall) {
-    // Prefer authoritative server eligibility when it is at or ahead of the
-    // latest streamed ball.
-    if (
-      eligibility !== null &&
-      (eligibility.roundNo > latestBall.roundNo ||
-        (eligibility.roundNo === latestBall.roundNo &&
-          eligibility.innings > latestBall.innings) ||
-        (eligibility.roundNo === latestBall.roundNo &&
-          eligibility.innings === latestBall.innings &&
-          eligibility.over >= latestBall.over + 1))
-    ) {
-      return {
-        innings: eligibility.innings,
-        over: Math.min(eligibility.over, maxOvers),
-        roundNo: eligibility.roundNo,
-        open: eligibility.open && eligibility.over <= maxOvers,
-      };
-    }
-
-    const nextOver = latestBall.over + 1;
-    if (nextOver > maxOvers) {
-      return {
-        innings: latestBall.innings,
-        over: maxOvers,
-        roundNo: latestBall.roundNo,
-        open: false,
-      };
-    }
-
-    return {
-      innings: latestBall.innings,
-      over: nextOver,
-      roundNo: latestBall.roundNo,
-      open: true,
-    };
-  }
-
-  if (eligibility !== null) {
-    return {
-      innings: eligibility.innings,
-      over: Math.min(eligibility.over, maxOvers),
-      roundNo: eligibility.roundNo,
-      open: eligibility.open && eligibility.over <= maxOvers,
-    };
-  }
-
-  return {
-    innings: match.innings?.inningsNo ?? 1,
-    over: 1,
-    roundNo: match.roundNo,
-    open: true,
-  };
-}
 
 function buildSubmissionKey(matchId: string, target: TargetOver): string {
   return `${matchId}:${target.roundNo ?? 0}:${target.innings}:${target.over}`;
@@ -107,11 +35,13 @@ export function PredictionsPanel({
   matchId,
   match,
   latestBall,
+  available,
 }: PredictionsPanelProps) {
   const { user, token, loading: authLoading } = useAuth();
-  const [selectedBucket, setSelectedBucket] = useState<PredictionBucket | null>(
-    null,
-  );
+  const [selection, setSelection] = useState<{
+    key: string;
+    bucket: PredictionBucket;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -120,11 +50,14 @@ export function PredictionsPanel({
   >({});
 
   const target = getTargetNextOver(match, latestBall);
-  const submissionKey = buildSubmissionKey(matchId, target);
+  const submissionKey = `${user?.id ?? "guest"}:${buildSubmissionKey(matchId, target)}`;
+  const selectedBucket =
+    selection?.key === submissionKey ? selection.bucket : null;
   const submittedBucket = submittedByKey[submissionKey] ?? null;
 
   const handleSubmit = async () => {
     if (
+      !available ||
       !target.open ||
       !token ||
       !selectedBucket ||
@@ -142,21 +75,24 @@ export function PredictionsPanel({
 
     try {
       const saved = await submitPrediction(matchId, token, {
+        roundNo: target.roundNo ?? undefined,
         innings: target.innings,
         over: target.over,
         bucket: selectedBucket,
       });
-      const savedKey = buildSubmissionKey(matchId, {
+      const savedKey = `${user?.id ?? "guest"}:${buildSubmissionKey(matchId, {
         innings: saved.innings,
         over: saved.over,
         roundNo: saved.roundNo,
         open: true,
-      });
+      })}`;
       setSubmittedByKey((prev) => ({
         ...prev,
         [savedKey]: saved.bucket,
       }));
-      setSelectedBucket(null);
+      setSelection((previous) =>
+        previous?.key === submissionKey ? null : previous,
+      );
     } catch (error: unknown) {
       if (error instanceof PredictionsApiError) {
         setErrorStatus(error.status);
@@ -211,7 +147,11 @@ export function PredictionsPanel({
         . Predictions close on the first delivery, including wides and no-balls.
       </p>
 
-      {!target.open ? (
+      {!available ? (
+        <p role="status" className="mt-5 text-sm text-[var(--text-secondary)]">
+          Predictions will be available when the live score is synchronized.
+        </p>
+      ) : !target.open ? (
         <div
           role="status"
           className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100"
@@ -295,7 +235,7 @@ export function PredictionsPanel({
                   aria-pressed={isSelected || isSubmittedChoice}
                   disabled={disabled}
                   onClick={() => {
-                    setSelectedBucket(bucket);
+                    setSelection({ key: submissionKey, bucket });
                     setErrorMessage(null);
                     setErrorStatus(null);
                   }}

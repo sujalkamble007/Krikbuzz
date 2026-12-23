@@ -21,6 +21,8 @@ import {
   type PublicUser,
 } from "../lib/auth-client";
 
+import { unsubscribeWicketAlerts } from "../lib/push-client";
+
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 interface AuthContextValue {
@@ -39,11 +41,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const logout = useCallback(() => {
+    void unsubscribeWicketAlerts(token ?? getStoredToken()).catch(() => {});
     clearStoredToken();
     setToken(null);
     setUser(null);
     setLoading(false);
-  }, []);
+  }, [token]);
 
   const login = useCallback((auth: AuthResponse) => {
     setStoredToken(auth.token);
@@ -58,6 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const hydrateSession = async () => {
       const storedToken = getStoredToken();
       if (!storedToken || isTokenExpired(storedToken)) {
+        if (storedToken)
+          void unsubscribeWicketAlerts(storedToken).catch(() => {});
         clearStoredToken();
         if (!cancelled) {
           setToken(null);
@@ -76,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         if (error instanceof AuthApiError && error.status === 401) {
+          void unsubscribeWicketAlerts(storedToken).catch(() => {});
           clearStoredToken();
         }
         if (!cancelled) {
@@ -103,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const delay = Math.min(Math.max(remainingMs, 0), MAX_TIMEOUT_MS);
 
     const timer = window.setTimeout(() => {
+      void unsubscribeWicketAlerts(token).catch(() => {});
       clearStoredToken();
       setToken(null);
       setUser(null);

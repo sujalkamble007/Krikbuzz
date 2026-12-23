@@ -36,6 +36,8 @@ export interface OutboxRelayOptions {
   baseRetryDelayMs?: number;
   maxRetryDelayMs?: number;
   pollIntervalMs?: number;
+  destinations?: readonly string[];
+  concurrentHandlers?: boolean;
   activatedAt?: Date;
   shouldProcess?: (event: OutboxEvent) => boolean;
   logger?: OutboxRelayLogger;
@@ -83,6 +85,8 @@ export class OutboxRelayService {
   private readonly baseRetryDelayMs: number;
   private readonly maxRetryDelayMs: number;
   private readonly pollIntervalMs: number;
+  private readonly destinations?: readonly string[];
+  private readonly concurrentHandlers: boolean;
   private readonly activatedAt: Date;
   private readonly shouldProcess: (event: OutboxEvent) => boolean;
   private readonly logger: OutboxRelayLogger;
@@ -98,6 +102,8 @@ export class OutboxRelayService {
 
   private timer: NodeJS.Timeout | null = null;
   private draining = false;
+  private pendingWake = false;
+  private wakeRunning: Promise<void> | null = null;
 
   constructor(options: OutboxRelayOptions) {
     this.prisma = options.prisma;
@@ -108,6 +114,8 @@ export class OutboxRelayService {
     this.baseRetryDelayMs = options.baseRetryDelayMs ?? 1_000;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30_000;
     this.pollIntervalMs = options.pollIntervalMs ?? 5_000;
+    this.destinations = options.destinations;
+    this.concurrentHandlers = options.concurrentHandlers ?? false;
     this.activatedAt = options.activatedAt ?? new Date();
     this.shouldProcess =
       options.shouldProcess ??
@@ -129,10 +137,7 @@ export class OutboxRelayService {
     }
 
     this.timer = setInterval(() => {
-      void this.drainOnce().catch((error: unknown) => {
-        const message = sanitizeErrorMessage(error);
-        this.logger.error?.(`Outbox relay poll failed: ${message}`);
-      });
+      this.wake();
     }, this.pollIntervalMs);
 
     this.timer.unref?.();
@@ -145,6 +150,42 @@ export class OutboxRelayService {
 
     clearInterval(this.timer);
     this.timer = null;
+    this.pendingWake = false;
+  }
+
+  // Coalesce ticks that arrive during a slow handler and immediately look for
+  // more work when a batch was full. The poll timer also repairs missed wakes.
+  wake(): void {
+    if (this.timer === null) return;
+    this.pendingWake = true;
+    if (this.wakeRunning) return;
+    this.wakeRunning = this.drainPending().finally(() => {
+      this.wakeRunning = null;
+    });
+  }
+
+  async stopAndWait(): Promise<void> {
+    this.stop();
+    await this.wakeRunning;
+  }
+
+  private async drainPending(): Promise<void> {
+    try {
+      // Bound the number of consecutive batches per wake so other tasks can progress.
+      for (
+        let batch = 0;
+        batch < 10 && this.pendingWake && this.timer !== null;
+        batch += 1
+      ) {
+        this.pendingWake = false;
+        const result = await this.drainOnce();
+        if (result.claimed === this.batchSize) this.pendingWake = true;
+      }
+    } catch (error: unknown) {
+      this.logger.error?.(
+        `Outbox relay poll failed: ${sanitizeErrorMessage(error)}`,
+      );
+    }
   }
 
   async drainOnce(now: Date = new Date()): Promise<OutboxRelayStats> {
@@ -168,6 +209,7 @@ export class OutboxRelayService {
           batchSize: this.batchSize,
           claimToken,
           leaseDurationMs: this.leaseDurationMs,
+          destinations: this.destinations,
           now,
         }),
       );
@@ -175,8 +217,16 @@ export class OutboxRelayService {
       cycle.claimed = rows.length;
       this.stats.claimed += rows.length;
 
-      for (const row of rows) {
-        await this.processRow(row, claimToken, now, cycle);
+      if (this.concurrentHandlers) {
+        const results = await Promise.allSettled(
+          rows.map((row) => this.processRow(row, claimToken, now, cycle)),
+        );
+        const failure = results.find((result) => result.status === "rejected");
+        if (failure?.status === "rejected") throw failure.reason;
+      } else {
+        for (const row of rows) {
+          await this.processRow(row, claimToken, now, cycle);
+        }
       }
 
       return cycle;

@@ -78,6 +78,63 @@ export function validateCommentaryFacts(
   }
 }
 
+const RUN_WORDS: Readonly<Record<string, number>> = {
+  zero: 0,
+  no: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+};
+
+// Free text has to pass delivery-specific checks as well as the score and
+// dismissal checks. Reject common statements whose facts the simulator does
+// not capture, and fall back to a factual line if the provider is unreliable.
+function validateDeliveryClaims(text: string, ball: CommentaryBallInput): void {
+  const normalized = text.toLowerCase();
+  if (
+    /\b(?:cover drive|mid-off|mid-on|extra cover|square leg|third man|yorker|bouncer|good length|crowd|cheer(?:ing|ed)?|stadium|km\/h|mph|century|half-century|milestone)\b/.test(
+      normalized,
+    )
+  ) {
+    throw new Error("Commentary references unrecorded delivery details");
+  }
+  if (
+    /\b(?:dot ball|no runs?)\b/.test(normalized) &&
+    ball.batRuns + ball.extraRuns !== 0
+  ) {
+    throw new Error("Commentary incorrectly describes a dot ball");
+  }
+  const runClaims =
+    /\b(\d+|zero|no|one|two|three|four|five|six)\s+runs?(\s+off the bat)?\b/g;
+  for (const match of normalized.matchAll(runClaims)) {
+    const token = match[1] ?? "";
+    const runs = RUN_WORDS[token] ?? Number(token);
+    const expected = match[2] ? ball.batRuns : ball.batRuns + ball.extraRuns;
+    if (runs !== expected) throw new Error("Commentary run mismatch");
+  }
+  if (/\b(single|a single)\b/.test(normalized) && ball.batRuns !== 1) {
+    throw new Error("Commentary incorrectly describes a single");
+  }
+  for (const match of normalized.matchAll(/\b(\d+\.\d+)\s+overs?\b/g)) {
+    if (match[1] !== ball.scoreOvers)
+      throw new Error("Commentary overs mismatch");
+  }
+  const extraClaims: Array<[RegExp, CommentaryBallInput["extraType"]]> = [
+    [/\bwide(?: ball)?\b/, "wide"],
+    [/\bno[- ]ball\b/, "no_ball"],
+    [/\bleg[- ]byes?\b/, "leg_bye"],
+    [/(?<!leg[- ])\bbyes?\b/, "bye"],
+  ];
+  for (const [pattern, extraType] of extraClaims) {
+    if (pattern.test(normalized) && ball.extraType !== extraType) {
+      throw new Error("Commentary extra type mismatch");
+    }
+  }
+}
+
 function formatExtraLabel(extraType: CommentaryBallInput["extraType"]): string {
   switch (extraType) {
     case "wide":
@@ -296,6 +353,7 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
         attemptedText = content.slice(0, 160);
         const text = validateCommentaryLine(content);
         validateCommentaryFacts(text, ball);
+        validateDeliveryClaims(text, ball);
         return {
           text,
           source: "ai",

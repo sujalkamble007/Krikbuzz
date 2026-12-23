@@ -23,9 +23,13 @@ const MATCH_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MiB per socket
 const MAX_PENDING_LIVE = 512;
+const REPLAY_PAGE_SIZE = 128;
+const REPLAY_LOW_WATER_BYTES = 128 * 1024;
 const GAP_REPAIR_DELAY_MS = 25;
 const MAX_GAP_WAIT_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
+const STALE_DEMO_CHECK_MS = 1_000;
+const STALE_DEMO_AFTER_MS = 3_000;
 
 interface ConnectedClient {
   ws: WebSocket;
@@ -51,6 +55,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
   private readonly reconcilingRooms = new Map<string, Promise<void>>();
   private server?: Server;
   private heartbeatTimer: NodeJS.Timeout | null = null;
+  private demoReconcileTimer: NodeJS.Timeout | null = null;
+  private demoActivityAt = 0;
   private shuttingDown = false;
 
   constructor(
@@ -86,6 +92,7 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     this.shuttingDown = false;
     server.on("upgrade", this.handleUpgrade);
     this.startHeartbeat();
+    this.startDemoReconciliation();
   }
 
   getStats(): RealtimeHubStats {
@@ -107,6 +114,18 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     void this.pubsubBus.publishBall(matchId, ball);
   }
 
+  broadcastCommittedBall(matchId: string, ball: BallEventPayload): void {
+    this.deliverBallLocal(matchId, ball);
+  }
+
+  async publishCommittedBall(
+    matchId: string,
+    ball: BallEventPayload,
+  ): Promise<void> {
+    this.deliverBallLocal(matchId, ball);
+    await this.pubsubBus.publishBall(matchId, ball, true);
+  }
+
   /**
    * Fan out non-ball events (such as leaderboard updates) to live clients only.
    * Does not touch replay buffers or ball sequence cursors.
@@ -119,11 +138,20 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     void this.pubsubBus.publishEvent(matchId, event);
   }
 
+  async publishCommittedEvent(
+    matchId: string,
+    event: { type: string; [key: string]: unknown },
+  ): Promise<void> {
+    this.deliverEventLocal(matchId, event);
+    await this.pubsubBus.publishEvent(matchId, event, true);
+  }
+
   private deliverBallLocal(matchId: string, ball: BallEventPayload): void {
     const room = this.rooms.get(matchId);
     if (!room || room.size === 0) {
       return;
     }
+    if (matchId === "demo") this.demoActivityAt = Date.now();
 
     // Serialize once per room rather than per client for efficient fan-out.
     const serialized = JSON.stringify(ball);
@@ -183,6 +211,10 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
+    }
+    if (this.demoReconcileTimer) {
+      clearInterval(this.demoReconcileTimer);
+      this.demoReconcileTimer = null;
     }
 
     this.server?.off("upgrade", this.handleUpgrade);
@@ -319,30 +351,28 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     });
 
     try {
-      const { balls } = await this.matches.getBallsSince(
-        matchId,
-        sinceSeq.toString(),
-      );
-
-      if (client.closed) {
-        return;
-      }
-
-      for (const ball of balls) {
-        if (client.closed) {
-          return;
+      // Page socket catch-up separately from the complete REST history contract.
+      // Large histories must not enqueue megabytes to a slow consumer at once.
+      while (!client.closed) {
+        const { balls } = await this.matches.getBallsSince(
+          matchId,
+          client.lastSentSeq.toString(),
+          REPLAY_PAGE_SIZE,
+        );
+        for (const ball of balls) {
+          if (client.closed) return;
+          const ballSeq = BigInt(ball.seq);
+          if (ballSeq <= client.lastSentSeq) continue;
+          if (ballSeq !== client.lastSentSeq + 1n) {
+            this.closeWithCleanup(client, 1011, "Replay sequence gap");
+            return;
+          }
+          if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball)))
+            return;
+          client.pendingLive.delete(ballSeq);
         }
-        const ballSeq = BigInt(ball.seq);
-        if (ballSeq <= client.lastSentSeq) {
-          continue;
-        }
-        if (ballSeq !== client.lastSentSeq + 1n) {
-          this.closeWithCleanup(client, 1011, "Replay sequence gap");
-          return;
-        }
-        if (!this.sendBallIfNew(client, ballSeq, JSON.stringify(ball))) {
-          return;
-        }
+        if (balls.length < REPLAY_PAGE_SIZE) break;
+        if (!(await this.waitForReplayBuffer(client))) return;
       }
 
       if (!client.closed) {
@@ -363,6 +393,21 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
         this.closeWithCleanup(client, 1011, "Replay failed");
       }
     }
+  }
+
+  private async waitForReplayBuffer(client: ConnectedClient): Promise<boolean> {
+    const deadline = Date.now() + MAX_GAP_WAIT_MS;
+    while (
+      !client.closed &&
+      client.ws.bufferedAmount > REPLAY_LOW_WATER_BYTES
+    ) {
+      if (Date.now() >= deadline) {
+        this.disconnectSlowClient(client);
+        return false;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
+    return !client.closed;
   }
 
   private bufferBall(
@@ -508,6 +553,8 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       this.rooms.set(client.matchId, room);
     }
     room.add(client);
+    if (client.matchId === "demo" && room.size === 1)
+      this.demoActivityAt = Date.now();
   }
 
   private removeClient(client: ConnectedClient): void {
@@ -552,6 +599,24 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
       }
     }, HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer.unref?.();
+  }
+
+  private startDemoReconciliation(): void {
+    if (this.demoReconcileTimer) clearInterval(this.demoReconcileTimer);
+    this.demoReconcileTimer = setInterval(() => {
+      if (
+        !this.rooms.has("demo") ||
+        Date.now() - this.demoActivityAt < STALE_DEMO_AFTER_MS
+      )
+        return;
+      // Redis subscriber outages may lose an entire run of deliveries. Repair
+      // from storage only when the always-live room has unexpectedly gone quiet.
+      this.demoActivityAt = Date.now();
+      void this.reconcileRoom("demo").catch(() => {
+        this.logger.warn("WS demo history reconciliation failed");
+      });
+    }, STALE_DEMO_CHECK_MS);
+    this.demoReconcileTimer.unref?.();
   }
 
   private reject(socket: Duplex, status: number, reason: string): void {

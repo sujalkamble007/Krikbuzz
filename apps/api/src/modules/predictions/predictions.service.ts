@@ -102,6 +102,9 @@ export class PredictionsService {
       if (!round) {
         throw new ConflictException("No active round for this match");
       }
+      if (input.roundNo !== undefined && input.roundNo !== round.roundNo) {
+        throw new ConflictException("Prediction round has changed");
+      }
 
       const activeInnings = await tx.innings.findFirst({
         where: { roundId: round.id, status: "active" },

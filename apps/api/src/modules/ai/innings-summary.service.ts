@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { computeCurrentRunRate, formatOvers } from "@krikbuzz/cricket-engine";
-import { type PrismaClient } from "@krikbuzz/database";
+import { type Prisma, type PrismaClient } from "@krikbuzz/database";
 import { z } from "zod";
 import { PRISMA_CLIENT } from "../auth";
 import {
@@ -142,9 +142,38 @@ function cleanText(raw: string): string {
   return raw.replace(/\s+/g, " ").trim();
 }
 
+function validateSummaryClaims(text: string, stats: InningsSummaryStats): void {
+  const bestOverContext = /\bover\s+\d+\b/i.test(text);
+  const bestOver = bestOverContext ? stats.bestOver : null;
+  for (const match of text.matchAll(/\bover\s+(\d+)\b/gi)) {
+    if (!bestOver || Number(match[1]) !== bestOver.overNo) {
+      throw new Error("Summary references unverified over");
+    }
+  }
+  const claims: Array<[RegExp, number | null]> = [
+    [/\b(\d+)\s+fours?\b/gi, bestOver?.fours ?? stats.fours],
+    [/\b(\d+)\s+sixes?\b/gi, bestOver?.sixes ?? stats.sixes],
+    [/\b(\d+)\s+extras?\b/gi, stats.extras],
+    [/\b(\d+)\s+runs?\b/gi, bestOver?.runs ?? stats.runs],
+    [/\b(\d+)\s+wickets?\b/gi, stats.wickets],
+    [/\b(\d+(?:\.\d+)?)\s+overs?\b/gi, Number(stats.overs)],
+    [
+      /\b(?:run rate|RR)\s*(?:of\s*)?(\d+(?:\.\d+)?)/gi,
+      stats.runRate === null ? null : Number(stats.runRate.toFixed(2)),
+    ],
+  ];
+  for (const [pattern, expected] of claims) {
+    for (const match of text.matchAll(pattern)) {
+      if (expected === null || Number(match[1]) !== expected) {
+        throw new Error("Innings summary statistic mismatch");
+      }
+    }
+  }
+}
+
 export function validateGeneratedInningsSummary(
   candidate: unknown,
-  stats: Pick<InningsSummaryStats, "runs" | "wickets">,
+  stats: InningsSummaryStats,
 ): { summary: string; highlights: [string, string, string] } {
   const parsed = summaryOutputSchema.safeParse(candidate);
   if (!parsed.success) {
@@ -167,6 +196,7 @@ export function validateGeneratedInningsSummary(
     );
   }
   assertNoMismatchedScores(summary, expectedScore, "summary");
+  validateSummaryClaims(summary, stats);
 
   const cleanedHighlights: string[] = [];
   const seen = new Set<string>();
@@ -187,6 +217,7 @@ export function validateGeneratedInningsSummary(
     }
     seen.add(normalizedKey);
     assertNoMismatchedScores(highlight, expectedScore, `highlight ${i + 1}`);
+    validateSummaryClaims(highlight, stats);
     cleanedHighlights.push(highlight);
   }
 
@@ -208,7 +239,7 @@ export function validateGeneratedInningsSummary(
 
 function parseAndValidateSummaryJson(
   raw: string,
-  stats: Pick<InningsSummaryStats, "runs" | "wickets">,
+  stats: InningsSummaryStats,
 ): { summary: string; highlights: [string, string, string] } {
   let decoded: unknown;
   try {
@@ -442,12 +473,35 @@ export class GroqInningsSummaryGenerator implements InningsSummaryGenerator {
   }
 }
 
+const summaryInclude = {
+  round: { select: { roundNo: true } },
+  battingTeam: { select: { name: true, shortName: true } },
+  summary: true,
+} as const;
+
+type SummaryInnings = Prisma.InningsGetPayload<{
+  include: typeof summaryInclude;
+}>;
+
 @Injectable()
 export class InningsSummaryService {
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Optional() private readonly generator?: InningsSummaryGenerator,
   ) {}
+
+  // The durable innings-completed consumer can process a single completed innings,
+  // even when nobody has opened the match centre. Retry only explicit fallback rows.
+  async processCompletedInnings(
+    inningsId: string,
+  ): Promise<InningsSummaryItemDto | null> {
+    const innings = await this.prisma.innings.findFirst({
+      where: { id: inningsId, status: "completed" },
+      include: summaryInclude,
+    });
+    if (!innings) return null;
+    return this.ensureSummary(innings, true);
+  }
 
   async getSummariesForMatch(
     matchId: string,
@@ -467,104 +521,97 @@ export class InningsSummaryService {
       },
       orderBy: [{ round: { roundNo: "desc" } }, { inningsNo: "asc" }],
       take: 6,
-      include: {
-        round: { select: { roundNo: true } },
-        battingTeam: { select: { name: true, shortName: true } },
-        summary: true,
-      },
+      include: summaryInclude,
     });
 
     const summaries: InningsSummaryItemDto[] = [];
-
     for (const innings of completedInnings) {
-      let persisted = innings.summary;
+      summaries.push(await this.ensureSummary(innings, false));
+    }
+    return { matchId, summaries };
+  }
 
-      if (!persisted) {
-        const balls = await this.prisma.ball.findMany({
-          where: {
-            over: { inningsId: innings.id },
-          },
-          select: {
-            batRuns: true,
-            extraRuns: true,
-            isWicket: true,
-            dismissalKind: true,
-            over: { select: { overNo: true } },
-          },
-          orderBy: { seq: "asc" },
-        });
+  private async ensureSummary(
+    innings: SummaryInnings,
+    retryFallback: boolean,
+  ): Promise<InningsSummaryItemDto> {
+    let persisted = innings.summary;
+    if (
+      !persisted ||
+      (retryFallback && persisted.source === "fallback" && this.generator)
+    ) {
+      const balls = await this.prisma.ball.findMany({
+        where: { over: { inningsId: innings.id } },
+        select: {
+          batRuns: true,
+          extraRuns: true,
+          isWicket: true,
+          dismissalKind: true,
+          over: { select: { overNo: true } },
+        },
+        orderBy: { seq: "asc" },
+      });
+      const { stats, wicketBalls } = computeInningsSummaryStats(
+        innings.battingTeam.name,
+        innings.runs,
+        innings.wickets,
+        innings.legalBalls,
+        balls,
+      );
 
-        const { stats, wicketBalls } = computeInningsSummaryStats(
-          innings.battingTeam.name,
-          innings.runs,
-          innings.wickets,
-          innings.legalBalls,
-          balls,
-        );
-
-        let generated: {
-          summary: string;
-          highlights: [string, string, string];
-        };
-        let source: InningsSummarySource = "fallback";
-
-        if (this.generator) {
-          try {
-            const candidate = await this.generator.generate(stats);
-            generated = validateGeneratedInningsSummary(candidate, stats);
-            source = candidate.source ?? "ai";
-          } catch {
-            generated = buildDeterministicSummaryFromStats(stats, wicketBalls);
-            source = "fallback";
-          }
-        } else {
-          generated = buildDeterministicSummaryFromStats(stats, wicketBalls);
-          source = "fallback";
-        }
-
+      let generated = buildDeterministicSummaryFromStats(stats, wicketBalls);
+      let source: InningsSummarySource = "fallback";
+      if (this.generator) {
         try {
-          persisted = await this.prisma.inningsSummary.create({
-            data: {
-              inningsId: innings.id,
-              summary: generated.summary,
-              highlights: generated.highlights,
-              source,
-            },
-          });
-        } catch (error) {
-          if (isPrismaUniqueError(error)) {
-            const existing = await this.prisma.inningsSummary.findUnique({
-              where: { inningsId: innings.id },
-            });
-            if (existing) {
-              persisted = existing;
-            } else {
-              throw error;
-            }
-          } else {
-            throw error;
-          }
+          const candidate = await this.generator.generate(stats);
+          generated = validateGeneratedInningsSummary(candidate, stats);
+          source = candidate.source ?? "ai";
+        } catch {
+          // Retain factual fallback during provider failure.
         }
       }
-
-      summaries.push({
-        inningsId: innings.id,
-        roundNo: innings.round.roundNo,
-        inningsNo: innings.inningsNo,
-        teamName: innings.battingTeam.name,
-        teamShortName: innings.battingTeam.shortName,
-        summary: persisted.summary,
-        highlights: persisted.highlights,
-        createdAt: persisted.createdAt.toISOString(),
-        ...(persisted.source === "ai" || persisted.source === "fallback"
-          ? { source: persisted.source }
-          : {}),
-      });
+      const data = {
+        summary: generated.summary,
+        highlights: generated.highlights,
+        source,
+      };
+      if (!persisted) {
+        try {
+          persisted = await this.prisma.inningsSummary.create({
+            data: { inningsId: innings.id, ...data },
+          });
+        } catch (error) {
+          if (!isPrismaUniqueError(error)) throw error;
+          persisted = await this.prisma.inningsSummary.findUnique({
+            where: { inningsId: innings.id },
+          });
+          if (!persisted) throw error;
+        }
+      }
+      if (source === "ai" && persisted.source === "fallback") {
+        await this.prisma.inningsSummary.updateMany({
+          where: { inningsId: innings.id, source: "fallback" },
+          data,
+        });
+        persisted = await this.prisma.inningsSummary.findUnique({
+          where: { inningsId: innings.id },
+        });
+        if (!persisted) throw new Error("Innings summary missing after update");
+      }
     }
 
     return {
-      matchId,
-      summaries,
+      inningsId: innings.id,
+      roundNo: innings.round.roundNo,
+      inningsNo: innings.inningsNo,
+      teamName: innings.battingTeam.name,
+      teamShortName: innings.battingTeam.shortName,
+      summary: persisted.summary,
+      highlights: persisted.highlights,
+      createdAt: persisted.createdAt.toISOString(),
+      ...(persisted.source === "ai" || persisted.source === "fallback"
+        ? { source: persisted.source }
+        : {}),
     };
   }
 }

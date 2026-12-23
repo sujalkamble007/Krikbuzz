@@ -129,3 +129,20 @@ test("non-ball inbound frames keep a healthy socket alive past stallMs", async (
   await new Promise((resolve) => setTimeout(resolve, 15));
   assert.equal(client.getState(), "connected");
 });
+
+test("the demo delivery watchdog expires despite commentary and pong traffic", async (t) => {
+  const { sessions, client } = setup(t, {
+    stallMs: 100,
+    ballStallMs: 35,
+    maxReconnectAttempts: 0,
+  });
+  await tick();
+  const socket = sessions[0];
+  socket.onopen();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  socket.emit({ type: "commentary", matchId: "demo", seq: 9, text: "Dot" });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  socket.emit({ type: "pong" });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(client.getState(), "closed");
+});

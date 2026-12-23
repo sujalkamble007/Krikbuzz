@@ -1,5 +1,7 @@
 # Database design
 
+Phase 19 adds `push_subscriptions` with a unique endpoint, an owning user foreign key, browser encryption keys, creation time and last notification sequence. Deleting a user removes their subscriptions. The migration preserves all existing cricket and fan records.
+
 PostgreSQL stores the authoritative match history and fan activity. This is the logical model for Phase 2. Names in the table inventory and the five specified uniqueness constraints come from the supplied plan. Column choices, indexes and operational details below are proposed design choices. Phase 0 creates no schema, migration, database or seed.
 
 ## Relationships

@@ -1,5 +1,11 @@
 # Public HTTP and WebSocket contracts
 
+## Phase 19 additions
+
+Prediction requests may also include an integer `roundNo`. When supplied, it must match the active round checked under the existing match lock, or the server returns 409. Original request bodies remain supported.
+
+`GET /api/push/public-key` returns `{ "publicKey": "..." }` when VAPID is configured, or 503 otherwise. Signed-in fans can register their device with `POST /api/push/subscriptions` and `{ "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }`. The response is `{ "subscribed": true }`. `DELETE /api/push/subscriptions` accepts `{ "endpoint": "https://..." }` and returns `{ "subscribed": false }`. Subscriptions are owned by a fan account and target wickets in the demo match.
+
 This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). **Status:** Live implemented contract (Phases 0–15). Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
 
 ## Public origin

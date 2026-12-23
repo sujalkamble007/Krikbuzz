@@ -13,7 +13,11 @@ import { type PrismaClient, runInTransaction } from "@krikbuzz/database";
 import { z } from "zod";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { PRISMA_CLIENT } from "../auth";
-import { DeterministicIntentClassifier } from "./ask.classifier";
+import {
+  DeterministicIntentClassifier,
+  isInjectionAttempt,
+  isUnsupportedContext,
+} from "./ask.classifier";
 import {
   ASK_REFUSAL_MESSAGE,
   type AllowedAskIntent,
@@ -440,6 +444,10 @@ export class AskService {
     });
     if (!matchExists) {
       throw new NotFoundException("Match not found");
+    }
+
+    if (isInjectionAttempt(question) || isUnsupportedContext(question)) {
+      return { answer: ASK_REFUSAL_MESSAGE };
     }
 
     let intent: AskIntent;

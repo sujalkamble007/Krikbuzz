@@ -2,7 +2,10 @@
 
 | Task | Phase | Owner | Dependency | Exclusive paths | Status | Acceptance | Evidence |
 |---|---:|---|---|---|---|---|---|
-| P19-CHAT-01 | 19 | Principal engineer, sequential fallback after subagent usage limit | Stakeholder M5 gap | `apps/api/src/modules/chat/`, `apps/api/src/app.ts`, `apps/api/test/chat-provider-failure.spec.ts` | Local checks passed, deployment pending | Reject chat on provider or shared Redis failure; never persist unmoderated messages | Regression tests 3/3, full suite 347/347, lint, typecheck and API build passed |
+| P19-CHAT-01 | 19 | Principal engineer | Stakeholder M5 gap | `apps/api/src/modules/chat/`, `apps/api/src/app.ts`, `apps/api/test/chat-provider-failure.spec.ts` | Committed (`986ddde`), local checks passed | Reject chat on provider or shared Redis failure; never persist unmoderated messages | Regression tests 3/3, full suite 394/394, lint, typecheck, format, API & web builds passed |
+| P19-RT-02 | 19 | Realtime specialist | Existing recovery and relay | `apps/api/src/modules/realtime/`, `apps/api/src/modules/matches/`, `infrastructure/gateway/`, `packages/database/` | Local checks passed, deploy pending | Ordered replay, destination-scoped outbox relay, dual-process Caddy wiring | `match-simulator.spec.ts`, `outbox-relay.spec.ts`, `realtime.spec.ts` (`p50=63ms p95=76ms max=86ms`), `db:migrate` (4 migrations) |
+| P19-AI-02 | 19 | AI specialist | Existing provider chain and provenance | `apps/api/src/modules/ai/`, associated tests | Local checks passed, live keys pending | Grounded answers, commentary upgrades and 3-highlight innings summaries | `ask.spec.ts`, `commentary.spec.ts`, `innings-summary.spec.ts` passed; verify `OPENROUTER_API_KEY` on Fly.io |
+| P19-WEB-02 | 19 | Frontend specialist | Existing match centre and PWA | `apps/web/`, `apps/api/src/modules/push/`, `packages/database/` | Local checks passed, deploy pending | Live state, predictions, offline scorecard PWA, Web Push/VAPID endpoints | 19/19 web tests, `push.spec.ts`, `pnpm --filter @krikbuzz/web build` (5/5 static pages) |
 
 **23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
 

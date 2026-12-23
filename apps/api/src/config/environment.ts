@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createECDH, timingSafeEqual } from "node:crypto";
 
 const origin = z
   .string()
@@ -80,6 +81,9 @@ const schema = z.object({
     .default("google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free"),
   CRICAPI_KEY: z.string().min(1).optional(),
   SPORTMONKS_API_TOKEN: z.string().min(1).optional(),
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z.string().url().optional(),
   REDIS_PUBSUB_ENABLED: z
     .enum(["true", "false"])
     .default("true")
@@ -93,6 +97,28 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
       ...new Set(parsed.error.issues.map((issue) => issue.path.join("."))),
     ];
     throw new Error("Invalid environment: " + fields.join(", "));
+  }
+  const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = parsed.data;
+  if (VAPID_PUBLIC_KEY || VAPID_PRIVATE_KEY || VAPID_SUBJECT) {
+    try {
+      if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT)
+        throw new Error();
+      const publicKey = Buffer.from(VAPID_PUBLIC_KEY, "base64url");
+      const privateKey = Buffer.from(VAPID_PRIVATE_KEY, "base64url");
+      const ecdh = createECDH("prime256v1");
+      ecdh.setPrivateKey(privateKey);
+      if (
+        publicKey.length !== 65 ||
+        privateKey.length !== 32 ||
+        publicKey.toString("base64url") !== VAPID_PUBLIC_KEY ||
+        privateKey.toString("base64url") !== VAPID_PRIVATE_KEY ||
+        !timingSafeEqual(publicKey, ecdh.getPublicKey()) ||
+        !["https:", "mailto:"].includes(new URL(VAPID_SUBJECT).protocol)
+      )
+        throw new Error();
+    } catch {
+      throw new Error("Invalid environment: VAPID configuration");
+    }
   }
   const groqApiKeys = [
     ...new Set(
@@ -142,6 +168,9 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
       .filter((model) => model.length > 0),
     cricApiKey: parsed.data.CRICAPI_KEY,
     sportmonksApiToken: parsed.data.SPORTMONKS_API_TOKEN,
+    vapidPublicKey: parsed.data.VAPID_PUBLIC_KEY,
+    vapidPrivateKey: parsed.data.VAPID_PRIVATE_KEY,
+    vapidSubject: parsed.data.VAPID_SUBJECT,
     redisPubSubEnabled: parsed.data.REDIS_PUBSUB_ENABLED,
   };
 }

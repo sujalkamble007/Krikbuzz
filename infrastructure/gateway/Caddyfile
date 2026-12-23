@@ -12,7 +12,8 @@
 
 	@api path /api /api/* /ws
 	handle @api {
-		reverse_proxy 127.0.0.1:3001 {
+		reverse_proxy {$API_UPSTREAMS:127.0.0.1:3001} {
+			lb_policy round_robin
 			# Fly Proxy overwrites this header on public HTTP connections.
 			# Never forward arbitrary client-supplied X-Forwarded-For chains.
 			header_up X-Forwarded-For {http.request.header.Fly-Client-IP}

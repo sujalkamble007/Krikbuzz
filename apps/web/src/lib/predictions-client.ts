@@ -7,6 +7,7 @@ export const PREDICTION_BUCKETS: readonly PredictionBucket[] = [
 ];
 
 export interface SubmitPredictionInput {
+  roundNo?: number;
   innings: number;
   over: number;
   bucket: PredictionBucket;

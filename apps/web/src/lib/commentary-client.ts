@@ -3,6 +3,7 @@ export interface CommentaryItemDto {
   ballId: string;
   text: string;
   createdAt: string;
+  source?: string;
 }
 
 export interface CommentaryEventPayload {
@@ -38,7 +39,8 @@ export function isCommentaryItemDto(
     value.ballId.length > 0 &&
     typeof value.text === "string" &&
     value.text.trim().length > 0 &&
-    typeof value.createdAt === "string"
+    typeof value.createdAt === "string" &&
+    (value.source === undefined || typeof value.source === "string")
   );
 }
 
@@ -80,7 +82,7 @@ export async function fetchCommentary(
   matchId: string,
   signal?: AbortSignal,
   since?: number,
-): Promise<Record<number, string>> {
+): Promise<Record<number, CommentaryItemDto>> {
   const url =
     since !== undefined && Number.isFinite(since) && since >= 0
       ? `/api/matches/${encodeURIComponent(matchId)}/commentary?since=${encodeURIComponent(String(Math.floor(since)))}`
@@ -108,9 +110,32 @@ export async function fetchCommentary(
   }
 
   const items = extractCommentaryItems(data);
-  const bySeq: Record<number, string> = {};
+  const bySeq: Record<number, CommentaryItemDto> = {};
   for (const item of items) {
-    bySeq[item.seq] = item.text;
+    bySeq[item.seq] = item;
   }
   return bySeq;
+}
+
+export function mergeCommentary(
+  previous: Readonly<Record<number, CommentaryItemDto>>,
+  incoming: Readonly<Record<number, CommentaryItemDto>>,
+): Record<number, CommentaryItemDto> {
+  const merged = { ...previous };
+  for (const item of Object.values(incoming)) {
+    const existing = merged[item.seq];
+    if (existing?.source === "ai" && item.source !== "ai") continue;
+    if (
+      existing &&
+      existing.source === item.source &&
+      Date.parse(existing.createdAt) > Date.parse(item.createdAt)
+    )
+      continue;
+    merged[item.seq] = item;
+  }
+  const newest = Object.keys(merged)
+    .map(Number)
+    .sort((a, b) => b - a);
+  for (const seq of newest.slice(240)) delete merged[seq];
+  return merged;
 }

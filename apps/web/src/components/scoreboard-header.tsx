@@ -7,6 +7,8 @@ import {
   formatBallBadge,
   formatRunRate,
 } from "../lib/matches-client";
+import { getDisplayBall } from "../lib/match-display";
+import type { MatchSocketState } from "../lib/ws-client";
 import { playCricketSound } from "../lib/cricket-fx";
 import { emitCommentaryTagline } from "./commentary-toast";
 import {
@@ -22,7 +24,7 @@ export interface ScoreboardHeaderProps {
   match: MatchSummaryDto | null;
   latestBall: BallEventPayload | null;
   recentBalls: readonly BallEventPayload[];
-  socketState: "connecting" | "connected" | "reconnecting" | "closed";
+  socketState: MatchSocketState;
   isAdmin: boolean;
   simulating: boolean;
   simulateError: string | null;
@@ -30,7 +32,7 @@ export interface ScoreboardHeaderProps {
   onReconnect: () => void;
 }
 
-const DEFAULT_INNINGS_OVERS = 5;
+const DEFAULT_INNINGS_OVERS = 20;
 
 const CONNECTION_META: Record<
   ScoreboardHeaderProps["socketState"],
@@ -48,6 +50,11 @@ const CONNECTION_META: Record<
   },
   connecting: {
     label: "Connecting…",
+    dotClass: "bg-sky-300 motion-safe:animate-pulse",
+    pillClass: "border-sky-300/45 bg-sky-400/20 text-sky-50",
+  },
+  catching_up: {
+    label: "Catching up…",
     dotClass: "bg-sky-300 motion-safe:animate-pulse",
     pillClass: "border-sky-300/45 bg-sky-400/20 text-sky-50",
   },
@@ -96,9 +103,11 @@ export function ScoreboardHeader({
   onSimulate,
   onReconnect,
 }: ScoreboardHeaderProps) {
-  const score = latestBall?.score ?? match?.innings ?? null;
-  const roundNo = latestBall?.roundNo ?? match?.roundNo ?? null;
-  const inningsNo = latestBall?.innings ?? match?.innings?.inningsNo ?? null;
+  const displayBall = getDisplayBall(match, latestBall);
+  const score = displayBall?.score ?? match?.innings ?? null;
+  const roundNo = displayBall?.roundNo ?? match?.roundNo ?? null;
+  const inningsNo = displayBall?.innings ?? match?.innings?.inningsNo ?? null;
+  const maxOvers = match?.maxOvers ?? DEFAULT_INNINGS_OVERS;
   // The simulator opens each round with the home side. The initial REST
   // snapshot can be several innings behind the live delivery stream.
   const snapshotMatches =
@@ -115,10 +124,12 @@ export function ScoreboardHeader({
       : match?.homeTeam.id;
 
   const isBoundaryFlash =
-    latestBall !== null &&
-    !latestBall.isWicket &&
-    (latestBall.batRuns === 4 || latestBall.batRuns === 6);
-  const isWicketFlash = latestBall !== null && latestBall.isWicket;
+    socketState === "connected" &&
+    displayBall !== null &&
+    !displayBall.isWicket &&
+    (displayBall.batRuns === 4 || displayBall.batRuns === 6);
+  const isWicketFlash =
+    socketState === "connected" && displayBall !== null && displayBall.isWicket;
   const flashClass = isWicketFlash
     ? "event-flash-wicket"
     : isBoundaryFlash
@@ -129,7 +140,7 @@ export function ScoreboardHeader({
 
   // Derived purely from actual match state (no invented player stats).
   const ballsBowled = parseOversToBalls(score?.overs);
-  const maxBalls = DEFAULT_INNINGS_OVERS * 6;
+  const maxBalls = maxOvers * 6;
   const ballsRemaining =
     ballsBowled !== null ? Math.max(0, maxBalls - ballsBowled) : null;
   const currentRunRate = score?.runRate ?? null;
@@ -141,7 +152,7 @@ export function ScoreboardHeader({
     ballsBowled !== null &&
     ballsBowled > 0 &&
     ballsBowled <= maxBalls
-      ? Math.round(currentRunRate * DEFAULT_INNINGS_OVERS)
+      ? Math.round(currentRunRate * maxOvers)
       : null;
 
   const chaseSummary =
@@ -193,7 +204,7 @@ export function ScoreboardHeader({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <FormatPill
-              format={`T${DEFAULT_INNINGS_OVERS}`}
+              format={`T${maxOvers}`}
               className="!border-white/20 !bg-white/12 !text-white backdrop-blur-sm"
             />
             {roundNo !== null && (
@@ -333,7 +344,7 @@ export function ScoreboardHeader({
             ) : (
               <>
                 <span className="text-emerald-100/85">
-                  Projected score ({DEFAULT_INNINGS_OVERS} ov at current rate)
+                  Projected score ({maxOvers} ov at current rate)
                 </span>
                 <span className="rounded-md border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-xs font-extrabold text-emerald-50 tabular-nums">
                   {projectedScore}

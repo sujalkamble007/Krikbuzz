@@ -491,6 +491,28 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
       ).toThrow(/falsely claims dismissal/);
     });
 
+    it.each([
+      "Six runs off the bat, score 42/1.",
+      "Four runs off the bat, score 42/1 after 8.2 overs.",
+      "A cover drive races through mid-off for four, score 42/1.",
+      "A wide adds a run, score 42/1.",
+    ])(
+      "falls back when provider output invents delivery facts: %s",
+      async (line) => {
+        const fetchFn = (async () =>
+          fakeResponse(200, line)) as unknown as typeof fetch;
+        const generator = new GroqCommentaryGenerator(
+          "test-key-facts",
+          "openai/gpt-oss-20b",
+          4000,
+          fetchFn,
+        );
+        const result = await generator.generate(ball);
+        expect(result.source).toBe("fallback");
+        expect(result.text).toContain("42/1");
+      },
+    );
+
     it("returns factual fallback when every model fails", async () => {
       const fetchFn = (async () =>
         fakeResponse(429)) as unknown as typeof fetch;
@@ -738,6 +760,64 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
       expect(rowsRes.rows[0]?.text).toBe(
         `Boundary scored! Total ${input.scoreRuns}/${input.scoreWickets}.`,
       );
+    });
+
+    it("upgrades a persisted factual fallback exactly once when AI recovers", async () => {
+      const outcome = await matchesService.advanceDelivery(dedupMatch.matchId, {
+        delivery: { batRuns: 4, extraRuns: 0 },
+      });
+      if (!outcome.advanced) throw new Error("Delivery did not advance");
+      const input = toCommentaryInput(outcome.ball);
+      const fallback = await new FactualCommentaryGenerator().generate(input);
+      commentaryGenerator.setHandler(async () => fallback);
+      const first = await commentaryService.processBallCommentary(input);
+      expect(first?.source).toBe("fallback");
+
+      const aiText = `Four runs off the bat, score ${input.scoreRuns}/${input.scoreWickets}.`;
+      commentaryGenerator.setHandler(async () => ({
+        text: aiText,
+        source: "ai",
+      }));
+      const client = await connectMatchSocket(
+        wsBaseUrl,
+        hub,
+        dedupMatch.matchId,
+      );
+      try {
+        const upgraded = await Promise.all([
+          commentaryService.processBallCommentary(input),
+          commentaryService.processBallCommentary(input),
+        ]);
+        for (const item of upgraded) {
+          expect(item).toMatchObject({
+            ballId: first?.ballId,
+            text: aiText,
+            source: "ai",
+            status: "generated",
+          });
+        }
+        await waitForCondition(
+          () => client.commentaryEvents.length >= 1,
+          5000,
+          "AI commentary upgrade",
+        );
+        expect(
+          client.commentaryEvents.filter((event) => event.seq === input.seq),
+        ).toHaveLength(1);
+        commentaryGenerator.setHandler(async () => fallback);
+        expect(
+          await commentaryService.processBallCommentary(input),
+        ).toMatchObject({ source: "ai", text: aiText });
+        const rows = await pool.query(
+          "SELECT source, status, text FROM commentaries WHERE ball_id = $1",
+          [first?.ballId],
+        );
+        expect(rows.rows).toEqual([
+          { source: "ai", status: "generated", text: aiText },
+        ]);
+      } finally {
+        await closeSocket(client.socket);
+      }
     });
 
     it("broadcasts { type: 'commentary', matchId, seq, ballId, text, source } live and hydrates REST history ordered by seq ASC", async () => {

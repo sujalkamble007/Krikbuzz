@@ -8,6 +8,7 @@ import { resetGroqKeyStateForTests } from "../src/modules/ai/groq-client";
 import {
   GroqInningsSummaryGenerator,
   InningsSummaryService,
+  type GeneratedInningsSummary,
   type InningsSummaryGenerator,
   type InningsSummaryStats,
 } from "../src/modules/ai/innings-summary.service";
@@ -458,6 +459,7 @@ function createMockPrismaForSummary() {
     inningsId: string;
     summary: string;
     highlights: string[];
+    source: string;
     createdAt: Date;
   } | null = null;
 
@@ -466,6 +468,17 @@ function createMockPrismaForSummary() {
       findUnique: jest.fn().mockResolvedValue({ id: "match-unit-1" }),
     },
     innings: {
+      findFirst: jest.fn().mockImplementation(async () => ({
+        id: inningsId,
+        inningsNo: 1,
+        runs: 13,
+        wickets: 1,
+        legalBalls: 6,
+        status: "completed",
+        round: { roundNo: 1 },
+        battingTeam: { name: "Blue Hawks", shortName: "BLH" },
+        summary: storedSummary,
+      })),
       findMany: jest.fn().mockImplementation(async () => [
         {
           id: inningsId,
@@ -506,16 +519,32 @@ function createMockPrismaForSummary() {
       ]),
     },
     inningsSummary: {
-      create: jest
+      create: jest.fn().mockImplementation(
+        async ({
+          data,
+        }: {
+          data: {
+            inningsId: string;
+            summary: string;
+            highlights: string[];
+            source: string;
+          };
+        }) => {
+          storedSummary = { ...data, createdAt };
+          return storedSummary;
+        },
+      ),
+      updateMany: jest
         .fn()
         .mockImplementation(
           async ({
             data,
           }: {
-            data: { inningsId: string; summary: string; highlights: string[] };
+            data: { summary: string; highlights: string[]; source: string };
           }) => {
-            storedSummary = { ...data, createdAt };
-            return storedSummary;
+            if (storedSummary?.source !== "fallback") return { count: 0 };
+            storedSummary = { ...storedSummary, ...data };
+            return { count: 1 };
           },
         ),
       findUnique: jest.fn().mockImplementation(async () => storedSummary),
@@ -528,6 +557,31 @@ function createMockPrismaForSummary() {
 describe("Phase 19.3 GroqInningsSummaryGenerator and fallback", () => {
   beforeEach(() => {
     resetGroqKeyStateForTests();
+  });
+
+  it("generates a completed innings without a history request and upgrades a fallback on retry", async () => {
+    const generated: GeneratedInningsSummary = {
+      summary: "Blue Hawks finished on 13/1 after 1.0 overs.",
+      highlights: [
+        "1 four and 1 six hit with 0 extras.",
+        "Over 1 yielded 13 runs.",
+        "1 wicket lost (bowled).",
+      ],
+      source: "ai",
+    };
+    const generate = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("Provider unavailable"))
+      .mockResolvedValue(generated);
+    const prisma = createMockPrismaForSummary();
+    const service = new InningsSummaryService(prisma, { generate });
+    const first = await service.processCompletedInnings("inn-unit-1");
+    expect(first?.source).toBe("fallback");
+    expect(first?.highlights).toHaveLength(3);
+    const second = await service.processCompletedInnings("inn-unit-1");
+    expect(second).toMatchObject(generated);
+    expect(await service.processCompletedInnings("inn-unit-1")).toEqual(second);
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it("returns a valid 3-highlight AI summary from GroqInningsSummaryGenerator", async () => {
@@ -603,6 +657,28 @@ describe("Phase 19.3 GroqInningsSummaryGenerator and fallback", () => {
         content: JSON.stringify({
           summary: "Blue Hawks finished on 13/1 in 1.0 overs.",
           highlights: ["Over 1 produced 13 runs.", "Lost 1 wicket (bowled)."],
+        }),
+      },
+      {
+        name: "fabricated sixes with correct score",
+        content: JSON.stringify({
+          summary: "Blue Hawks finished on 13/1 in 1.0 overs.",
+          highlights: [
+            "Hit 99 sixes.",
+            "Over 1 produced 13 runs.",
+            "Lost 1 wicket (bowled).",
+          ],
+        }),
+      },
+      {
+        name: "fabricated run rate with correct score",
+        content: JSON.stringify({
+          summary: "Blue Hawks finished on 13/1 at a run rate of 99.00.",
+          highlights: [
+            "Hit 1 four and 1 six.",
+            "Over 1 produced 13 runs.",
+            "Lost 1 wicket (bowled).",
+          ],
         }),
       },
     ];

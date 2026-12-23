@@ -11,6 +11,9 @@ kill_timeout = 30
 [build]
   dockerfile = 'Dockerfile.api'
 
+[deploy]
+  release_command = 'pnpm --filter @krikbuzz/database db:migrate'
+
 [env]
   COMMENTARY_WORKER_ENABLED = 'true'
   COMMENTARY_QUEUE_MODE = 'direct'

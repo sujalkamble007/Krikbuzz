@@ -92,6 +92,7 @@ export interface EnqueueOutboxInput {
 }
 
 export interface ClaimOutboxBatchInput {
+  destinations?: readonly string[];
   batchSize: number;
   claimToken: string;
   leaseDurationMs: number;

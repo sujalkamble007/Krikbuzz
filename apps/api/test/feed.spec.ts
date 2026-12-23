@@ -81,6 +81,9 @@ function makeEnv(overrides: {
     openRouterApiKey: undefined,
     openRouterCommentaryModels: ["google/gemma-4-26b-a4b-it:free"],
     redisPubSubEnabled: false,
+    vapidPublicKey: undefined,
+    vapidPrivateKey: undefined,
+    vapidSubject: undefined,
     ...overrides,
   } as AppEnvironment;
 }

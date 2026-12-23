@@ -403,6 +403,14 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
         .send({ innings: 1, over: 3, bucket: "6-10" })
         .expect(400);
     });
+
+    it("rejects a stale round even when the innings and over match", async () => {
+      await request(app.getHttpServer())
+        .post(`/api/matches/${validationMatch.matchId}/predictions`)
+        .set("Authorization", `Bearer ${fan1.token}`)
+        .send({ innings: 1, over: 1, bucket: "6-10", roundNo: 2 })
+        .expect(409);
+    });
   });
 
   describe("2. Next-over prediction & concurrent duplicate race", () => {
