@@ -32,6 +32,7 @@ import type {
   AdvanceResult,
   BallEventPayload,
   MatchSummaryDto,
+  PredictionEligibilityDto,
 } from "./matches.types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -156,15 +157,51 @@ export class MatchesService {
             innings: {
               orderBy: { inningsNo: "desc" },
               take: 1,
+              include: {
+                overs: {
+                  where: {
+                    OR: [
+                      { startedAt: { not: null } },
+                      { status: { in: ["active", "closed"] } },
+                    ],
+                  },
+                  orderBy: { overNo: "desc" },
+                  take: 1,
+                  select: { overNo: true },
+                },
+              },
             },
           },
         },
       },
     });
 
+    const maxOvers = this.env.matchMaxOvers;
+
     const matches: MatchSummaryDto[] = rows.map((match) => {
       const activeRound = match.rounds[0] ?? null;
       const latestInnings = activeRound?.innings[0] ?? null;
+
+      let predictionEligibility: PredictionEligibilityDto | null = null;
+      if (activeRound && latestInnings && latestInnings.status === "active") {
+        const latestStartedOver = latestInnings.overs[0]?.overNo ?? null;
+        const nextOver = latestStartedOver ? latestStartedOver + 1 : 1;
+        if (nextOver > maxOvers) {
+          predictionEligibility = {
+            roundNo: activeRound.roundNo,
+            innings: latestInnings.inningsNo,
+            over: maxOvers,
+            open: false,
+          };
+        } else {
+          predictionEligibility = {
+            roundNo: activeRound.roundNo,
+            innings: latestInnings.inningsNo,
+            over: nextOver,
+            open: true,
+          };
+        }
+      }
 
       return {
         id: match.id,
@@ -196,6 +233,8 @@ export class MatchesService {
               target: latestInnings.target,
             }
           : null,
+        maxOvers,
+        predictionEligibility,
       };
     });
 

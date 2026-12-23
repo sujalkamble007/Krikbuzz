@@ -877,11 +877,19 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     const client = createMatchSocketClient({
       matchId,
       initialSeq: initialSocketSeqRef.current,
-      onBall: (message) => {
-        if (!isBallEventPayload(message)) {
-          return;
+      stallMs: 12000,
+      applyBalls: (batch) => {
+        const accepted: BallEventPayload[] = [];
+        for (const message of batch) {
+          if (!isBallEventPayload(message) || message.matchId !== matchId) {
+            return false;
+          }
+          accepted.push(message);
         }
-        enqueueBall(message);
+        for (const ball of accepted) {
+          enqueueBall(ball);
+        }
+        return true;
       },
       onMessage: (message) => {
         if (isCommentaryEvent(message) && message.matchId === matchId) {
@@ -938,6 +946,84 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       }
     };
   }, [matchId, matchReady, enqueueBall, ingestChatMessage]);
+
+  // Refresh match metadata and force reconnect when returning to foreground
+  // (mitigates Safari background-tab WS freeze leaving stale LIVE scores).
+  useEffect(() => {
+    if (!matchReady) {
+      return;
+    }
+
+    let activeController: AbortController | null = null;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+
+      void fetchMatches(controller.signal)
+        .then((matches) => {
+          if (controller.signal.aborted) return;
+          const found = matches.find((item) => item.id === matchId);
+          if (!found) return;
+          setLoadState((prev) => {
+            if (prev.status !== "ready" || prev.match.id !== matchId) {
+              return prev;
+            }
+            const sameRound = prev.match.roundNo === found.roundNo;
+            if (sameRound && found.lastSeq < prev.match.lastSeq) {
+              return prev;
+            }
+            const prevElig = prev.match.predictionEligibility;
+            const nextElig = found.predictionEligibility;
+            const sameEligibility =
+              prevElig?.roundNo === nextElig?.roundNo &&
+              prevElig?.innings === nextElig?.innings &&
+              prevElig?.over === nextElig?.over &&
+              prevElig?.open === nextElig?.open;
+            if (
+              sameRound &&
+              sameEligibility &&
+              prev.match.lastSeq === found.lastSeq &&
+              prev.match.roundStatus === found.roundStatus &&
+              prev.match.innings?.inningsNo === found.innings?.inningsNo &&
+              prev.match.innings?.runs === found.innings?.runs &&
+              prev.match.innings?.wickets === found.innings?.wickets &&
+              prev.match.innings?.overs === found.innings?.overs &&
+              prev.match.innings?.status === found.innings?.status
+            ) {
+              return prev;
+            }
+            return { status: "ready", match: found, fromCache: false };
+          });
+          const wsClient = wsClientRef.current;
+          if (
+            wsClient &&
+            (found.lastSeq > highestSeqRef.current ||
+              wsClient.getState() !== "connected")
+          ) {
+            wsClient.reconnect();
+          }
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          const wsClient = wsClientRef.current;
+          if (wsClient && wsClient.getState() !== "connected") {
+            wsClient.reconnect();
+          }
+        });
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      activeController?.abort();
+    };
+  }, [matchId, matchReady]);
 
   const latestBall =
     balls.length > 0 ? (balls[balls.length - 1] ?? null) : null;
@@ -1291,58 +1377,90 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       </div>
 
       <div
-        key={activeTab}
-        id={`panel-${activeTab}`}
+        id="panel-live"
         role="tabpanel"
-        aria-labelledby={`tab-${activeTab}`}
-        tabIndex={0}
+        aria-labelledby="tab-live"
+        hidden={activeTab !== "live"}
+        tabIndex={activeTab === "live" ? 0 : undefined}
         className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
       >
-        {activeTab === "live" && (
-          <BallFeed groups={overGroups} commentaryBySeq={commentaryBySeq} />
-        )}
-        {activeTab === "scorecard" && (
-          <ScorecardTable
-            overGroups={overGroups}
-            summaries={inningsSummaries}
-          />
-        )}
-        {activeTab === "predictions" && (
-          <PredictionsPanel
-            matchId={matchId}
-            match={loadState.match}
-            latestBall={latestBall}
-          />
-        )}
-        {activeTab === "leaderboard" && (
-          <LeaderboardPanel
-            leaderboard={leaderboard}
-            loading={leaderboardLoading}
-            error={leaderboardError}
-            currentUserId={user?.id ?? null}
-            onRetry={() => {
-              setLeaderboardLoading(true);
-              setLeaderboardError(null);
-              setLeaderboardAttempt((value) => value + 1);
-            }}
-          />
-        )}
-        {activeTab === "chat" && (
-          <ChatPanel
-            matchId={matchId}
-            messages={chatMessages}
-            loading={chatLoading}
-            error={chatError}
-            currentUserId={user?.id ?? null}
-            onRetry={() => {
-              setChatLoading(true);
-              setChatError(null);
-              setChatAttempt((value) => value + 1);
-            }}
-            onMessageSent={ingestChatMessage}
-          />
-        )}
-        {activeTab === "ask" && <AskPanel matchId={matchId} />}
+        <BallFeed groups={overGroups} commentaryBySeq={commentaryBySeq} />
+      </div>
+      <div
+        id="panel-scorecard"
+        role="tabpanel"
+        aria-labelledby="tab-scorecard"
+        hidden={activeTab !== "scorecard"}
+        tabIndex={activeTab === "scorecard" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <ScorecardTable overGroups={overGroups} summaries={inningsSummaries} />
+      </div>
+      <div
+        id="panel-predictions"
+        role="tabpanel"
+        aria-labelledby="tab-predictions"
+        hidden={activeTab !== "predictions"}
+        tabIndex={activeTab === "predictions" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <PredictionsPanel
+          matchId={matchId}
+          match={loadState.match}
+          latestBall={latestBall}
+        />
+      </div>
+      <div
+        id="panel-leaderboard"
+        role="tabpanel"
+        aria-labelledby="tab-leaderboard"
+        hidden={activeTab !== "leaderboard"}
+        tabIndex={activeTab === "leaderboard" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <LeaderboardPanel
+          leaderboard={leaderboard}
+          loading={leaderboardLoading}
+          error={leaderboardError}
+          currentUserId={user?.id ?? null}
+          onRetry={() => {
+            setLeaderboardLoading(true);
+            setLeaderboardError(null);
+            setLeaderboardAttempt((value) => value + 1);
+          }}
+        />
+      </div>
+      <div
+        id="panel-chat"
+        role="tabpanel"
+        aria-labelledby="tab-chat"
+        hidden={activeTab !== "chat"}
+        tabIndex={activeTab === "chat" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <ChatPanel
+          matchId={matchId}
+          messages={chatMessages}
+          loading={chatLoading}
+          error={chatError}
+          currentUserId={user?.id ?? null}
+          onRetry={() => {
+            setChatLoading(true);
+            setChatError(null);
+            setChatAttempt((value) => value + 1);
+          }}
+          onMessageSent={ingestChatMessage}
+        />
+      </div>
+      <div
+        id="panel-ask"
+        role="tabpanel"
+        aria-labelledby="tab-ask"
+        hidden={activeTab !== "ask"}
+        tabIndex={activeTab === "ask" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <AskPanel matchId={matchId} />
       </div>
 
       <p

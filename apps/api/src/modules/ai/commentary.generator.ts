@@ -43,6 +43,38 @@ export function validateCommentaryLine(raw: string): string {
   return cleaned;
 }
 
+const SCORE_PATTERN = /\b(\d+)\/(\d+)\b/g;
+const NON_DISMISSAL_WICKET_PHRASE =
+  /\b(?:down|over|around|round|across|between|to|past|through|along)\s+(?:the\s+)?wickets?\b|\b(?:out\s+of\s+(?:the\s+)?(?:park|ground|stadium|reach|bounds)|stepped\s+out|came\s+out|walking\s+out|out\s+to\s+(?:deep|mid|long|cover|point|fine|square|backward|extra)|caught\s+(?:the\s+edge|a\s+thick\s+edge|an\s+edge|it\s+well\s+for\s+(?:a\s+dot|one|two|three|four|six)|short\s+of)|no\s+(?:wicket|out|bowled|caught|lbw|stumped)|not\s+(?:a\s+|an\s+)?(?:wicket|out|bowled|caught|lbw|stumped)|without\s+(?:a\s+|any\s+)?(?:wicket|loss)|avoid(?:s|ed)?\s+(?:a\s+|the\s+)?wicket|never\s+(?:out|bowled|caught|lbw|stumped))\b/gi;
+const WICKET_CLAIM_PATTERN = /\b(wicket|out|bowled|caught|lbw|stumped)\b/i;
+
+export function validateCommentaryFacts(
+  text: string,
+  ball: CommentaryBallInput,
+): void {
+  const expectedScore = `${ball.scoreRuns}/${ball.scoreWickets}`;
+  SCORE_PATTERN.lastIndex = 0;
+  let scoreMatch: RegExpExecArray | null;
+  while ((scoreMatch = SCORE_PATTERN.exec(text)) !== null) {
+    const mentionedScore = `${scoreMatch[1]}/${scoreMatch[2]}`;
+    if (mentionedScore !== expectedScore) {
+      throw new Error(
+        `Commentary score mismatch: expected ${expectedScore}, got ${mentionedScore}`,
+      );
+    }
+  }
+
+  if (!ball.isWicket) {
+    const withoutNonDismissals = text.replace(NON_DISMISSAL_WICKET_PHRASE, " ");
+    const claimMatch = WICKET_CLAIM_PATTERN.exec(withoutNonDismissals);
+    if (claimMatch) {
+      throw new Error(
+        `Commentary falsely claims dismissal (${claimMatch[1]}) on non-wicket ball`,
+      );
+    }
+  }
+}
+
 function formatExtraLabel(extraType: CommentaryBallInput["extraType"]): string {
   switch (extraType) {
     case "wide":
@@ -123,11 +155,12 @@ export class FactualCommentaryGenerator implements CommentaryGenerator {
 }
 
 const GROQ_RATE_LIMIT_COOLDOWN_MS = 30_000;
+const GROQ_FALLBACK_COMMENTARY_MODEL = "allam-2-7b";
 
 export class GroqCommentaryGenerator implements CommentaryGenerator {
   private readonly apiKeys: string[];
   private readonly fallback = new FactualCommentaryGenerator();
-  private cooldownUntilMs = 0;
+  private readonly modelCooldownUntilMs = new Map<string, number>();
 
   constructor(
     apiKeys: string | readonly string[],
@@ -139,51 +172,69 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
   }
 
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
-    if (Date.now() < this.cooldownUntilMs) {
-      return this.fallback.generate(ball);
-    }
+    const models =
+      this.model === GROQ_FALLBACK_COMMENTARY_MODEL
+        ? [this.model]
+        : [this.model, GROQ_FALLBACK_COMMENTARY_MODEL];
 
-    try {
-      const content = await callGroqWithFailover({
-        apiKeys: this.apiKeys,
-        model: this.model,
-        temperature: 0.2,
-        maxTokens: 100,
-        timeoutMs: this.timeoutMs,
-        fetchFn: this.fetchFn,
-        messages: [
-          { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: JSON.stringify({
-              ball: {
-                over: ball.over,
-                ball: ball.ball,
-                batRuns: ball.batRuns,
-                extraRuns: ball.extraRuns,
-                extraType: ball.extraType,
-                isLegal: ball.isLegal,
-                isWicket: ball.isWicket,
-                dismissalKind: ball.dismissalKind,
-                scoreRuns: ball.scoreRuns,
-                scoreWickets: ball.scoreWickets,
-                scoreOvers: ball.scoreOvers,
-              },
-            }),
-          },
-        ],
-      });
+    const payload = JSON.stringify({
+      ball: {
+        over: ball.over,
+        ball: ball.ball,
+        batRuns: ball.batRuns,
+        extraRuns: ball.extraRuns,
+        extraType: ball.extraType,
+        isLegal: ball.isLegal,
+        isWicket: ball.isWicket,
+        dismissalKind: ball.dismissalKind,
+        scoreRuns: ball.scoreRuns,
+        scoreWickets: ball.scoreWickets,
+        scoreOvers: ball.scoreOvers,
+      },
+    });
 
-      return {
-        text: validateCommentaryLine(content),
-        source: "ai",
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (message.includes("429")) {
-        this.cooldownUntilMs = Date.now() + GROQ_RATE_LIMIT_COOLDOWN_MS;
+    const deadlineMs = Date.now() + this.timeoutMs;
+    for (const model of models) {
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs <= 100) {
+        break;
       }
-      return this.fallback.generate(ball);
+      const cooldownUntil = this.modelCooldownUntilMs.get(model) ?? 0;
+      if (Date.now() < cooldownUntil) {
+        continue;
+      }
+
+      try {
+        const content = await callGroqWithFailover({
+          apiKeys: this.apiKeys,
+          model,
+          temperature: 0.2,
+          maxTokens: 100,
+          timeoutMs: remainingMs,
+          fetchFn: this.fetchFn,
+          messages: [
+            { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
+            { role: "user", content: payload },
+          ],
+        });
+
+        const text = validateCommentaryLine(content);
+        validateCommentaryFacts(text, ball);
+        return {
+          text,
+          source: "ai",
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (message.includes("429")) {
+          this.modelCooldownUntilMs.set(
+            model,
+            Date.now() + GROQ_RATE_LIMIT_COOLDOWN_MS,
+          );
+        }
+      }
     }
+
+    return this.fallback.generate(ball);
   }
 }

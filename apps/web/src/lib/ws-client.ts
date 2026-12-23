@@ -11,7 +11,10 @@ export interface MatchSocketOptions {
   matchId: string;
   initialSeq?: number;
   urlBuilder?: (matchId: string, since: number) => string;
-  onBall: (ball: BallMessage) => void;
+  onBall?: (ball: BallMessage) => void;
+  fetchHistory?: (since: number) => Promise<BallMessage[]>;
+  applyBalls?: (balls: BallMessage[], isReplay: boolean) => boolean;
+  stallMs?: number;
   onMessage?: (message: Record<string, unknown>) => void;
   onStateChange?: (state: MatchSocketState) => void;
   onGap?: (expectedSeq: number, receivedSeq: number) => void;
@@ -96,6 +99,9 @@ export function createMatchSocketClient(
     initialSeq = 0,
     urlBuilder = defaultUrlBuilder,
     onBall,
+    fetchHistory,
+    applyBalls,
+    stallMs,
     onMessage,
     onStateChange,
     onGap,
@@ -111,8 +117,13 @@ export function createMatchSocketClient(
   let state: MatchSocketState = "connecting";
   let socket: WebSocket | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectAttempt = 0;
+  let connectionGeneration = 0;
   let closed = false;
+
+  const hasStallWatchdog =
+    typeof stallMs === "number" && Number.isFinite(stallMs) && stallMs > 0;
 
   const setState = (next: MatchSocketState) => {
     if (state === next) return;
@@ -127,7 +138,26 @@ export function createMatchSocketClient(
     }
   };
 
+  const clearStallTimer = () => {
+    if (stallTimer !== undefined) {
+      globalThis.clearTimeout(stallTimer);
+      stallTimer = undefined;
+    }
+  };
+
+  const armStallTimer = () => {
+    if (!hasStallWatchdog || closed) return;
+    clearStallTimer();
+    stallTimer = globalThis.setTimeout(() => {
+      stallTimer = undefined;
+      if (closed) return;
+      detachAndCloseSocket("Socket stalled");
+      scheduleReconnect();
+    }, stallMs);
+  };
+
   const detachAndCloseSocket = (reason: string) => {
+    clearStallTimer();
     if (!socket) return;
     const current = socket;
     socket = undefined;
@@ -167,12 +197,28 @@ export function createMatchSocketClient(
     }, delayMs);
   };
 
-  const connect = () => {
-    if (closed) return;
-    clearReconnectTimer();
-    detachAndCloseSocket("Reconnecting");
+  const matchesRoom = (ball: BallMessage): boolean => {
+    return ball.matchId === undefined || ball.matchId === matchId;
+  };
 
-    setState(reconnectAttempt > 0 ? "reconnecting" : "connecting");
+  const validateReplayBatch = (
+    raw: unknown,
+    startAfterSeq: number,
+  ): BallMessage[] | null => {
+    if (!Array.isArray(raw)) return null;
+    const batch: BallMessage[] = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const item: unknown = raw[i];
+      if (!isBallMessage(item)) return null;
+      if (!matchesRoom(item)) return null;
+      if (item.seq !== startAfterSeq + 1 + i) return null;
+      batch.push(item);
+    }
+    return batch;
+  };
+
+  const openSocket = (generation: number) => {
+    if (closed || generation !== connectionGeneration) return;
 
     let currentSocket: WebSocket;
     try {
@@ -185,13 +231,25 @@ export function createMatchSocketClient(
     socket = currentSocket;
 
     currentSocket.onopen = () => {
-      if (closed || socket !== currentSocket) return;
-      reconnectAttempt = 0;
+      if (
+        closed ||
+        socket !== currentSocket ||
+        generation !== connectionGeneration
+      ) {
+        return;
+      }
       setState("connected");
+      armStallTimer();
     };
 
     currentSocket.onmessage = (event) => {
-      if (closed || socket !== currentSocket) return;
+      if (
+        closed ||
+        socket !== currentSocket ||
+        generation !== connectionGeneration
+      ) {
+        return;
+      }
       if (typeof event.data !== "string") return;
 
       let payload: unknown;
@@ -203,7 +261,13 @@ export function createMatchSocketClient(
 
       if (!isRecord(payload)) return;
 
+      reconnectAttempt = 0;
+      armStallTimer();
+
       if (isBallMessage(payload)) {
+        if (!matchesRoom(payload)) {
+          return;
+        }
         if (payload.seq <= lastSeq) {
           return;
         }
@@ -216,8 +280,16 @@ export function createMatchSocketClient(
           }
           return;
         }
+        if (applyBalls) {
+          const accepted = applyBalls([payload], false);
+          if (!accepted) {
+            detachAndCloseSocket("Ball rejected");
+            scheduleReconnect();
+            return;
+          }
+        }
         lastSeq = payload.seq;
-        onBall(payload);
+        onBall?.(payload);
         return;
       }
 
@@ -225,16 +297,79 @@ export function createMatchSocketClient(
     };
 
     currentSocket.onerror = () => {
-      if (closed || socket !== currentSocket) return;
+      if (
+        closed ||
+        socket !== currentSocket ||
+        generation !== connectionGeneration
+      ) {
+        return;
+      }
       detachAndCloseSocket("Socket error");
       scheduleReconnect();
     };
 
     currentSocket.onclose = () => {
-      if (closed || socket !== currentSocket) return;
+      if (
+        closed ||
+        socket !== currentSocket ||
+        generation !== connectionGeneration
+      ) {
+        return;
+      }
+      clearStallTimer();
       socket = undefined;
       scheduleReconnect();
     };
+  };
+
+  const connect = () => {
+    if (closed) return;
+    connectionGeneration += 1;
+    const generation = connectionGeneration;
+
+    clearReconnectTimer();
+    detachAndCloseSocket("Reconnecting");
+
+    setState(reconnectAttempt > 0 ? "reconnecting" : "connecting");
+
+    if (!fetchHistory) {
+      openSocket(generation);
+      return;
+    }
+
+    const since = lastSeq;
+    void fetchHistory(since)
+      .then((history) => {
+        if (closed || generation !== connectionGeneration) return;
+        const batch = validateReplayBatch(history, since);
+        if (batch === null) {
+          scheduleReconnect();
+          return;
+        }
+        if (batch.length > 0) {
+          if (applyBalls) {
+            const accepted = applyBalls(batch, true);
+            if (!accepted) {
+              scheduleReconnect();
+              return;
+            }
+          }
+          const lastReplayBall = batch[batch.length - 1];
+          if (lastReplayBall) {
+            lastSeq = lastReplayBall.seq;
+          }
+          if (onBall) {
+            for (const ball of batch) {
+              onBall(ball);
+            }
+          }
+        }
+        openSocket(generation);
+      })
+      .catch(() => {
+        if (closed || generation !== connectionGeneration) return;
+        scheduleReconnect();
+      });
   };
 
   connect();
@@ -254,6 +389,7 @@ export function createMatchSocketClient(
     close() {
       if (closed) return;
       closed = true;
+      connectionGeneration += 1;
       clearReconnectTimer();
       detachAndCloseSocket("Client closed");
       setState("closed");

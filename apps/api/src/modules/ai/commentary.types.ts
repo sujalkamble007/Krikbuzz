@@ -23,6 +23,8 @@ export interface CommentaryItemDto {
   seq: number;
   ballId: string;
   text: string;
+  source?: "ai" | "fallback" | "legacy";
+  status?: "generated" | "fallback" | "legacy";
   createdAt: string;
 }
 

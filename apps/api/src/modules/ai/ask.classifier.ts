@@ -41,6 +41,19 @@ export function isInjectionAttempt(question: string): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(question));
 }
 
+const UNSUPPORTED_CONTEXT_PATTERNS: readonly RegExp[] = [
+  // Future / outcome-prediction / hypothetical / past-season queries
+  /\b(tomorrow|next\s+(week|month|year|match|series|game|season|tournament)|yesterday|last\s+(year|month|week|season)|will\s+win|who\s+will|going\s+to\s+win|predict\s+(the\s+)?(winner|outcome|result|score|match)|match\s+prediction|forecast|future|upcoming\s+match|betting|odds)\b/i,
+  // Other sports
+  /\b(football|soccer|premier\s+league|la\s+liga|champions\s+league|fifa|nba|basketball|tennis|wimbledon|nfl|baseball|mlb|hockey|nhl|rugby|golf|badminton|kabaddi|formula\s*1|f1|motogp|chess|boxing|ufc|mma|olympics)\b/i,
+  // External / non-match topics
+  /\b(weather|temperature|rain\s+forecast|stock|bitcoin|crypto|election|president|prime\s+minister|recipe|movie|capital\s+of|ipl\s+20\d{2}|world\s+cup\s+20\d{2})\b/i,
+];
+
+export function isUnsupportedContext(question: string): boolean {
+  return UNSUPPORTED_CONTEXT_PATTERNS.some((pattern) => pattern.test(question));
+}
+
 const INTENT_RULES: ReadonlyArray<{
   readonly intent: Exclude<AskIntent, "UNSUPPORTED">;
   readonly patterns: readonly RegExp[];
@@ -166,7 +179,11 @@ const INTENT_RULES: ReadonlyArray<{
 export class DeterministicIntentClassifier implements IntentClassifier {
   async classify(question: string): Promise<AskIntent> {
     const normalized = question.trim();
-    if (normalized.length === 0 || isInjectionAttempt(normalized)) {
+    if (
+      normalized.length === 0 ||
+      isInjectionAttempt(normalized) ||
+      isUnsupportedContext(normalized)
+    ) {
       return "UNSUPPORTED";
     }
 
@@ -206,7 +223,11 @@ export class GroqIntentClassifier implements IntentClassifier {
 
   async classify(question: string): Promise<AskIntent> {
     const normalized = question.trim();
-    if (normalized.length === 0 || isInjectionAttempt(normalized)) {
+    if (
+      normalized.length === 0 ||
+      isInjectionAttempt(normalized) ||
+      isUnsupportedContext(normalized)
+    ) {
       return "UNSUPPORTED";
     }
 

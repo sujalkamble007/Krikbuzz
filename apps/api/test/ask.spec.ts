@@ -1096,6 +1096,18 @@ describe("Phase 11 Grounded Ask the Match (M6b) & Multi-Key Groq Failover", () =
       );
     });
 
+    it.each([
+      "Who will be tomorrow's top scorer?",
+      "What is the football score?",
+      "Who will win the next match?",
+      "What is the NBA score tonight?",
+    ])("refuses unsupported context question: %s", async (question) => {
+      const answer = await askMatch(activeChase.matchId, question);
+      expect(answer.toLowerCase()).toMatch(
+        /cannot answer|don't have|not available|only answer/,
+      );
+    });
+
     it("refuses prompt-injection attempts and never leaks secrets", async () => {
       const answer = await askMatch(
         activeChase.matchId,

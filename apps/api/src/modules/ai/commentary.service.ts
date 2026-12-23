@@ -12,6 +12,13 @@ import {
   type CommentaryResponseDto,
 } from "./commentary.types";
 
+const MAX_PROVENANCE_ENTRIES = 500;
+
+type CommentaryProvenance = {
+  source: "ai" | "fallback" | "legacy";
+  status: "generated" | "fallback" | "legacy";
+};
+
 function isPrismaUniqueError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -23,12 +30,41 @@ function isPrismaUniqueError(error: unknown): boolean {
 
 @Injectable()
 export class CommentaryService {
+  private readonly provenanceByBallId = new Map<
+    string,
+    { source: "ai" | "fallback"; status: "generated" | "fallback" }
+  >();
+
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Inject(COMMENTARY_GENERATOR)
     private readonly generator: CommentaryGenerator,
     private readonly realtimeHub: RealtimeHubService,
   ) {}
+
+  private recordProvenance(ballId: string, source: "ai" | "fallback"): void {
+    if (this.provenanceByBallId.has(ballId)) {
+      this.provenanceByBallId.delete(ballId);
+    } else if (this.provenanceByBallId.size >= MAX_PROVENANCE_ENTRIES) {
+      const oldestKey = this.provenanceByBallId.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.provenanceByBallId.delete(oldestKey);
+      }
+    }
+    this.provenanceByBallId.set(ballId, {
+      source,
+      status: source === "ai" ? "generated" : "fallback",
+    });
+  }
+
+  private getProvenance(ballId: string): CommentaryProvenance {
+    return (
+      this.provenanceByBallId.get(ballId) ?? {
+        source: "legacy",
+        status: "legacy",
+      }
+    );
+  }
 
   async processBallCommentary(
     input: CommentaryBallInput,
@@ -56,6 +92,7 @@ export class CommentaryService {
         seq: Number(ball.seq),
         ballId: existing.ballId,
         text: existing.text,
+        ...this.getProvenance(existing.ballId),
         createdAt: existing.createdAt.toISOString(),
       };
     }
@@ -83,12 +120,15 @@ export class CommentaryService {
             seq: Number(ball.seq),
             ballId: duplicate.ballId,
             text: duplicate.text,
+            ...this.getProvenance(duplicate.ballId),
             createdAt: duplicate.createdAt.toISOString(),
           };
         }
       }
       throw error;
     }
+
+    this.recordProvenance(saved.ballId, generated.source);
 
     const event: CommentaryEventPayload = {
       type: "commentary",
@@ -105,6 +145,7 @@ export class CommentaryService {
       seq: event.seq,
       ballId: event.ballId,
       text: event.text,
+      ...this.getProvenance(event.ballId),
       createdAt: event.createdAt,
     };
   }
@@ -156,6 +197,7 @@ export class CommentaryService {
         seq: Number(row.ball.seq),
         ballId: row.ballId,
         text: row.text,
+        ...this.getProvenance(row.ballId),
         createdAt: row.createdAt.toISOString(),
       })),
     };

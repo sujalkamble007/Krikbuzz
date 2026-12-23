@@ -42,6 +42,13 @@ export interface MatchSummaryInningsDto {
   target: number | null;
 }
 
+export interface PredictionEligibilityDto {
+  roundNo: number;
+  innings: number;
+  over: number;
+  open: boolean;
+}
+
 export interface MatchSummaryDto {
   id: string;
   homeTeam: MatchTeamDto;
@@ -50,6 +57,8 @@ export interface MatchSummaryDto {
   roundNo: number | null;
   roundStatus: string | null;
   innings: MatchSummaryInningsDto | null;
+  maxOvers?: number;
+  predictionEligibility?: PredictionEligibilityDto | null;
 }
 
 export interface OverGroup {
@@ -135,6 +144,21 @@ function isInningsSummary(value: unknown): value is MatchSummaryInningsDto {
   );
 }
 
+function isPredictionEligibility(
+  value: unknown,
+): value is PredictionEligibilityDto {
+  return (
+    isRecord(value) &&
+    Number.isSafeInteger(value.roundNo) &&
+    (value.roundNo as number) >= 1 &&
+    Number.isSafeInteger(value.innings) &&
+    (value.innings as number) >= 1 &&
+    Number.isSafeInteger(value.over) &&
+    (value.over as number) >= 1 &&
+    typeof value.open === "boolean"
+  );
+}
+
 function isMatchSummary(value: unknown): value is MatchSummaryDto {
   return (
     isRecord(value) &&
@@ -144,7 +168,13 @@ function isMatchSummary(value: unknown): value is MatchSummaryDto {
     typeof value.lastSeq === "number" &&
     (value.roundNo === null || typeof value.roundNo === "number") &&
     (value.roundStatus === null || typeof value.roundStatus === "string") &&
-    (value.innings === null || isInningsSummary(value.innings))
+    (value.innings === null || isInningsSummary(value.innings)) &&
+    (value.maxOvers === undefined ||
+      (Number.isSafeInteger(value.maxOvers) &&
+        (value.maxOvers as number) >= 1)) &&
+    (value.predictionEligibility === undefined ||
+      value.predictionEligibility === null ||
+      isPredictionEligibility(value.predictionEligibility))
   );
 }
 

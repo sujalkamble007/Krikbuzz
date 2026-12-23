@@ -42,6 +42,13 @@ export interface MatchSummaryInningsDto {
   target: number | null;
 }
 
+export interface PredictionEligibilityDto {
+  roundNo: number;
+  innings: number;
+  over: number;
+  open: boolean;
+}
+
 export interface MatchSummaryDto {
   id: string;
   homeTeam: MatchTeamDto;
@@ -50,6 +57,8 @@ export interface MatchSummaryDto {
   roundNo: number | null;
   roundStatus: string | null;
   innings: MatchSummaryInningsDto | null;
+  maxOvers?: number;
+  predictionEligibility?: PredictionEligibilityDto | null;
 }
 
 export interface AdvanceOptions {

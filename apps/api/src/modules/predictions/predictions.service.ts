@@ -15,6 +15,7 @@ import {
   predictionRepository,
   runInTransaction,
 } from "@krikbuzz/database";
+import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { PRISMA_CLIENT } from "../auth";
 import {
   parseRoundNoQuery,
@@ -54,7 +55,10 @@ function isUniqueConstraintError(error: unknown): boolean {
 
 @Injectable()
 export class PredictionsService {
-  constructor(@Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
+    @Inject(APP_ENV) private readonly env: AppEnvironment,
+  ) {}
 
   async submitPrediction(
     matchId: string,
@@ -95,6 +99,10 @@ export class PredictionsService {
         );
       }
 
+      if (input.over > this.env.matchMaxOvers) {
+        throw new BadRequestException("Over exceeds match maximum overs");
+      }
+
       // Determine the single eligible upcoming over:
       // once an over has started (including via wide/no-ball), only overNo + 1 is open.
       const latestStartedOver = await tx.over.findFirst({
@@ -110,6 +118,10 @@ export class PredictionsService {
       const eligibleOverNo = latestStartedOver
         ? latestStartedOver.overNo + 1
         : 1;
+
+      if (eligibleOverNo > this.env.matchMaxOvers) {
+        throw new ConflictException("No upcoming over remains in this innings");
+      }
 
       if (input.over < eligibleOverNo) {
         throw new ConflictException("Over has already started or closed");

@@ -25,21 +25,69 @@ const BUCKET_DESCRIPTIONS: Record<PredictionBucket, string> = {
   "11+": "Big over",
 };
 
+const DEFAULT_MAX_OVERS = 5;
+
 interface TargetOver {
   innings: number;
   over: number;
   roundNo: number | null;
+  open: boolean;
 }
 
 function getTargetNextOver(
   match: MatchSummaryDto,
   latestBall: BallEventPayload | null,
 ): TargetOver {
+  const maxOvers =
+    typeof match.maxOvers === "number" && match.maxOvers >= 1
+      ? match.maxOvers
+      : DEFAULT_MAX_OVERS;
+  const eligibility = match.predictionEligibility ?? null;
+
   if (latestBall) {
+    // Prefer authoritative server eligibility when it is at or ahead of the
+    // latest streamed ball.
+    if (
+      eligibility !== null &&
+      (eligibility.roundNo > latestBall.roundNo ||
+        (eligibility.roundNo === latestBall.roundNo &&
+          eligibility.innings > latestBall.innings) ||
+        (eligibility.roundNo === latestBall.roundNo &&
+          eligibility.innings === latestBall.innings &&
+          eligibility.over >= latestBall.over + 1))
+    ) {
+      return {
+        innings: eligibility.innings,
+        over: Math.min(eligibility.over, maxOvers),
+        roundNo: eligibility.roundNo,
+        open: eligibility.open && eligibility.over <= maxOvers,
+      };
+    }
+
+    const nextOver = latestBall.over + 1;
+    if (nextOver > maxOvers) {
+      return {
+        innings: latestBall.innings,
+        over: maxOvers,
+        roundNo: latestBall.roundNo,
+        open: false,
+      };
+    }
+
     return {
       innings: latestBall.innings,
-      over: latestBall.over + 1,
+      over: nextOver,
       roundNo: latestBall.roundNo,
+      open: true,
+    };
+  }
+
+  if (eligibility !== null) {
+    return {
+      innings: eligibility.innings,
+      over: Math.min(eligibility.over, maxOvers),
+      roundNo: eligibility.roundNo,
+      open: eligibility.open && eligibility.over <= maxOvers,
     };
   }
 
@@ -47,6 +95,7 @@ function getTargetNextOver(
     innings: match.innings?.inningsNo ?? 1,
     over: 1,
     roundNo: match.roundNo,
+    open: true,
   };
 }
 
@@ -75,7 +124,13 @@ export function PredictionsPanel({
   const submittedBucket = submittedByKey[submissionKey] ?? null;
 
   const handleSubmit = async () => {
-    if (!token || !selectedBucket || submitting || submittedBucket !== null) {
+    if (
+      !target.open ||
+      !token ||
+      !selectedBucket ||
+      submitting ||
+      submittedBucket !== null
+    ) {
       return;
     }
 
@@ -95,6 +150,7 @@ export function PredictionsPanel({
         innings: saved.innings,
         over: saved.over,
         roundNo: saved.roundNo,
+        open: true,
       });
       setSubmittedByKey((prev) => ({
         ...prev,
@@ -121,21 +177,30 @@ export function PredictionsPanel({
           <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
             Next-over prediction
           </h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Predict total runs scored in{" "}
-            <span className="font-semibold text-teal-700 tabular-nums dark:text-teal-300">
-              Over {target.over}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-              Innings {target.innings}
-            </span>
-            .
-          </p>
+          {target.open ? (
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Predict total runs scored in{" "}
+              <span className="font-semibold text-teal-700 tabular-nums dark:text-teal-300">
+                Over {target.over}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                Innings {target.innings}
+              </span>
+              .
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Predictions locked for remainder of innings — next innings opens
+              soon.
+            </p>
+          )}
         </div>
 
         <span className="text-sm font-semibold text-teal-700 tabular-nums dark:text-teal-300">
-          Innings {target.innings} · Over {target.over}
+          {target.open
+            ? `Innings ${target.innings} · Over ${target.over}`
+            : `Innings ${target.innings} · Closed`}
         </span>
       </div>
 
@@ -146,7 +211,14 @@ export function PredictionsPanel({
         . Predictions close on the first delivery, including wides and no-balls.
       </p>
 
-      {authLoading ? (
+      {!target.open ? (
+        <div
+          role="status"
+          className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100"
+        >
+          Predictions locked for remainder of innings — next innings opens soon.
+        </div>
+      ) : authLoading ? (
         <div
           className="mt-5 h-24 animate-pulse rounded-xl bg-[var(--bg-subtle)]"
           aria-busy="true"

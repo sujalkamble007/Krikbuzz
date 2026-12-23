@@ -300,6 +300,7 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
   let matrixMatch: SeededMatchFixture;
   let idempotencyMatch: SeededMatchFixture;
   let leaderboardMatch: SeededMatchFixture;
+  let maxOversMatch: SeededMatchFixture;
 
   let fan1: SyntheticUser;
   let fan2: SyntheticUser;
@@ -323,6 +324,9 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
 
     leaderboardMatch = await seedSyntheticMatch(pool);
     createdMatches.push(leaderboardMatch);
+
+    maxOversMatch = await seedSyntheticMatch(pool);
+    createdMatches.push(maxOversMatch);
 
     app = await createApplication({
       DATABASE_URL: TEST_DATABASE_URL,
@@ -694,6 +698,173 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
       expect(round2Body.roundNo).toBe(2);
       expect(round2Body.entries).toEqual([]);
       assertNoPrivateFieldsDeep(round2Body);
+    });
+  });
+
+  describe("7. M4 maxOvers boundary & next-innings eligibility", () => {
+    it("rejects over maxOvers + 1, closes eligibility once final over starts, and opens over 1 for innings 2", async () => {
+      const matchesResInitial = await request(app.getHttpServer())
+        .get("/api/matches")
+        .expect(200);
+      const initialMatches = (
+        matchesResInitial.body as {
+          matches: Array<{
+            id: string;
+            maxOvers?: number;
+            predictionEligibility?: {
+              roundNo: number;
+              innings: number;
+              over: number;
+              open: boolean;
+            } | null;
+          }>;
+        }
+      ).matches;
+      const initialEntry = initialMatches.find(
+        (m) => m.id === maxOversMatch.matchId,
+      );
+      expect(initialEntry?.maxOvers).toBe(5);
+      expect(initialEntry?.predictionEligibility).toEqual({
+        roundNo: 1,
+        innings: 1,
+        over: 1,
+        open: true,
+      });
+
+      // Submitting over 6 in a 5-over innings must be rejected with 400.
+      await request(app.getHttpServer())
+        .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
+        .set("Authorization", `Bearer ${fan1.token}`)
+        .send({ innings: 1, over: 6, bucket: "6-10" })
+        .expect(400);
+
+      // Complete overs 1–4 and start the final over (over 5) of innings 1.
+      for (let overNo = 1; overNo <= 4; overNo += 1) {
+        if (overNo === 1) {
+          await pool.query(
+            `UPDATE overs
+             SET runs = 6, legal_balls = 6, started_at = NOW() - INTERVAL '2 minutes', closed_at = NOW() - INTERVAL '1 minute', status = 'closed'
+             WHERE id = $1`,
+            [maxOversMatch.over1Id],
+          );
+        } else {
+          await pool.query(
+            `INSERT INTO overs (id, innings_id, over_no, runs, legal_balls, started_at, closed_at, status)
+             VALUES ($1, $2, $3, 6, 6, NOW() - INTERVAL '2 minutes', NOW() - INTERVAL '1 minute', 'closed')`,
+            [randomUUID(), maxOversMatch.inningsId, overNo],
+          );
+        }
+      }
+      await pool.query(
+        `UPDATE innings SET runs = 24, legal_balls = 24 WHERE id = $1`,
+        [maxOversMatch.inningsId],
+      );
+      await pool.query(
+        `INSERT INTO overs (id, innings_id, over_no, runs, legal_balls, started_at, status)
+         VALUES ($1, $2, 5, 0, 0, NOW(), 'active')`,
+        [randomUUID(), maxOversMatch.inningsId],
+      );
+
+      // Once the final over starts, GET /api/matches must report open === false and never over 6.
+      const finalOverMatchesRes = await request(app.getHttpServer())
+        .get("/api/matches")
+        .expect(200);
+      const finalOverEntry = (
+        finalOverMatchesRes.body as {
+          matches: Array<{
+            id: string;
+            maxOvers?: number;
+            predictionEligibility?: {
+              roundNo: number;
+              innings: number;
+              over: number;
+              open: boolean;
+            } | null;
+          }>;
+        }
+      ).matches.find((m) => m.id === maxOversMatch.matchId);
+      expect(finalOverEntry?.predictionEligibility).toEqual({
+        roundNo: 1,
+        innings: 1,
+        over: 5,
+        open: false,
+      });
+
+      // Over 5 (already started) returns 409 Conflict; over 6 (beyond maxOvers) returns 400 Bad Request.
+      await request(app.getHttpServer())
+        .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
+        .set("Authorization", `Bearer ${fan1.token}`)
+        .send({ innings: 1, over: 5, bucket: "6-10" })
+        .expect(409);
+
+      await request(app.getHttpServer())
+        .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
+        .set("Authorization", `Bearer ${fan1.token}`)
+        .send({ innings: 1, over: 6, bucket: "6-10" })
+        .expect(400);
+
+      // Advance innings 1 to completion and open innings 2 (before ball 1).
+      await pool.query(
+        `UPDATE overs SET status = 'closed', closed_at = NOW(), legal_balls = 6, runs = 6
+         WHERE innings_id = $1 AND over_no = 5`,
+        [maxOversMatch.inningsId],
+      );
+      await pool.query(
+        `UPDATE innings SET status = 'completed', runs = 30, legal_balls = 30 WHERE id = $1`,
+        [maxOversMatch.inningsId],
+      );
+      const innings2Id = randomUUID();
+      await pool.query(
+        `INSERT INTO innings (id, round_id, innings_no, batting_team_id, runs, wickets, legal_balls, target, status)
+         VALUES ($1, $2, 2, $3, 0, 0, 0, 31, 'active')`,
+        [innings2Id, maxOversMatch.roundId, maxOversMatch.awayTeamId],
+      );
+      await pool.query(
+        `INSERT INTO overs (id, innings_id, over_no, runs, legal_balls, status)
+         VALUES ($1, $2, 1, 0, 0, 'upcoming')`,
+        [randomUUID(), innings2Id],
+      );
+
+      // Immediately after innings 2 opens, over 1 is eligible and accepted (201).
+      const inn2MatchesRes = await request(app.getHttpServer())
+        .get("/api/matches")
+        .expect(200);
+      const inn2Entry = (
+        inn2MatchesRes.body as {
+          matches: Array<{
+            id: string;
+            maxOvers?: number;
+            predictionEligibility?: {
+              roundNo: number;
+              innings: number;
+              over: number;
+              open: boolean;
+            } | null;
+          }>;
+        }
+      ).matches.find((m) => m.id === maxOversMatch.matchId);
+      expect(inn2Entry?.predictionEligibility).toEqual({
+        roundNo: 1,
+        innings: 2,
+        over: 1,
+        open: true,
+      });
+
+      const predRes = await request(app.getHttpServer())
+        .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
+        .set("Authorization", `Bearer ${fan1.token}`)
+        .send({ innings: 2, over: 1, bucket: "0-5" })
+        .expect(201);
+
+      expect(
+        (predRes.body as { prediction: Record<string, unknown> }).prediction,
+      ).toMatchObject({
+        matchId: maxOversMatch.matchId,
+        roundNo: 1,
+        innings: 2,
+        over: 1,
+        bucket: "0-5",
+      });
     });
   });
 });
