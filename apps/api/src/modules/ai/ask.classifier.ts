@@ -166,6 +166,16 @@ const INTENT_RULES: ReadonlyArray<{
     ],
   },
   {
+    intent: "MATCH_TEAMS",
+    patterns: [
+      /\bwhich\s+teams?\s+(are|is)\s+(playing|in)\b/i,
+      /\bteams?\s+(playing|in)\s+(this|the)\s+match\b/i,
+      /\bwho\s+is\s+playing\b/i,
+      /\bwho\s+are\s+the\s+(teams?|sides?)\b/i,
+      /\bmatch\s+teams?\b/i,
+    ],
+  },
+  {
     intent: "CURRENT_SCORE",
     patterns: [
       /\b(current\s+)?score\b/i,

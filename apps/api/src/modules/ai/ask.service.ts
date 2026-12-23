@@ -197,6 +197,9 @@ function formatSnapshotAnswer(
   snapshot: MatchSnapshot,
   defaultMaxOvers: number,
 ): string {
+  if (intent === "MATCH_TEAMS") {
+    return `The teams playing are ${snapshot.homeTeamName} and ${snapshot.awayTeamName}.`;
+  }
   if (intent === "MATCH_RESULT") {
     if (snapshot.roundStatus === "completed" && snapshot.roundResult) {
       return `Match result: ${snapshot.roundResult}.`;

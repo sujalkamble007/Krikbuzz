@@ -11,6 +11,7 @@ export const ASK_INTENTS = [
   "PARTNERSHIP",
   "TARGET",
   "MATCH_RESULT",
+  "MATCH_TEAMS",
 ] as const;
 
 export type AllowedAskIntent = (typeof ASK_INTENTS)[number];
@@ -21,7 +22,7 @@ export interface AskResponseDto {
 }
 
 export const ASK_REFUSAL_MESSAGE =
-  "I can only answer questions supported by the recorded match data (score, run rate, required rate, top scorer, best bowler, last over, last wicket, boundaries, partnership, target, or match result).";
+  "I can only answer questions supported by the recorded match data (teams, score, run rate, required rate, top scorer, best bowler, last over, last wicket, boundaries, partnership, target, or match result).";
 
 export interface IntentClassifier {
   classify(question: string): Promise<AskIntent>;
