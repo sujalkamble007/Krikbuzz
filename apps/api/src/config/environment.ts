@@ -77,14 +77,6 @@ const schema = z.object({
   GEMINI_API_KEY: z.string().min(1).optional(),
   GEMINI_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
   GEMINI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(10),
-  GEMINI_API_KEY: z.string().min(1).optional(),
-  GEMINI_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
-  GEMINI_DAILY_LIMIT: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100_000)
-    .default(10),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_COMMENTARY_MODELS: z
     .string()
