@@ -1,6 +1,6 @@
 # Krikbuzz Live implementation plan
 
-## Phase 19 — Stakeholder acceptance remediation
+## Acceptance remediation · Phase 19
 
 The current acceptance baseline is [the stakeholder report](testing/acceptance.html). Work through the supplied Phase 19 roadmap in verified increments. The first remaining chat safety increment requires AI moderation and a shared Redis rate limit to reject submissions when either dependency is unavailable. Later increments require live browser, provider, scale and bonus verification before stakeholder sign-off. Preserve the required HTTP and WebSocket contracts, the demo sequence and stored match history. Record each measured result in [progress](PROGRESS.md).
 
