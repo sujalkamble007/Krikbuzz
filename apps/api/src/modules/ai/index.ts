@@ -20,6 +20,7 @@ export { CommentaryController } from "./commentary.controller";
 export {
   FactualCommentaryGenerator,
   GroqCommentaryGenerator,
+  validateCommentaryFacts,
   validateCommentaryLine,
 } from "./commentary.generator";
 export { CommentaryQueueService } from "./commentary-queue.service";

@@ -16,6 +16,7 @@ import {
   resetGroqKeyStateForTests,
   type GeneratedCommentary,
   toCommentaryInput,
+  validateCommentaryFacts,
   validateCommentaryLine,
 } from "../src/modules/ai";
 import { MatchesService } from "../src/modules/matches/matches.service";
@@ -435,6 +436,26 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
       expect(bodies[1]?.model).toBe("openai/gpt-oss-20b");
       expect(bodies[1]?.reasoning_effort).toBe("low");
       expect(Number(bodies[1]?.max_tokens)).toBeGreaterThanOrEqual(512);
+    });
+
+    it.each([
+      "The batsman kept out the yorker, no wicket fell, score 21/1.",
+      "Without losing a wicket, the score moves to 21/1.",
+      "A dot ball, delivery bowled at good length, score 21/1.",
+      "Out of the middle of the bat but only a single, score 21/1.",
+    ])("accepts non-dismissal phrasing on a non-wicket ball: %s", (text) => {
+      expect(() =>
+        validateCommentaryFacts(text, { ...ball, scoreRuns: 21 }),
+      ).not.toThrow();
+    });
+
+    it("still rejects a genuine false dismissal claim", () => {
+      expect(() =>
+        validateCommentaryFacts("The batsman was out bowled, score 21/1.", {
+          ...ball,
+          scoreRuns: 21,
+        }),
+      ).toThrow(/falsely claims dismissal/);
     });
 
     it("returns factual fallback when every model fails", async () => {
