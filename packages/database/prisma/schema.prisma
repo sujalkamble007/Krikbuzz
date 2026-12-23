@@ -267,6 +267,8 @@ model Commentary {
   id        String   @id @default(uuid()) @db.Uuid
   ballId    String   @unique @map("ball_id") @db.Uuid
   text      String
+  source    String   @default("legacy")
+  status    String   @default("legacy")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   ball Ball @relation(fields: [ballId], references: [id], onDelete: Restrict)
@@ -279,6 +281,7 @@ model InningsSummary {
   inningsId  String   @unique @map("innings_id") @db.Uuid
   summary    String
   highlights String[]
+  source     String   @default("legacy")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   innings Innings @relation(fields: [inningsId], references: [id], onDelete: Restrict)

@@ -12,12 +12,24 @@ import {
   type CommentaryResponseDto,
 } from "./commentary.types";
 
-const MAX_PROVENANCE_ENTRIES = 500;
-
 type CommentaryProvenance = {
   source: "ai" | "fallback" | "legacy";
   status: "generated" | "fallback" | "legacy";
 };
+
+function toProvenance(row: {
+  source?: string | null;
+  status?: string | null;
+}): CommentaryProvenance {
+  return {
+    source:
+      row.source === "ai" || row.source === "fallback" ? row.source : "legacy",
+    status:
+      row.status === "generated" || row.status === "fallback"
+        ? row.status
+        : "legacy",
+  };
+}
 
 function isPrismaUniqueError(error: unknown): boolean {
   return (
@@ -30,41 +42,12 @@ function isPrismaUniqueError(error: unknown): boolean {
 
 @Injectable()
 export class CommentaryService {
-  private readonly provenanceByBallId = new Map<
-    string,
-    { source: "ai" | "fallback"; status: "generated" | "fallback" }
-  >();
-
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Inject(COMMENTARY_GENERATOR)
     private readonly generator: CommentaryGenerator,
     private readonly realtimeHub: RealtimeHubService,
   ) {}
-
-  private recordProvenance(ballId: string, source: "ai" | "fallback"): void {
-    if (this.provenanceByBallId.has(ballId)) {
-      this.provenanceByBallId.delete(ballId);
-    } else if (this.provenanceByBallId.size >= MAX_PROVENANCE_ENTRIES) {
-      const oldestKey = this.provenanceByBallId.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.provenanceByBallId.delete(oldestKey);
-      }
-    }
-    this.provenanceByBallId.set(ballId, {
-      source,
-      status: source === "ai" ? "generated" : "fallback",
-    });
-  }
-
-  private getProvenance(ballId: string): CommentaryProvenance {
-    return (
-      this.provenanceByBallId.get(ballId) ?? {
-        source: "legacy",
-        status: "legacy",
-      }
-    );
-  }
 
   async processBallCommentary(
     input: CommentaryBallInput,
@@ -85,14 +68,20 @@ export class CommentaryService {
 
     const existing = await this.prisma.commentary.findUnique({
       where: { ballId: ball.id },
-      select: { ballId: true, text: true, createdAt: true },
+      select: {
+        ballId: true,
+        text: true,
+        source: true,
+        status: true,
+        createdAt: true,
+      },
     });
     if (existing) {
       return {
         seq: Number(ball.seq),
         ballId: existing.ballId,
         text: existing.text,
-        ...this.getProvenance(existing.ballId),
+        ...toProvenance(existing),
         createdAt: existing.createdAt.toISOString(),
       };
     }
@@ -100,35 +89,53 @@ export class CommentaryService {
     const generated = await this.generator.generate(input);
     const validatedText = validateCommentaryLine(generated.text);
 
-    let saved: { ballId: string; text: string; createdAt: Date };
+    let saved: {
+      ballId: string;
+      text: string;
+      source: string;
+      status: string;
+      createdAt: Date;
+    };
     try {
       saved = await this.prisma.commentary.create({
         data: {
           ballId: ball.id,
           text: validatedText,
+          source: generated.source,
+          status: generated.source === "ai" ? "generated" : "fallback",
         },
-        select: { ballId: true, text: true, createdAt: true },
+        select: {
+          ballId: true,
+          text: true,
+          source: true,
+          status: true,
+          createdAt: true,
+        },
       });
     } catch (error) {
       if (isPrismaUniqueError(error)) {
         const duplicate = await this.prisma.commentary.findUnique({
           where: { ballId: ball.id },
-          select: { ballId: true, text: true, createdAt: true },
+          select: {
+            ballId: true,
+            text: true,
+            source: true,
+            status: true,
+            createdAt: true,
+          },
         });
         if (duplicate) {
           return {
             seq: Number(ball.seq),
             ballId: duplicate.ballId,
             text: duplicate.text,
-            ...this.getProvenance(duplicate.ballId),
+            ...toProvenance(duplicate),
             createdAt: duplicate.createdAt.toISOString(),
           };
         }
       }
       throw error;
     }
-
-    this.recordProvenance(saved.ballId, generated.source);
 
     const event: CommentaryEventPayload = {
       type: "commentary",
@@ -145,7 +152,7 @@ export class CommentaryService {
       seq: event.seq,
       ballId: event.ballId,
       text: event.text,
-      ...this.getProvenance(event.ballId),
+      ...toProvenance(saved),
       createdAt: event.createdAt,
     };
   }
@@ -197,7 +204,7 @@ export class CommentaryService {
         seq: Number(row.ball.seq),
         ballId: row.ballId,
         text: row.text,
-        ...this.getProvenance(row.ballId),
+        ...toProvenance(row),
         createdAt: row.createdAt.toISOString(),
       })),
     };

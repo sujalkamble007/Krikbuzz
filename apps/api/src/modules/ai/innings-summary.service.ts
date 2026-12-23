@@ -67,7 +67,7 @@ const GROQ_RATE_LIMIT_COOLDOWN_MS = 30_000;
 const GROQ_FALLBACK_SUMMARY_MODEL = "allam-2-7b";
 const MAX_SUMMARY_LENGTH = 240;
 const MAX_HIGHLIGHT_LENGTH = 200;
-const MAX_SOURCE_CACHE_ENTRIES = 500;
+
 const SCORE_PATTERN = /\b(\d+)\/(\d+)\b/g;
 
 const SUMMARY_SYSTEM_PROMPT = [
@@ -444,25 +444,10 @@ export class GroqInningsSummaryGenerator implements InningsSummaryGenerator {
 
 @Injectable()
 export class InningsSummaryService {
-  private readonly sourceByInningsId = new Map<string, InningsSummarySource>();
-
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Optional() private readonly generator?: InningsSummaryGenerator,
   ) {}
-
-  private recordSource(inningsId: string, source: InningsSummarySource): void {
-    if (
-      this.sourceByInningsId.size >= MAX_SOURCE_CACHE_ENTRIES &&
-      !this.sourceByInningsId.has(inningsId)
-    ) {
-      const oldestKey = this.sourceByInningsId.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.sourceByInningsId.delete(oldestKey);
-      }
-    }
-    this.sourceByInningsId.set(inningsId, source);
-  }
 
   async getSummariesForMatch(
     matchId: string,
@@ -543,9 +528,9 @@ export class InningsSummaryService {
               inningsId: innings.id,
               summary: generated.summary,
               highlights: generated.highlights,
+              source,
             },
           });
-          this.recordSource(innings.id, source);
         } catch (error) {
           if (isPrismaUniqueError(error)) {
             const existing = await this.prisma.inningsSummary.findUnique({
@@ -562,7 +547,6 @@ export class InningsSummaryService {
         }
       }
 
-      const cachedSource = this.sourceByInningsId.get(innings.id);
       summaries.push({
         inningsId: innings.id,
         roundNo: innings.round.roundNo,
@@ -572,7 +556,9 @@ export class InningsSummaryService {
         summary: persisted.summary,
         highlights: persisted.highlights,
         createdAt: persisted.createdAt.toISOString(),
-        ...(cachedSource !== undefined ? { source: cachedSource } : {}),
+        ...(persisted.source === "ai" || persisted.source === "fallback"
+          ? { source: persisted.source }
+          : {}),
       });
     }
 
