@@ -47,6 +47,7 @@ describe("environment", () => {
     expect(parsed.geminiApiKey).toBeUndefined();
     expect(parsed.geminiModel).toBe("gemini-3.1-flash-lite");
     expect(parsed.geminiDailyLimit).toBe(10);
+    expect(parsed.commentaryAiRatio).toBe(0.25);
   });
 
   it.each([
