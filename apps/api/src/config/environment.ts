@@ -73,6 +73,11 @@ const schema = z.object({
     .default("openai/gpt-oss-safeguard-20b"),
   GROQ_COMMENTARY_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
   GROQ_ASK_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_COMMENTARY_MODELS: z
+    .string()
+    .min(1)
+    .default("google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free"),
   CRICAPI_KEY: z.string().min(1).optional(),
   SPORTMONKS_API_TOKEN: z.string().min(1).optional(),
   REDIS_PUBSUB_ENABLED: z
@@ -129,6 +134,12 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     groqModerationModel: parsed.data.GROQ_MODERATION_MODEL,
     groqCommentaryModel: parsed.data.GROQ_COMMENTARY_MODEL,
     groqAskModel: parsed.data.GROQ_ASK_MODEL,
+    openRouterApiKey: parsed.data.OPENROUTER_API_KEY,
+    openRouterCommentaryModels: parsed.data.OPENROUTER_COMMENTARY_MODELS.split(
+      ",",
+    )
+      .map((model) => model.trim())
+      .filter((model) => model.length > 0),
     cricApiKey: parsed.data.CRICAPI_KEY,
     sportmonksApiToken: parsed.data.SPORTMONKS_API_TOKEN,
     redisPubSubEnabled: parsed.data.REDIS_PUBSUB_ENABLED,

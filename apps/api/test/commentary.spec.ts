@@ -438,6 +438,39 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
       expect(Number(bodies[1]?.max_tokens)).toBeGreaterThanOrEqual(512);
     });
 
+    it("falls through exhausted Groq models to an OpenRouter free model", async () => {
+      const calls: Array<{ url: string; model: string }> = [];
+      const fetchFn = (async (url: unknown, init?: { body?: string }) => {
+        const body = JSON.parse(init?.body ?? "{}") as Record<string, unknown>;
+        const target = String(url);
+        calls.push({ url: target, model: String(body.model) });
+        if (target.includes("openrouter.ai")) {
+          return fakeResponse(
+            200,
+            "Four runs off the bat, bringing the score to 42/1.",
+          );
+        }
+        return fakeResponse(429);
+      }) as unknown as typeof fetch;
+
+      const generator = new GroqCommentaryGenerator(
+        "test-key-openrouter",
+        "openai/gpt-oss-20b",
+        4000,
+        fetchFn,
+        {
+          apiKey: "test-openrouter-key",
+          models: ["google/gemma-4-26b-a4b-it:free"],
+        },
+      );
+      const result = await generator.generate(ball);
+
+      expect(result.source).toBe("ai");
+      expect(calls[0]?.url).toContain("api.groq.com");
+      expect(calls[1]?.url).toContain("openrouter.ai");
+      expect(calls[1]?.model).toBe("google/gemma-4-26b-a4b-it:free");
+    });
+
     it.each([
       "The batsman kept out the yorker, no wicket fell, score 21/1.",
       "Without losing a wicket, the score moves to 21/1.",

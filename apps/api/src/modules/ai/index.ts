@@ -20,9 +20,11 @@ export { CommentaryController } from "./commentary.controller";
 export {
   FactualCommentaryGenerator,
   GroqCommentaryGenerator,
+  OPENROUTER_CHAT_COMPLETIONS_URL,
   validateCommentaryFacts,
   validateCommentaryLine,
 } from "./commentary.generator";
+export type { OpenRouterCommentaryConfig } from "./commentary.generator";
 export { CommentaryQueueService } from "./commentary-queue.service";
 export { CommentaryService } from "./commentary.service";
 export { COMMENTARY_GENERATOR, toCommentaryInput } from "./commentary.types";

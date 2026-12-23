@@ -175,6 +175,22 @@ function isReasoningModel(model: string): boolean {
   return model.startsWith("openai/gpt-oss-");
 }
 
+export const OPENROUTER_CHAT_COMPLETIONS_URL =
+  "https://openrouter.ai/api/v1/chat/completions";
+
+export interface OpenRouterCommentaryConfig {
+  readonly apiKey: string;
+  readonly models: readonly string[];
+}
+
+interface CommentaryAttempt {
+  readonly label: string;
+  readonly model: string;
+  readonly apiKeys: readonly string[];
+  readonly url?: string;
+  readonly extraHeaders?: Readonly<Record<string, string>>;
+}
+
 export class GroqCommentaryGenerator implements CommentaryGenerator {
   private readonly logger = new Logger(GroqCommentaryGenerator.name);
   private readonly apiKeys: string[];
@@ -186,12 +202,49 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
     private readonly model: string,
     private readonly timeoutMs = DEFAULT_GROQ_TIMEOUT_MS,
     private readonly fetchFn?: typeof fetch,
+    private readonly openRouter?: OpenRouterCommentaryConfig,
   ) {
     this.apiKeys = normalizeGroqApiKeys(apiKeys);
   }
 
+  // Groq primary first (fast, known quota), then OpenRouter free models
+  // (1,000/day with a funded account), then the rest of the Groq chain.
+  private buildAttempts(): CommentaryAttempt[] {
+    const groqModels = [
+      ...new Set([this.model, ...GROQ_COMMENTARY_MODEL_CHAIN]),
+    ];
+    const [primary, ...rest] = groqModels;
+    const attempts: CommentaryAttempt[] = [];
+    if (primary !== undefined) {
+      attempts.push({
+        label: `groq:${primary}`,
+        model: primary,
+        apiKeys: this.apiKeys,
+      });
+    }
+    if (this.openRouter) {
+      for (const model of this.openRouter.models) {
+        attempts.push({
+          label: `openrouter:${model}`,
+          model,
+          apiKeys: [this.openRouter.apiKey],
+          url: OPENROUTER_CHAT_COMPLETIONS_URL,
+          extraHeaders: { "X-Title": "Twelfthman" },
+        });
+      }
+    }
+    for (const model of rest) {
+      attempts.push({
+        label: `groq:${model}`,
+        model,
+        apiKeys: this.apiKeys,
+      });
+    }
+    return attempts;
+  }
+
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
-    const models = [...new Set([this.model, ...GROQ_COMMENTARY_MODEL_CHAIN])];
+    const attempts = this.buildAttempts();
 
     const payload = JSON.stringify({
       ball: {
@@ -210,12 +263,14 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
     });
 
     const deadlineMs = Date.now() + this.timeoutMs;
-    for (const model of models) {
+    for (const attempt of attempts) {
+      const { model } = attempt;
       const remainingMs = deadlineMs - Date.now();
       if (remainingMs <= 100) {
         break;
       }
-      const cooldownUntil = this.modelCooldownUntilMs.get(model) ?? 0;
+      const cooldownKey = `${attempt.label}:${model}`;
+      const cooldownUntil = this.modelCooldownUntilMs.get(cooldownKey) ?? 0;
       if (Date.now() < cooldownUntil) {
         continue;
       }
@@ -223,13 +278,15 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
       let attemptedText = "";
       try {
         const content = await callGroqWithFailover({
-          apiKeys: this.apiKeys,
+          apiKeys: attempt.apiKeys,
           model,
           temperature: 0.2,
           maxTokens: GROQ_COMMENTARY_MAX_TOKENS,
           reasoningEffort: isReasoningModel(model) ? "low" : undefined,
           timeoutMs: remainingMs,
           fetchFn: this.fetchFn,
+          url: attempt.url,
+          extraHeaders: attempt.extraHeaders,
           messages: [
             { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
             { role: "user", content: payload },
@@ -247,12 +304,12 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
         const message =
           error instanceof Error ? error.message : "Unknown error";
         this.logger.warn(
-          `Groq commentary model ${model} failed for seq ${ball.seq}: ${message}` +
+          `Commentary model ${attempt.label} failed for seq ${ball.seq}: ${message}` +
             (attemptedText ? ` | rejected: "${attemptedText}"` : ""),
         );
         if (/429|404|403/.test(message)) {
           this.modelCooldownUntilMs.set(
-            model,
+            cooldownKey,
             Date.now() + GROQ_RATE_LIMIT_COOLDOWN_MS,
           );
         }

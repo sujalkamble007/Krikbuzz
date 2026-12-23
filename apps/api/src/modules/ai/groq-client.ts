@@ -73,6 +73,8 @@ export interface GroqCallOptions {
   readonly responseFormat?: { readonly type: "json_object" };
   readonly timeoutMs?: number;
   readonly fetchFn?: typeof fetch;
+  readonly url?: string;
+  readonly extraHeaders?: Readonly<Record<string, string>>;
 }
 
 export function normalizeGroqApiKeys(
@@ -124,15 +126,19 @@ export async function callGroqWithFailover(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetchImpl(GROQ_CHAT_COMPLETIONS_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+      const response = await fetchImpl(
+        options.url ?? GROQ_CHAT_COMPLETIONS_URL,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+            ...(options.extraHeaders ?? {}),
+          },
+          body,
+          signal: controller.signal,
         },
-        body,
-        signal: controller.signal,
-      });
+      );
 
       if (!response.ok) {
         if (response.status === 429 && apiKey !== undefined) {

@@ -78,6 +78,8 @@ function makeEnv(overrides: {
     groqModerationModel: "openai/gpt-oss-safeguard-20b",
     groqCommentaryModel: "qwen/qwen3.8-27b",
     groqAskModel: "qwen/qwen3.8-27b",
+    openRouterApiKey: undefined,
+    openRouterCommentaryModels: ["google/gemma-4-26b-a4b-it:free"],
     redisPubSubEnabled: false,
     ...overrides,
   } as AppEnvironment;

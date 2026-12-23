@@ -115,7 +115,18 @@ class AppModule {
     const commentaryGenerator =
       overrides?.commentaryGenerator ??
       (env.groqApiKeys.length > 0
-        ? new GroqCommentaryGenerator(env.groqApiKeys, env.groqCommentaryModel)
+        ? new GroqCommentaryGenerator(
+            env.groqApiKeys,
+            env.groqCommentaryModel,
+            undefined,
+            undefined,
+            env.openRouterApiKey
+              ? {
+                  apiKey: env.openRouterApiKey,
+                  models: env.openRouterCommentaryModels,
+                }
+              : undefined,
+          )
         : new FactualCommentaryGenerator());
     const inningsSummaryGenerator: InningsSummaryGenerator | undefined =
       env.groqApiKeys.length > 0
@@ -188,6 +199,10 @@ class AppModule {
               "*.GROQ_API_KEY1",
               "GROQ_API_KEY2",
               "*.GROQ_API_KEY2",
+              "openRouterApiKey",
+              "*.openRouterApiKey",
+              "OPENROUTER_API_KEY",
+              "*.OPENROUTER_API_KEY",
               "cricApiKey",
               "*.cricApiKey",
               "CRICAPI_KEY",

@@ -26,6 +26,11 @@ describe("environment", () => {
     expect(parsed.groqModerationModel).toBe("openai/gpt-oss-safeguard-20b");
     expect(parsed.groqCommentaryModel).toBe("openai/gpt-oss-20b");
     expect(parsed.groqAskModel).toBe("qwen/qwen3.8-27b");
+    expect(parsed.openRouterApiKey).toBeUndefined();
+    expect(parsed.openRouterCommentaryModels).toEqual([
+      "google/gemma-4-26b-a4b-it:free",
+      "google/gemma-4-31b-it:free",
+    ]);
   });
 
   it.each([
