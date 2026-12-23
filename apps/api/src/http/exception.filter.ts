@@ -35,6 +35,35 @@ function resolveSafeMessage(exception: unknown, statusCode: number): string {
   return fallback;
 }
 
+function resolveQuotaDetails(
+  exception: unknown,
+  statusCode: number,
+): Record<string, unknown> | null {
+  if (
+    statusCode !== HttpStatus.SERVICE_UNAVAILABLE ||
+    !(exception instanceof HttpException)
+  ) {
+    return null;
+  }
+  const response = exception.getResponse();
+  if (typeof response !== "object" || response === null) return null;
+  const value = response as Record<string, unknown>;
+  if (
+    value.code !== "AI_QUOTA_EXHAUSTED" ||
+    typeof value.message !== "string" ||
+    typeof value.retryAt !== "string" ||
+    typeof value.retryAfterSeconds !== "number"
+  ) {
+    return null;
+  }
+  return {
+    code: value.code,
+    message: value.message,
+    retryAt: value.retryAt,
+    retryAfterSeconds: Math.max(1, Math.ceil(value.retryAfterSeconds)),
+  };
+}
+
 @Catch()
 export class SafeExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(SafeExceptionFilter.name);
@@ -49,9 +78,12 @@ export class SafeExceptionFilter implements ExceptionFilter {
     // Mask 5xx errors and only expose short single-line messages for intentional 409/422/429 errors.
     if (statusCode >= 500)
       this.logger.error("Request failed with status " + statusCode);
+    const quotaDetails = resolveQuotaDetails(exception, statusCode);
     response.status(statusCode).json({
       statusCode,
-      message: resolveSafeMessage(exception, statusCode),
+      ...(quotaDetails ?? {
+        message: resolveSafeMessage(exception, statusCode),
+      }),
     });
   }
 }

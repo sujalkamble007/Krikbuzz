@@ -6,11 +6,25 @@ export interface AskResponseDto {
 
 export class AskApiError extends Error {
   readonly status: number;
+  readonly code?: string;
+  readonly retryAt?: string;
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    options?: {
+      code?: string;
+      retryAt?: string;
+      retryAfterSeconds?: number;
+    },
+  ) {
     super(message);
     this.name = "AskApiError";
     this.status = status;
+    this.code = options?.code;
+    this.retryAt = options?.retryAt;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 }
 
@@ -29,6 +43,32 @@ function extractServerMessage(body: unknown): string | null {
     return body.message.trim();
   }
   return null;
+}
+
+function extractQuotaDetails(body: unknown): {
+  code?: string;
+  retryAt?: string;
+  retryAfterSeconds?: number;
+} {
+  if (!isRecord(body)) return {};
+  const retryAfterSeconds =
+    typeof body.retryAfterSeconds === "number" &&
+    Number.isFinite(body.retryAfterSeconds) &&
+    body.retryAfterSeconds >= 0
+      ? body.retryAfterSeconds
+      : undefined;
+  const retryAt =
+    typeof body.retryAt === "string" &&
+    !Number.isNaN(new Date(body.retryAt).getTime())
+      ? body.retryAt
+      : retryAfterSeconds !== undefined
+        ? new Date(Date.now() + retryAfterSeconds * 1000).toISOString()
+        : undefined;
+  return {
+    code: typeof body.code === "string" ? body.code : undefined,
+    retryAt,
+    retryAfterSeconds,
+  };
 }
 
 function defaultAskErrorMessage(status: number): string {
@@ -58,9 +98,11 @@ function defaultAskErrorMessage(status: number): string {
 
 async function parseAskError(response: Response): Promise<AskApiError> {
   let serverMessage: string | null = null;
+  let quotaDetails: ReturnType<typeof extractQuotaDetails> = {};
   try {
     const body: unknown = await response.json();
     serverMessage = extractServerMessage(body);
+    quotaDetails = extractQuotaDetails(body);
   } catch {
     serverMessage = null;
   }
@@ -72,7 +114,7 @@ async function parseAskError(response: Response): Promise<AskApiError> {
     ? (serverMessage ?? defaultAskErrorMessage(response.status))
     : defaultAskErrorMessage(response.status);
 
-  return new AskApiError(response.status, message);
+  return new AskApiError(response.status, message, quotaDetails);
 }
 
 export async function askMatch(

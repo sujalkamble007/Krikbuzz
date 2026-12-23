@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DEFAULT_GROQ_TIMEOUT_MS,
   callGroqWithFailover,
+  GroqRateLimitError,
   normalizeGroqApiKeys,
 } from "./groq-client";
 import type { AskIntent } from "./ask.types";
@@ -102,6 +103,15 @@ export class GroqAskAnswerGenerator implements AskAnswerGenerator {
       );
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
+      if (error instanceof GroqRateLimitError) {
+        throw new ServiceUnavailableException({
+          code: "AI_QUOTA_EXHAUSTED",
+          message:
+            "The free AI model has reached its usage limit. Please try again after the quota refreshes.",
+          retryAt: new Date(error.retryAt).toISOString(),
+          retryAfterSeconds: error.retryAfterSeconds,
+        });
+      }
       throw new ServiceUnavailableException(
         "Ask AI is temporarily unavailable.",
       );

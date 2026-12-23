@@ -100,6 +100,11 @@ const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
+const QUOTA_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function formatTimestamp(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
@@ -114,6 +119,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [quotaRetryAt, setQuotaRetryAt] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [entriesState, setEntriesState] = useState<{
     matchId: string;
@@ -179,6 +185,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
 
     setSubmitting(true);
     setError(null);
+    setQuotaRetryAt(null);
     setQuestion(cleaned);
 
     try {
@@ -211,6 +218,11 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
       // Preserve draft question on failure so the fan can retry or refine it.
       if (err instanceof AskApiError) {
         setError(err.message);
+        setQuotaRetryAt(
+          err.code === "AI_QUOTA_EXHAUSTED" || err.status === 503
+            ? (err.retryAt ?? null)
+            : null,
+        );
       } else {
         setError("Unable to get an answer right now. Please try again.");
       }
@@ -414,6 +426,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
                 setQuestion(event.target.value);
                 if (error) {
                   setError(null);
+                  setQuotaRetryAt(null);
                 }
               }}
               placeholder="e.g., Who hit the most boundaries?"
@@ -508,7 +521,27 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
           role="alert"
           className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100"
         >
-          <p className="min-w-0 flex-1 break-words">{error}</p>
+          <div className="min-w-0 flex-1 break-words">
+            {quotaRetryAt ? (
+              <>
+                <p>
+                  Your match is still on—we just need a short breather. Our
+                  free AI assistant has reached its usage limit for now. We’ll
+                  be ready to answer again at{" "}
+                  <time dateTime={quotaRetryAt} className="font-semibold">
+                    {QUOTA_TIME_FORMATTER.format(new Date(quotaRetryAt))}
+                  </time>
+                  .
+                </p>
+                <p className="mt-1 text-xs opacity-80">
+                  Your match data is safe. Come back then and keep the
+                  conversation going!
+                </p>
+              </>
+            ) : (
+              <p>{error}</p>
+            )}
+          </div>
           <button
             type="button"
             disabled={submitting || trimmedQuestion.length === 0}

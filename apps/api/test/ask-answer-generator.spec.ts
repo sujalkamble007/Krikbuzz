@@ -3,8 +3,11 @@ import {
   GroqAskAnswerGenerator,
   validateGeneratedAskAnswer,
 } from "../src/modules/ai/ask-answer-generator";
+import { resetGroqKeyStateForTests } from "../src/modules/ai/groq-client";
 
 describe("Ask answer generator", () => {
+  beforeEach(() => resetGroqKeyStateForTests());
+
   it("accepts AI wording when verified numbers are preserved", () => {
     expect(
       validateGeneratedAskAnswer(
@@ -62,6 +65,37 @@ describe("Ask answer generator", () => {
         verifiedFacts: "India are 119/3 in 13.2 overs.",
       }),
     ).resolves.toBe("India are currently 119/3 after 13.2 overs.");
+  });
+
+  it("returns a safe quota retry timestamp when every provider key is limited", async () => {
+    const fetchFn = async () =>
+      new Response(JSON.stringify({ error: "rate_limited" }), { status: 429 });
+
+    try {
+      await new GroqAskAnswerGenerator(
+        ["gsk_test_quota_key_a", "gsk_test_quota_key_b"],
+        "qwen/qwen3.8-27b",
+        1000,
+        fetchFn,
+      ).generate({
+        question: "What is the current score?",
+        intent: "CURRENT_SCORE",
+        verifiedFacts: "India are 119/3 in 13.2 overs.",
+      });
+      throw new Error("expected quota error");
+    } catch (error) {
+      const response = (
+        error as { getResponse?: () => unknown }
+      ).getResponse?.();
+      expect(response).toEqual(
+        expect.objectContaining({
+          code: "AI_QUOTA_EXHAUSTED",
+          message: expect.stringContaining("free AI model"),
+          retryAt: expect.any(String),
+          retryAfterSeconds: expect.any(Number),
+        }),
+      );
+    }
   });
 
   it("keeps the deterministic generator available for test fixtures", async () => {

@@ -4,6 +4,21 @@ export const GROQ_CHAT_COMPLETIONS_URL =
   "https://api.groq.com/openai/v1/chat/completions";
 export const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 
+export class GroqRateLimitError extends Error {
+  readonly retryAt: number;
+  readonly retryAfterSeconds: number;
+
+  constructor(label: string, retryAt: number) {
+    super(`${label} HTTP 429`);
+    this.name = "GroqRateLimitError";
+    this.retryAt = retryAt;
+    this.retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((retryAt - Date.now()) / 1000),
+    );
+  }
+}
+
 const FAILOVER_HTTP_STATUSES = new Set([401, 403, 429]);
 const DEFAULT_KEY_COOLDOWN_MS = 30_000;
 const MAX_KEY_COOLDOWN_MS = 10 * 60_000;
@@ -52,6 +67,22 @@ function getOrderedActiveKeys(
     (key) =>
       (keyCooldownUntilMs.get(cooldownKey(model, key)) ?? 0) <= now &&
       (keyNextAllowedAtMs.get(cooldownKey(model, key)) ?? 0) <= now,
+  );
+}
+
+function getEarliestRetryAt(
+  keys: readonly string[],
+  model: string,
+  now: number,
+): number {
+  return Math.min(
+    ...keys.map((key) =>
+      Math.max(
+        keyCooldownUntilMs.get(cooldownKey(model, key)) ?? 0,
+        keyNextAllowedAtMs.get(cooldownKey(model, key)) ?? 0,
+      ),
+    ),
+    now + DEFAULT_KEY_COOLDOWN_MS,
   );
 }
 
@@ -132,7 +163,10 @@ export async function callGroqWithFailover(
 
   const orderedKeys = getOrderedActiveKeys(keys, options.model, Date.now());
   if (orderedKeys.length === 0) {
-    throw new Error(`${label} HTTP 429`);
+    throw new GroqRateLimitError(
+      label,
+      getEarliestRetryAt(keys, options.model, Date.now()),
+    );
   }
 
   const fetchImpl = options.fetchFn ?? fetch;
@@ -155,6 +189,7 @@ export async function callGroqWithFailover(
   const body = JSON.stringify(payload);
 
   let lastError: Error = new Error(`${label} request failed`);
+  let rateLimitRetryAt = 0;
 
   for (let index = 0; index < orderedKeys.length; index += 1) {
     const apiKey = orderedKeys[index];
@@ -188,19 +223,21 @@ export async function callGroqWithFailover(
       if (!response.ok) {
         if (response.status === 429 && apiKey !== undefined) {
           const stateKey = cooldownKey(options.model, apiKey);
-          keyCooldownUntilMs.set(
+          const cooldownMs = nextRateLimitCooldownMs(
             stateKey,
-            Date.now() +
-              nextRateLimitCooldownMs(
-                stateKey,
-                response.headers.get("retry-after"),
-              ),
+            response.headers.get("retry-after"),
+          );
+          keyCooldownUntilMs.set(stateKey, Date.now() + cooldownMs);
+          rateLimitRetryAt = Math.max(
+            rateLimitRetryAt,
+            Date.now() + cooldownMs,
           );
         }
         lastError = new Error(`${label} HTTP ${response.status}`);
         if (FAILOVER_HTTP_STATUSES.has(response.status) && hasNextKey) {
           continue;
         }
+        if (response.status === 429) break;
         throw lastError;
       }
 
@@ -224,5 +261,8 @@ export async function callGroqWithFailover(
     }
   }
 
+  if (rateLimitRetryAt > 0 && lastError.message.endsWith("HTTP 429")) {
+    throw new GroqRateLimitError(label, rateLimitRetryAt);
+  }
   throw lastError;
 }
