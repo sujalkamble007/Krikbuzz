@@ -6,14 +6,27 @@ export const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 
 const FAILOVER_HTTP_STATUSES = new Set([401, 403, 429]);
 const DEFAULT_KEY_COOLDOWN_MS = 30_000;
+// Optional proactive pacing for free-tier keys. Production can set this to
+// 20_000 (3 requests/minute per key/model); tests and paid environments may
+// leave it unset to preserve normal throughput.
+const DEFAULT_KEY_MIN_INTERVAL_MS = 0;
 
 // Round-robin rotation spreads free-tier RPM evenly across all configured keys.
 let roundRobinCursor = 0;
 const keyCooldownUntilMs = new Map<string, number>();
+const keyNextAllowedAtMs = new Map<string, number>();
 
 export function resetGroqKeyStateForTests(): void {
   roundRobinCursor = 0;
   keyCooldownUntilMs.clear();
+  keyNextAllowedAtMs.clear();
+}
+
+function getKeyMinIntervalMs(): number {
+  const configured = Number(process.env.GROQ_MIN_INTERVAL_MS);
+  return Number.isFinite(configured) && configured >= 0
+    ? configured
+    : DEFAULT_KEY_MIN_INTERVAL_MS;
 }
 
 function cooldownKey(model: string, apiKey: string): string {
@@ -33,7 +46,9 @@ function getOrderedActiveKeys(
     if (key !== undefined) rotated.push(key);
   }
   return rotated.filter(
-    (key) => (keyCooldownUntilMs.get(cooldownKey(model, key)) ?? 0) <= now,
+    (key) =>
+      (keyCooldownUntilMs.get(cooldownKey(model, key)) ?? 0) <= now &&
+      (keyNextAllowedAtMs.get(cooldownKey(model, key)) ?? 0) <= now,
   );
 }
 
@@ -124,11 +139,17 @@ export async function callGroqWithFailover(
 
   for (let index = 0; index < orderedKeys.length; index += 1) {
     const apiKey = orderedKeys[index];
+    if (apiKey === undefined) continue;
     const hasNextKey = index < orderedKeys.length - 1;
     const remainingMs = deadlineMs - Date.now();
     if (remainingMs <= 0) throw new Error(`${label} request timed out`);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remainingMs);
+    const pacingKey = cooldownKey(options.model, apiKey);
+    const minIntervalMs = getKeyMinIntervalMs();
+    if (minIntervalMs > 0) {
+      keyNextAllowedAtMs.set(pacingKey, Date.now() + minIntervalMs);
+    }
 
     try {
       const response = await fetchImpl(
