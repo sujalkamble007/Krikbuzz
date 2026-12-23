@@ -332,9 +332,21 @@ async function connectMatchSocket(
 
   await waitForOpen(socket);
   await waitForCondition(
-    () => (hub.getStats().rooms[matchId] ?? 0) >= 1,
+    () => {
+      const rooms = (
+        hub as unknown as {
+          rooms?: Map<string, Set<{ mode?: string }>>;
+        }
+      ).rooms;
+      const room = rooms?.get(matchId);
+      if (!room || room.size === 0) return false;
+      for (const client of room) {
+        if (client.mode === "live") return true;
+      }
+      return false;
+    },
     5_000,
-    `client registered in room ${matchId}`,
+    `client live in room ${matchId}`,
   );
 
   return capture;
