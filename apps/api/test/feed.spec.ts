@@ -73,6 +73,7 @@ function makeEnv(overrides: {
     matchMaxOvers: 5,
     commentaryWorkerEnabled: false,
     commentaryQueueMode: "bullmq",
+    commentaryAiRatio: 1,
     groqApiKey: undefined,
     groqApiKeys: [],
     groqModel: "qwen/qwen3.8-27b",

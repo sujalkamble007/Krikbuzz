@@ -274,8 +274,24 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
     private readonly fetchFn?: typeof fetch,
     private readonly openRouter?: OpenRouterCommentaryConfig,
     private readonly gemini?: GeminiCommentaryConfig,
+    private readonly aiRatio = 1,
   ) {
     this.apiKeys = normalizeGroqApiKeys(apiKeys);
+  }
+
+  /**
+   * Keep provider usage predictable while retaining a grounded line for every
+   * delivery. A sequence-based sample is deterministic across retries and
+   * processes, unlike Math.random(), so a 25% ratio means exactly one in four
+   * sequence slots is eligible for AI wording.
+   */
+  private isAiSample(seq: number): boolean {
+    if (this.aiRatio >= 1) return true;
+    if (this.aiRatio <= 0) return false;
+    const bucketCount = 1000;
+    const threshold = Math.round(this.aiRatio * bucketCount);
+    const bucket = Math.abs(seq) % bucketCount;
+    return bucket < threshold;
   }
 
   private consumeGeminiBudget(): boolean {
@@ -361,6 +377,9 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
   }
 
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
+    if (!this.isAiSample(ball.seq)) {
+      return this.fallback.generate(ball);
+    }
     const attempts = this.buildAttempts();
 
     const payload = JSON.stringify({

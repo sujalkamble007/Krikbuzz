@@ -69,6 +69,9 @@ const schema = z.object({
     .default("true")
     .transform((value) => value === "true"),
   COMMENTARY_QUEUE_MODE: z.enum(["bullmq", "direct"]).default("bullmq"),
+  // Fraction of deliveries eligible for provider-generated wording. The
+  // deterministic commentary path remains available for every delivery.
+  COMMENTARY_AI_RATIO: z.coerce.number().min(0).max(1).default(1),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY1: z.string().min(1).optional(),
   GROQ_API_KEY2: z.string().min(1).optional(),
@@ -163,6 +166,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     matchMaxOvers: parsed.data.MATCH_MAX_OVERS,
     commentaryWorkerEnabled: parsed.data.COMMENTARY_WORKER_ENABLED,
     commentaryQueueMode: parsed.data.COMMENTARY_QUEUE_MODE,
+    commentaryAiRatio: parsed.data.COMMENTARY_AI_RATIO,
     groqApiKey: groqApiKeys[0],
     groqApiKeys,
     groqModel: parsed.data.GROQ_MODEL,

@@ -133,6 +133,7 @@ class AppModule {
                   dailyLimit: env.geminiDailyLimit,
                 }
               : undefined,
+            env.commentaryAiRatio,
           )
         : new FactualCommentaryGenerator());
     const inningsSummaryGenerator: InningsSummaryGenerator | undefined =
