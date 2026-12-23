@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Twelfthman | Stakeholder acceptance</title>
+  <style>
+    body {
+      margin: auto;
+      padding: 4vw;
+      max-width: 980px;
+      font: 16px/1.5 system-ui;
+      color: #122939;
+      background: #fff;
+    }
+    header {
+      background:
+        repeating-linear-gradient(
+          -52deg,
+          #ffffff08 0 18px,
+          transparent 18px 36px
+        ),
+        linear-gradient(115deg, #054439, #09192a);
+      color: white;
+      padding: 4%;
+      border-radius: 16px;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 44px);
+      line-height: 1.08;
+      margin: 14px 0;
+    }
+    small {
+      letter-spacing: 0.09em;
+      font-weight: bold;
+    }
+    section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin: 24px 0;
+    }
+    section div {
+      flex: 1;
+      min-width: 140px;
+      border-top: 3px solid #15796a;
+      padding-top: 8px;
+    }
+    strong {
+      display: block;
+      font-size: 1.5rem;
+      font-variant-numeric: tabular-nums;
+    }
+    h2 {
+      font-size: 1.35rem;
+      margin: 28px 0 8px;
+    }
+    a {
+      color: #00695c;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 25% 16% 1fr;
+      gap: 1%;
+      padding: 13px 0;
+      border-top: 1px solid #cad6df;
+      break-inside: avoid;
+    }
+    em {
+      font-style: normal;
+      color: #974908;
+      font-weight: bold;
+    }
+    .ok {
+      color: #00695c;
+    }
+    .fail {
+      color: #ac1833;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    @media (max-width: 640px) {
+      article {
+        grid-template-columns: 1fr auto;
+      }
+      article span {
+        grid-column: 1/-1;
+      }
+    }
+    @media print {
+      body {
+        font-size: 10pt;
+        padding: 0;
+      }
+      header {
+        background: white;
+        color: #122939;
+        padding: 0;
+      }
+      h2 {
+        break-after: avoid;
+      }
+      .next {
+        break-before: page;
+      }
+      article {
+        padding: 7px 0;
+      }
+    }
+  </style>
+  <header>
+    <small
+      >TWELFTHMAN &nbsp; / &nbsp; KRIKBUZZ LIVE &nbsp; · &nbsp; 23 DEC
+      2026</small
+    >
+    <h1>Acceptance on hold</h1>
+    The demo recovered five missed balls in order. Safari displayed a stale
+    score as live, and Ask answered two questions it should have refused.
+    Resolve these issues before sign-off.
+  </header>
+  <section>
+    <div><strong>5,000 / 5,000</strong>socket receipts</div>
+    <div><strong>1,100 ms</strong>slowest receipt</div>
+    <div><strong>196 / 196</strong>score checks matched</div>
+    <div><strong>317 / 317</strong>local tests passed</div>
+  </section>
+  <p>
+    <a href="https://www.twelfthman.tech/matches/demo">Open the live demo</a> ·
+    <a href="https://github.com/sujalkamble007/Krikbuzz/commit/2e97dc0"
+      >Reviewed revision 2e97dc0</a
+    >. Live observations cover the public site and Fly WebSocket. Deployment
+    revision was not independently identified. Points show rubric weights only.
+  </p>
+  <h2>Mandatory requirements</h2>
+  <article>
+    <b>M1 · Auth and roles<br />10 points</b><em class="ok">Local pass</em
+    ><span
+      >Signup, login, token expiry and role enforcement passed. Simulation
+      returned 401 for guests, 403 for fans and 200 for admins in tests. Repeat
+      with controlled accounts before live sign-off.</span
+    >
+  </article>
+  <article>
+    <b>M2 · Live feed<br />12 points</b><em>Partial</em
+    ><span
+      >208 consecutive stored deliveries across rounds 451–454. After skipping
+      the opening partial innings, all 196 totals, wickets, overs and run rates
+      matched, including 12 illegal balls. The Safari display lagged behind the
+      stored score.</span
+    >
+  </article>
+  <article>
+    <b>M3 · Realtime<br />20 points</b><em class="fail">Hold</em
+    ><span
+      >50 of 50 clients received the exact 100-ball sequence. 4 receipts took at
+      least one second. Replay passed. The browser failed to keep up even with a
+      live indicator.</span
+    >
+  </article>
+  <article>
+    <b>M4 · Predictions<br />15 points</b><em class="fail">Gap</em
+    ><span
+      >Local tests cover concurrent duplicates, opening extras, settlement
+      retries and 10/3/0 scoring. The frontend and service allow an impossible
+      sixth over in a five-over innings. The first over of the next innings can
+      be missed.</span
+    >
+  </article>
+  <article>
+    <b>M5 · Chat<br />10 points</b><em>Partial</em
+    ><span
+      >Local tests cover room isolation, persistence, five sends in ten seconds,
+      sixth-send 429 and blocked-message 422. Provider failure switches to
+      keyword filtering. Live AI moderation and counter continuity after Redis
+      outages remain unproven.</span
+    >
+  </article>
+  <article>
+    <b>M6 · AI<br />18 points</b><em class="fail">Failed</em
+    ><span
+      >0 of 100 sequences had AI commentary and 100 had fallback lines. The live
+      service refused a winner prediction but returned present cricket
+      statistics for tomorrow’s top scorer and a football score.</span
+    >
+  </article>
+  <article>
+    <b>M7 · Product and engineering<br />15 points</b><em>Partial</em
+    ><span
+      >Safari exposed six named tabs. Right Arrow and End worked. Inactive tabs
+      reference missing panels. Mobile widths, VoiceOver and visual recovery
+      states still need witnessed checks. Local lint, types, formatting,
+      documentation, API and Webpack production builds passed.</span
+    >
+  </article>
+  <h2 class="next">What happened in production</h2>
+  <p>
+    <b>50 clients × 100 deliveries.</b> Each socket received sequences
+    27570–27669 once, in order, with zero socket errors. All 100 score snapshots
+    matched REST history. Maximum time between delivery timestamps was 2.251
+    seconds, inside the three-second limit for this window. This sample does not
+    establish continuous uptime.
+  </p>
+  <p>
+    <b>Delivery times.</b> Median 163 ms · P95 515 ms · P99 710 ms · maximum
+    1,100 ms. The strict target is every receipt below 1,000 ms. Times compare
+    server creation timestamps to one receiving machine. Clock offset was not
+    independently calibrated. The widest same-ball arrival spread on that
+    machine was 896 ms. Repeat with synchronized clocks and measure screen
+    updates separately.
+  </p>
+  <p>
+    <b>Replay.</b> After sequence 27591, the client disconnected for 10.5
+    seconds. The server reached 27596. Reconnecting returned 27592–27596
+    followed by 27597 and 27598, without duplicates.
+  </p>
+  <p>
+    <b>Browser discrepancy.</b> Safari still showed India 4/0 after 0.4 overs,
+    marked LIVE with no recent balls, after the API had reached 19/1 after 3.5
+    overs in round 455. Reloading showed 34/1 after 4.4 overs. Investigate the
+    path from socket receipt to rendering. The cause is unconfirmed.
+  </p>
+  <h2>Optional features and bonus eligibility</h2>
+  <ul>
+    <li>
+      <b>G1</b> Two local instances passed Redis fan-out and
+      missing-notification recovery tests. Production configuration disables
+      Pub/Sub. A deployed two-instance demonstration is outstanding.
+    </li>
+    <li>
+      <b>G2</b> Six completed innings returned three highlights each. The
+      implementation generates them from rules on request. AI generation at
+      innings end is missing.
+    </li>
+    <li>
+      <b>Bonus</b> Voice Ask is visible in Safari. Microphone input and spoken
+      results need a live demonstration. The offline worker falls back to home
+      on navigation, and wicket alerts require the page to remain open. No bonus
+      credit claimed.
+    </li>
+  </ul>
+  <h2>Stakeholder walkthrough and release checks</h2>
+  <ol>
+    <li>
+      Open the demo on a phone and a laptop. Compare ten new balls against
+      history without refreshing. Disconnect one device for ten seconds. Require
+      gapless replay, accurate connection state and no stale live score.
+    </li>
+    <li>
+      Use controlled fan and admin accounts in a test environment. Verify signup
+      and login, reject fan simulation, then demonstrate admin simulation.
+      Submit two predictions concurrently for one fan. Require one accepted
+      entry, lock on the first delivery, no over six and one leaderboard award.
+    </li>
+    <li>
+      Show approved chat in a second session. In an isolated room, verify 429 on
+      send six, recovery after ten seconds and AI-backed 422 before storage.
+      Confirm provider provenance in operational records.
+    </li>
+    <li>
+      Compare the top scorer to a fixed scorecard. Require refusals for
+      unsupported sports and future statistics. Check every line against its
+      delivery and verify AI provenance across 100 sequences.
+    </li>
+    <li>
+      Check 320, 375, 768 and 1280 px, both themes, keyboard focus, VoiceOver,
+      loading, empty data, errors and retry. Demonstrate Voice Ask on a
+      supported device with consent.
+    </li>
+  </ol>
+  <h2>Questions for the walkthrough</h2>
+  <p>
+    <b>How does replay work?</b> The hub registers the client and buffers new
+    events before reading stored history. It sends events after the last
+    sequence in order, drops duplicates and drains buffered deliveries. The
+    browser must also render them.
+  </p>
+  <p>
+    <b>How do we prevent invented statistics?</b> Ask selects an approved query
+    and formats database facts. The observed errors show why intent validation
+    must reject unsupported context before looking up a statistic. Commentary
+    also needs factual checks beyond line length.
+  </p>
+  <p>
+    <b>What breaks first at 100,000 fans?</b> The configured Fly limit is 500
+    concurrent connections per machine. Connection capacity is the first known
+    ceiling. Measure memory, outbound bandwidth, event-loop delay and replay
+    database demand under staged load. Enable cross-instance distribution and
+    test reconnect bursts before claiming scale.
+  </p>
+  <p>
+    Decision remains open. Record the reviewer, date, deployed revision and
+    successful retest evidence before approval.
+  </p>
+</html>

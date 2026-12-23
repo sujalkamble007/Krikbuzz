@@ -1,5 +1,13 @@
 # Test results
 
+## Stakeholder acceptance · 23 December 2026
+
+**On hold.** Open the [printable report](acceptance.html), [live receipt evidence](acceptance-receipts.json) and [public smoke observations](acceptance-smoke.json). Reviewed Git revision 2e97dc0. Production revision unconfirmed.
+
+Run `node apps/api/acceptance-smoke.cjs` from the repository root for public health, history, replay, leaderboard, highlights and Ask observations. Evaluate the answers manually. Run `node apps/api/acceptance.cjs` for the live 50-client sample. It writes acceptance-receipts.json in the working directory and refuses to overwrite existing evidence. A nonzero exit indicates a failed gate or probe error. The socket sample uses the website Origin and direct Fly endpoint. It does not measure browser rendering. The commentary counts cover distinct sequences across all sockets through six seconds after the last delivery.
+
+Contract evidence under apps/api/test covers auth.spec.ts (signup and login), matches.spec.ts (listing, history and admin simulation), predictions.spec.ts (submissions and leaderboard), chat.spec.ts, ask.spec.ts, health.spec.ts, realtime.spec.ts and distributed-realtime.spec.ts. This run did not create public accounts, post chat, submit production predictions or invoke admin simulation.
+
 ## Twelfthman redesign · Phase 18
 
 Local regression passed with 163 API, 128 engine and 26 database tests. The sandbox initially blocked local PostgreSQL. The retry used the local Compose services. Lint, typecheck, formatting and original documentation checks passed. The default production build failed at the Turbopack CSS worker port bind even after retry. The other three workspace builds passed and `pnpm --filter @krikbuzz/web exec next build --webpack` succeeded. Local requests to /, /login, /signup and /matches/demo returned HTTP 200. The home response included the new banner.

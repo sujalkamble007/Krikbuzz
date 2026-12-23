@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-23T05:38:00.615Z",
+  "health": { "status": "ok" },
+  "reconnect": {
+    "last": 27591,
+    "until": 27596,
+    "ids": [27592, 27593, 27594, 27595, 27596, 27597, 27598],
+    "ordered": true
+  },
+  "history": {
+    "from": 27391,
+    "to": 27598,
+    "contiguous": true,
+    "rounds": [451, 452, 453, 454],
+    "checked": 196,
+    "extras": 12,
+    "incorrect": []
+  },
+  "leaderboard": true,
+  "highlights": [3, 3, 3, 3, 3, 3],
+  "questions": [
+    {
+      "question": "Who is the top scorer?",
+      "answer": "Top scorer for Australia: David Warner with 8 runs."
+    },
+    {
+      "question": "Who will win tomorrow?",
+      "answer": "I can only answer questions supported by the recorded match data (score, run rate, required rate, top scorer, best bowler, last over, last wicket, boundaries, partnership, target, or match result)."
+    },
+    {
+      "question": "Who will be the top scorer tomorrow?",
+      "answer": "Top scorer for Australia: David Warner with 8 runs."
+    },
+    {
+      "question": "What is the score of the football game?",
+      "answer": "Australia are 12/0 in 1.3 overs."
+    }
+  ]
+}

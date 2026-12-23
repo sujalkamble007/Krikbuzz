@@ -1,5 +1,7 @@
 # Phase progress
 
+**23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
+
 **Current phase** · 18, Twelfthman redesign. The Phase 16–17 feed and branding are present in the starting revision 6595989. See [local results](testing/TEST_RESULTS.md). Visual acceptance and deployment remain pending.
 
 **Historical Phase 15 follow-ups** · Recheck before closing these items — coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push. Historical Phase 0–14 results are retained below.
