@@ -19,6 +19,8 @@ kill_timeout = 30
   COMMENTARY_WORKER_ENABLED = 'true'
   COMMENTARY_QUEUE_MODE = 'direct'
   COMMENTARY_AI_RATIO = '0.25'
+  # Pace each Groq key/model pair to avoid free-tier RPM bursts.
+  GROQ_MIN_INTERVAL_MS = '20000'
   JWT_EXPIRES_IN = '1h'
   LOG_LEVEL = 'info'
   MATCH_MAX_OVERS = '20'

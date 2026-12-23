@@ -6,6 +6,7 @@ export const DEFAULT_GROQ_TIMEOUT_MS = 4000;
 
 const FAILOVER_HTTP_STATUSES = new Set([401, 403, 429]);
 const DEFAULT_KEY_COOLDOWN_MS = 30_000;
+const MAX_KEY_COOLDOWN_MS = 10 * 60_000;
 // Optional proactive pacing for free-tier keys. Production can set this to
 // 20_000 (3 requests/minute per key/model); tests and paid environments may
 // leave it unset to preserve normal throughput.
@@ -15,11 +16,13 @@ const DEFAULT_KEY_MIN_INTERVAL_MS = 0;
 let roundRobinCursor = 0;
 const keyCooldownUntilMs = new Map<string, number>();
 const keyNextAllowedAtMs = new Map<string, number>();
+const keyRateLimitCount = new Map<string, number>();
 
 export function resetGroqKeyStateForTests(): void {
   roundRobinCursor = 0;
   keyCooldownUntilMs.clear();
   keyNextAllowedAtMs.clear();
+  keyRateLimitCount.clear();
 }
 
 function getKeyMinIntervalMs(): number {
@@ -59,6 +62,22 @@ function parseRetryAfterMs(header: string | null): number {
     return Math.min(Math.ceil(seconds * 1000), 120_000);
   }
   return DEFAULT_KEY_COOLDOWN_MS;
+}
+
+function nextRateLimitCooldownMs(
+  key: string,
+  retryAfterHeader: string | null,
+): number {
+  const failures = (keyRateLimitCount.get(key) ?? 0) + 1;
+  keyRateLimitCount.set(key, failures);
+  const exponential = Math.min(
+    DEFAULT_KEY_COOLDOWN_MS * 2 ** (failures - 1),
+    MAX_KEY_COOLDOWN_MS,
+  );
+  // A provider supplied Retry-After is authoritative when it is longer than
+  // our local backoff. This prevents a hot loop when the free-tier window is
+  // longer than the default cooldown.
+  return Math.max(exponential, parseRetryAfterMs(retryAfterHeader));
 }
 
 const groqResponseSchema = z.object({
@@ -168,9 +187,14 @@ export async function callGroqWithFailover(
 
       if (!response.ok) {
         if (response.status === 429 && apiKey !== undefined) {
+          const stateKey = cooldownKey(options.model, apiKey);
           keyCooldownUntilMs.set(
-            cooldownKey(options.model, apiKey),
-            Date.now() + parseRetryAfterMs(response.headers.get("retry-after")),
+            stateKey,
+            Date.now() +
+              nextRateLimitCooldownMs(
+                stateKey,
+                response.headers.get("retry-after"),
+              ),
           );
         }
         lastError = new Error(`${label} HTTP ${response.status}`);
@@ -190,6 +214,9 @@ export async function callGroqWithFailover(
       if (!firstChoice) {
         throw new Error(`Empty ${label} choices array`);
       }
+
+      keyRateLimitCount.delete(pacingKey);
+      keyCooldownUntilMs.delete(pacingKey);
 
       return firstChoice.message.content;
     } finally {

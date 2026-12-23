@@ -71,8 +71,12 @@ export class MatchOutboxService implements OnModuleInit, OnModuleDestroy {
         const item = await this.commentary.processBallCommentary(
           toCommentaryInput(this.parseBall(row)),
         );
-        if (!item || item.source === "fallback")
-          throw new Error("AI commentary pending");
+        if (!item) throw new Error("Commentary ball unavailable");
+        // A deterministic line is a valid terminal commentary result. The
+        // live score must not keep retrying the same ball until an AI quota is
+        // available: retries amplify 429s and can exhaust every provider key.
+        // CommentaryService persists and broadcasts the fallback (and may
+        // replace it only when a separate explicit AI retry is requested).
       });
       this.register(MATCH_OUTBOX_DESTINATIONS.innings, async (row) => {
         const { inningsId } = z

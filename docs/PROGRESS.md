@@ -1,5 +1,14 @@
 # Phase progress
 
+**AI quota remediation · 24 December 2026 · implemented locally.** Commentary
+fallbacks are now terminal outbox results, so provider failures no longer cause
+ten repeated attempts per delivery. Groq key/model cooldowns use exponential
+backoff (capped at 10 minutes), honor `Retry-After`, clear after success, and
+support conservative per-key pacing through `GROQ_MIN_INTERVAL_MS` (20 seconds
+in `fly.toml`). Focused quota and outbox tests passed 12/12; API lint,
+typecheck and formatting passed. PostgreSQL-backed commentary integration was
+not runnable in this sandbox because `127.0.0.1:15432` is unavailable.
+
 **Phase 19 M5 fan-chat acceptance · 24 December 2026 · complete.** The live fan-chat implementation is closed with Redis-backed atomic 5-per-10-second limiting, pre-persistence Groq moderation, HTTP 422 abuse rejection, fail-closed HTTP 503 behavior for moderation or Redis outages, match-room isolation, idempotency and realtime delivery. The API outage regression suite passed 4/4, and the web regression suite passed 30/30. The full PostgreSQL/Redis integration suite was not rerun in this sandbox because the local PostgreSQL service was unavailable; existing integration coverage remains recorded in the Phase 9 results. A destructive production outage drill is intentionally not required for sign-off; the failure paths are covered by controlled automated tests.
 
 **Phase 19 M1 operator provisioning UI · 24 December 2026 · complete.** Added and deployed an unlinked `/operator/provision` page for trusted operators to create a dedicated admin account with the existing server-side provisioning secret. The browser sends the secret only in the HTTPS request, never stores it, clears the form after success, and the API response is marked `Cache-Control: no-store`. Public signup remains fan-only and the same `/login` page is used by both roles. Format check, web/API typechecks, 30 web tests and the Webpack production build passed. CI and Fly deployment for `586732c` passed; production page and invalid-secret rejection were probed successfully. The user completed the operator provisioning walkthrough, closing the M1 human checkpoint. API integration tests could not bind to the sandbox's local port/PostgreSQL service (`EPERM`); prior authentication evidence remains 20/20.
