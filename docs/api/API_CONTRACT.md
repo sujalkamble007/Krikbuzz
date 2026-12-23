@@ -42,7 +42,7 @@ The paths and listed required fields come from the assignment. The read-access c
 |---|---|---|---|---|
 | 1/13 | `GET /api/metrics` | None | 200, safe JSON snapshot (`uptimeSec`, `memoryRssBytes`, `eventLoopLagMs`, `realtime: { totalClients, rooms, pubsubReady }`), `Cache-Control: no-store` | Public |
 | 3 | `GET /api/auth/me` | Bearer token | 200, authenticated current user | Authenticated user |
-| 3 | `POST /api/auth/admin/provision` | Admin payload + `x-admin-provision-secret` header | 200, provisioned admin user | Shared secret header |
+| 3 | `POST /api/auth/admin/provision` | Admin payload + `x-admin-provision-secret` header | 200, new admin user; 409 for an existing email | Shared secret header |
 | 3 | `GET /api/auth/admin/ping` | Bearer token | 200, `{ status: "ok", role: "admin" }` | Admin only |
 | 9 | `GET /api/matches/:id/chat` | Optional `?limit=` query | 200, approved chat history | Public read |
 | 10 | `GET /api/matches/:id/commentary` | Path ID | 200, persisted ball commentary history | Public read |

@@ -28,6 +28,7 @@ The stated maximum is **130**. M7 product quality belongs to Phase 7 and G1 dist
 
 - Support signup, login, logout and token expiry in the UI. Validate DTOs, enforce unique email, hash passwords with Argon2id, issue JWTs and rate-limit login.
 - Assign roles on the server. Public registration cannot grant admin. Provision admins through a protected path. Check authorization on every privileged operation, including manual simulation.
+- Use the shared login for both roles. Provision a distinct admin account with the operator-only secret and reject an existing email without changing its role or credentials.
 - Test malformed input, duplicate signup, incorrect credentials, forged or expired credentials, attempted role escalation, valid admin access and responses free of sensitive fields.
 
 ## M2 · Match history and cricket rules

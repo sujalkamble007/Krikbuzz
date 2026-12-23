@@ -108,7 +108,7 @@ export default function SignupPage() {
     >
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-          Create account
+          Create a fan account
         </h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">
           Join the chat and earn points for your predictions.

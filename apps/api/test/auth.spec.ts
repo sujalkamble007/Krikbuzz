@@ -357,7 +357,7 @@ describe("Phase 3 Authentication and Authorization contract", () => {
     });
 
     it("rejects POST /api/auth/admin/provision without or with wrong secret (403)", async () => {
-      const emailWithoutSecret = makeSyntheticEmail();
+      const emailWithoutSecret = trackEmail(makeSyntheticEmail());
       await request(app.getHttpServer())
         .post("/api/auth/admin/provision")
         .send({
@@ -367,7 +367,7 @@ describe("Phase 3 Authentication and Authorization contract", () => {
         })
         .expect(403);
 
-      const emailWithWrongSecret = makeSyntheticEmail();
+      const emailWithWrongSecret = trackEmail(makeSyntheticEmail());
       await request(app.getHttpServer())
         .post("/api/auth/admin/provision")
         .set("x-admin-provision-secret", "wrong_provision_secret")
@@ -377,6 +377,12 @@ describe("Phase 3 Authentication and Authorization contract", () => {
           password: TEST_PASSWORD,
         })
         .expect(403);
+
+      const result = await pool.query<UserRow>(
+        "SELECT id FROM users WHERE email_normalized = ANY($1::text[])",
+        [[emailWithoutSecret, emailWithWrongSecret]],
+      );
+      expect(result.rows).toHaveLength(0);
     });
 
     it("provisions an admin with valid secret whose login token receives 200 on GET /api/auth/admin/ping", async () => {
@@ -407,11 +413,86 @@ describe("Phase 3 Authentication and Authorization contract", () => {
         })
         .expect(200);
 
-      const adminToken = (loginRes.body as AuthResponse).token;
+      const loginBody = loginRes.body as AuthResponse;
+      expect(loginBody.user).toEqual(provisionBody.user);
+      assertNoSensitiveUserFields(loginBody);
+      assertNoSensitiveUserFields(loginBody.user);
+      const adminToken = loginBody.token;
       await request(app.getHttpServer())
         .get("/api/auth/admin/ping")
         .set("Authorization", `Bearer ${adminToken}`)
+        .expect(200, { status: "ok", role: "admin" });
+      await request(app.getHttpServer())
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .expect(200, { user: provisionBody.user });
+    });
+
+    it.each(["fan", "admin"] as const)(
+      "rejects provisioning an existing %s email without changing the account",
+      async (role) => {
+        const email = trackEmail(makeSyntheticEmail());
+        const original = {
+          email,
+          name: "Existing User",
+          password: TEST_PASSWORD,
+        };
+        const createRequest = request(app.getHttpServer()).post(
+          role === "admin" ? "/api/auth/admin/provision" : "/api/auth/signup",
+        );
+        if (role === "admin") {
+          createRequest.set(
+            "x-admin-provision-secret",
+            TEST_ADMIN_PROVISION_SECRET,
+          );
+        }
+        const created = await createRequest
+          .send(original)
+          .expect(role === "admin" ? 200 : 201);
+        const originalUser = (created.body as { user: AuthUser }).user;
+
+        const replacementPassword = "ReplacementPassword123!";
+        await request(app.getHttpServer())
+          .post("/api/auth/admin/provision")
+          .set("x-admin-provision-secret", TEST_ADMIN_PROVISION_SECRET)
+          .send({
+            email: email.toUpperCase(),
+            name: "Replacement Admin",
+            password: replacementPassword,
+          })
+          .expect(409);
+
+        const login = await request(app.getHttpServer())
+          .post("/api/auth/login")
+          .send({ email, password: TEST_PASSWORD })
+          .expect(200);
+        expect((login.body as AuthResponse).user).toEqual(originalUser);
+        await request(app.getHttpServer())
+          .post("/api/auth/login")
+          .send({ email, password: replacementPassword })
+          .expect(401);
+      },
+    );
+
+    it("allows only one concurrent provision request for a new email", async () => {
+      const email = trackEmail(makeSyntheticEmail());
+      const results = await Promise.all(
+        ["First Admin", "Second Admin"].map((name) =>
+          request(app.getHttpServer())
+            .post("/api/auth/admin/provision")
+            .set("x-admin-provision-secret", TEST_ADMIN_PROVISION_SECRET)
+            .send({ email, name, password: TEST_PASSWORD }),
+        ),
+      );
+      expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+      const winner = results.find((result) => result.status === 200);
+      const login = await request(app.getHttpServer())
+        .post("/api/auth/login")
+        .send({ email, password: TEST_PASSWORD })
         .expect(200);
+      expect((login.body as AuthResponse).user).toEqual(
+        (winner?.body as { user: AuthUser }).user,
+      );
     });
   });
 

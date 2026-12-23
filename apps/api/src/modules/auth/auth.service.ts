@@ -157,20 +157,23 @@ export class AuthService {
 
     const input = parseOrBadRequest(provisionAdminSchema, rawInput);
     const passwordHash = await this.passwords.hash(input.password);
-    const user = await this.prisma.user.upsert({
-      where: { emailNormalized: input.email },
-      create: {
-        emailNormalized: input.email,
-        name: input.name,
-        passwordHash,
-        role: "admin",
-      },
-      update: {
-        name: input.name,
-        passwordHash,
-        role: "admin",
-      },
-    });
+    let user: User;
+    try {
+      // Provisioning creates an account without overwriting existing credentials or roles.
+      user = await this.prisma.user.create({
+        data: {
+          emailNormalized: input.email,
+          name: input.name,
+          passwordHash,
+          role: "admin",
+        },
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException("Email already registered");
+      }
+      throw error;
+    }
     return { user: toPublicUser(user) };
   }
 }

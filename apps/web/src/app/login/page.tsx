@@ -42,7 +42,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace("/");
+      router.replace(user.role === "admin" ? "/matches/demo" : "/");
     }
   }, [loading, user, router]);
 
@@ -62,7 +62,7 @@ export default function LoginPage() {
     try {
       const auth = await loginRequest({ email, password });
       login(auth);
-      router.replace("/");
+      router.replace(auth.user.role === "admin" ? "/matches/demo" : "/");
     } catch (error) {
       if (error instanceof AuthApiError) {
         if (error.status === 429) {
@@ -89,7 +89,11 @@ export default function LoginPage() {
           Log in
         </h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Log in to predict the next over and join the match chat.
+          Fans and administrators use the same login. Sign in with your account
+          to access your match features.
+        </p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
+          Admin access requires an account created by the site operator.
         </p>
 
         {formError && (

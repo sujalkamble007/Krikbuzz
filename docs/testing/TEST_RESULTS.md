@@ -1,5 +1,13 @@
 # Test results
 
+## Phase 19 M1 authentication acceptance increment · 23 December 2026
+
+- `auth.spec.ts`: 20/20, including shared admin login, admin ping and profile, duplicate fan/admin protection and concurrent provisioning.
+- `pnpm test`: passed all three workspace suites, including 225 API tests, guest/fan/admin simulator checks and 5,000 local WebSocket receipts (maximum 91 ms).
+- `node --test apps/web/test/*.test.mjs`: 25/25, including six new auth-client regressions.
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, API build and webpack web production build: passed. Terminal provisioning script syntax validated.
+- Fly secret metadata confirms the admin provisioning secret is configured. Dedicated live admin account creation, responsive browser walkthrough, guest/fan denial and one approved admin simulation are pending user verification. No production account was created during this increment.
+
 ## Phase 19 remediation & bonus verification · 23 December 2026
 
 | Check / suite | Status | Verified result |

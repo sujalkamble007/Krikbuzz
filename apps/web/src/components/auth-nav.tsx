@@ -122,7 +122,9 @@ export function AuthNav() {
           >
             12
           </span>
-          <span className="display-type hidden text-xl uppercase min-[360px]:block sm:text-3xl">
+          <span
+            className={`display-type hidden text-xl uppercase sm:text-3xl ${user ? "min-[420px]:block" : "min-[360px]:block"}`}
+          >
             Twelfthman
           </span>
         </Link>
@@ -180,19 +182,26 @@ export function AuthNav() {
             />
           ) : user ? (
             <>
-              <div className="hidden min-w-0 items-center gap-1.5 sm:flex sm:gap-2">
-                <span className="max-w-[120px] truncate text-sm font-medium text-[var(--text-primary)] md:max-w-[180px]">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                <span className="hidden max-w-[120px] truncate text-sm font-medium text-[var(--text-primary)] sm:block md:max-w-[180px]">
                   {user.name}
                 </span>
-                <span
-                  className={
-                    user.role === "admin"
-                      ? "shrink-0 rounded-full border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-300"
-                      : "shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
-                  }
-                >
-                  {user.role}
-                </span>
+                {user.role === "admin" ? (
+                  <Link
+                    href="/matches/demo"
+                    aria-label="Admin — open match controls"
+                    title="Open admin match controls"
+                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+                  >
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 underline-offset-2 hover:underline dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      Admin
+                    </span>
+                  </Link>
+                ) : (
+                  <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                    Fan
+                  </span>
+                )}
               </div>
               <button
                 type="button"

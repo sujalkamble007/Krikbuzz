@@ -114,6 +114,18 @@ Root scripts are orchestrated through `turbo.json`: `build` caches `dist/**` and
 
 Never commit real credentials, tokens, or `.env` files. Use platform secret stores in staging and production, and copy `.env.example` locally. Public variables exposed to the browser must **never** contain secrets.
 
+### Provision a dedicated administrator
+
+Public signup creates a fan account. Fans and administrators both use the normal `/login` page. An operator can create a new administrator using the backend-only `ADMIN_PROVISION_SECRET` (at least 24 characters). Use a unique email and a strong password. Provisioning refuses an existing email, preserving its current role and password.
+
+After configuring the secret in the backend secret store and deploying the M1 changes, run the following from the repository root in your own terminal:
+
+```sh
+bash apps/api/scripts/provision-admin.sh https://krikbuzz-live-api-sujal.fly.dev
+```
+
+The command prompts for the name, new email, password twice and provisioning secret. The password and secret inputs are hidden. For local testing, omit the URL and start the local API with the same secret configured. Sign in with the account on the shared login page and check the Admin badge, then open the demo match and verify the simulation controls. A fan account must receive HTTP 403 for simulation and an unauthenticated request HTTP 401. Coordinate a single live simulation with the operator before invoking it. If the provisioning secret is unavailable, use the hosting secret store to configure a new one with the operator's approval.
+
 | Variable | Purpose | Required | Classification | Example placeholder |
 |---|---|---|---|---|
 | `PORT` | HTTP and WebSocket listen port for NestJS API | Yes (API) | Non-secret | `3001` |
