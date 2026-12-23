@@ -339,52 +339,51 @@ function ScorecardTable({
   overGroups: ReturnType<typeof groupBallsByOver>;
   summaries: InningsSummaryDto[];
 }) {
-  const summariesSection =
-    summaries.length > 0 ? (
-      <section className="rounded-xl border border-emerald-200 bg-[var(--bg-surface)] p-4 dark:border-emerald-400/25 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Innings Summaries (3 Highlights)
-          </h2>
-          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-            Grounded recap
-          </span>
-        </div>
-        <div className="mt-3 space-y-3">
-          {summaries.map((item) => {
-            const labelParts: string[] = [];
-            if (item.roundNo !== null) labelParts.push(`Round ${item.roundNo}`);
-            if (item.innings !== null)
-              labelParts.push(`Innings ${item.innings}`);
-            const label =
-              labelParts.length > 0 ? labelParts.join(" · ") : "Innings recap";
-            return (
-              <article
-                key={item.id}
-                className="rounded-xl border border-[var(--border-subtle)] bg-slate-50 p-3.5 dark:bg-slate-950/60"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                  {label}
-                </p>
-                {item.highlights.length > 0 ? (
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-[var(--text-primary)]">
-                    {item.highlights.slice(0, 3).map((highlight, idx) => (
-                      <li key={`${item.id}-${idx}`}>{highlight}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  item.summaryText && (
-                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">
-                      {item.summaryText}
-                    </p>
-                  )
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-    ) : null;
+  const latestSummary = summaries[0] ?? null;
+  const summariesSection = latestSummary ? (
+    <section className="rounded-xl border border-emerald-200 bg-[var(--bg-surface)] p-4 dark:border-emerald-400/25 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+          Innings Summary (3 Highlights)
+        </h2>
+        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          Grounded recap
+        </span>
+      </div>
+      <div className="mt-3 space-y-3">
+        <article
+          key={latestSummary.id}
+          className="rounded-xl border border-[var(--border-subtle)] bg-slate-50 p-3.5 dark:bg-slate-950/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+            {[
+              latestSummary.roundNo !== null
+                ? `Round ${latestSummary.roundNo}`
+                : null,
+              latestSummary.innings !== null
+                ? `Innings ${latestSummary.innings}`
+                : null,
+            ]
+              .filter((part): part is string => part !== null)
+              .join(" · ") || "Innings recap"}
+          </p>
+          {latestSummary.highlights.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-[var(--text-primary)]">
+              {latestSummary.highlights.slice(0, 3).map((highlight, idx) => (
+                <li key={`${latestSummary.id}-${idx}`}>{highlight}</li>
+              ))}
+            </ul>
+          ) : (
+            latestSummary.summaryText && (
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">
+                {latestSummary.summaryText}
+              </p>
+            )
+          )}
+        </article>
+      </div>
+    </section>
+  ) : null;
 
   if (overGroups.length === 0) {
     return (
