@@ -39,6 +39,7 @@ import {
   type MatchSummaryDto,
 } from "../lib/matches-client";
 import { saveScorecardSnapshot } from "../lib/offline-scorecard";
+import { notifyForegroundWicket } from "../lib/push-client";
 import {
   fetchLeaderboard,
   isLeaderboardEvent,
@@ -585,6 +586,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         if (latestLiveMilestone.isWicket) {
           playCricketSound("wicket");
           emitCommentaryTagline("wicket");
+          void notifyForegroundWicket(
+            latestLiveMilestone.seq,
+            latestLiveMilestone.score.runs,
+            latestLiveMilestone.score.wickets,
+            latestLiveMilestone.score.overs,
+          );
         } else if (latestLiveMilestone.batRuns === 6) {
           playCricketSound("six");
           emitCommentaryTagline("six");

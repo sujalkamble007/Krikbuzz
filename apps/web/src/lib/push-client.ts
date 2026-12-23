@@ -61,6 +61,41 @@ export async function hasWicketSubscription(userId: string): Promise<boolean> {
   }
 }
 
+/**
+ * Shows the same wicket alert while the match is in the foreground. Native
+ * Web Push is still responsible for background delivery; this avoids a silent
+ * experience when the user is actively watching the match.
+ */
+export async function notifyForegroundWicket(
+  seq: number,
+  runs: number,
+  wickets: number,
+  overs: string,
+): Promise<void> {
+  if (
+    !supportsPush() ||
+    document.visibilityState !== "visible" ||
+    Notification.permission !== "granted"
+  ) {
+    return;
+  }
+
+  try {
+    if (!window.localStorage.getItem(OWNER_KEY)) return;
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!registration || !subscription) return;
+    await registration.showNotification("Wicket!", {
+      body: `Score ${runs}/${wickets} (${overs} ov)`,
+      icon: "/icon.svg",
+      tag: `wicket-${seq}`,
+      data: { url: "/matches/demo" },
+    });
+  } catch {
+    // Notification delivery is best-effort; live scoring must never fail.
+  }
+}
+
 export async function subscribeWicketAlerts(
   token: string,
   userId: string,
