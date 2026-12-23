@@ -104,9 +104,9 @@ export default function SignupPage() {
   return (
     <main
       id="main-content"
-      className="page-fade-in mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-md flex-col justify-center px-4 py-6 sm:px-6"
+      className="page-fade-in mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-md flex-col justify-center px-3 py-5 sm:px-6 sm:py-6"
     >
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-8">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Create a fan account
         </h1>

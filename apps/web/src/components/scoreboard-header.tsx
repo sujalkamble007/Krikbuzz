@@ -194,7 +194,7 @@ export function ScoreboardHeader({
   return (
     <section
       aria-label="Live scoreboard"
-      className="dark stadium-hero relative overflow-hidden rounded-2xl border border-emerald-700/40 p-4 text-white shadow-lg dark:border-emerald-400/25 dark:shadow-2xl sm:p-5"
+      className="dark stadium-hero relative min-w-0 overflow-hidden rounded-2xl border border-emerald-700/40 p-3 text-white shadow-lg dark:border-emerald-400/25 dark:shadow-2xl sm:p-5"
     >
       <span
         aria-hidden="true"
@@ -273,7 +273,7 @@ export function ScoreboardHeader({
                       size="md"
                       className="ring-2 ring-white/30 shadow-sm bg-linear-to-br from-violet-500 to-indigo-800"
                     />
-                    <span className="text-xs font-bold tracking-wider text-white">
+                    <span className="max-w-[22vw] truncate text-xs font-bold tracking-wider text-white sm:max-w-none">
                       {match.homeTeam.shortName}
                     </span>
                   </div>
@@ -286,12 +286,12 @@ export function ScoreboardHeader({
                       size="md"
                       className="ring-2 ring-white/30 shadow-sm bg-linear-to-br from-teal-500 to-slate-800"
                     />
-                    <span className="text-xs font-bold tracking-wider text-white">
+                    <span className="max-w-[22vw] truncate text-xs font-bold tracking-wider text-white sm:max-w-none">
                       {match.awayTeam.shortName}
                     </span>
                   </div>
                 </div>
-                <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                <h1 className="mt-2.5 break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   {match.homeTeam.name}{" "}
                   <span className="font-normal text-white/60">vs</span>{" "}
                   {match.awayTeam.name}
@@ -307,13 +307,13 @@ export function ScoreboardHeader({
                 )}
               </>
             ) : (
-              <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              <h1 className="break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                 Match centre
               </h1>
             )}
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-4 sm:flex-col sm:items-end sm:gap-1.5">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3 sm:w-auto sm:flex-col sm:items-end sm:gap-1.5">
             <div className="flex items-baseline gap-2.5">
               <span className="text-4xl font-black leading-none tracking-tight text-white tabular-nums drop-shadow-sm sm:text-5xl">
                 {score ? `${score.runs}/${score.wickets}` : "0/0"}
@@ -333,10 +333,10 @@ export function ScoreboardHeader({
 
         {/* Projected Score / Chase Target & RRR Ticker Strip */}
         {(chaseSummary !== null || projectedScore !== null) && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/25 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm sm:text-sm">
+          <div className="mt-4 flex flex-wrap items-start justify-between gap-2 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-xs font-semibold text-white backdrop-blur-sm sm:items-center sm:px-3.5 sm:text-sm">
             {chaseSummary !== null ? (
               <>
-                <span className="tabular-nums text-white/95">
+                <span className="min-w-0 break-words tabular-nums text-white/95">
                   {firstInnings && match && (
                     <span className="mr-3 text-emerald-100">
                       {match.homeTeam.shortName} {firstInnings.runs}/

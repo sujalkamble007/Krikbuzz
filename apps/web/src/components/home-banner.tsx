@@ -3,12 +3,12 @@ import Link from "next/link";
 export function HomeBanner() {
   return (
     <div className="match-banner">
-      <div className="relative mx-auto max-w-6xl px-4 py-7 sm:py-10">
+      <div className="relative mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         <h1 className="display-type text-[clamp(2.5rem,5.6vw,5rem)] leading-[0.96] uppercase">
           You’re in <br className="sm:hidden" />
           the game<span className="text-[#ff4549]">.</span>
         </h1>
-        <p className="mt-3 max-w-[54%] text-sm leading-snug text-white/90 sm:text-base">
+        <p className="mt-3 max-w-full text-sm leading-snug text-white/90 sm:max-w-[54%] sm:text-base">
           Follow every ball. Predict the next over.
         </p>
         <Link

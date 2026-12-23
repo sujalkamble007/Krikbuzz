@@ -1356,7 +1356,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     (leaderboard.roundNo ?? 0) < (loadState.match.roundNo ?? 0);
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       {(isOffline || loadState.fromCache) && (
         <div
           role="status"
@@ -1429,7 +1429,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         role="tablist"
         aria-label="Match centre sections"
       >
-        <div className="flex min-w-max gap-4 sm:gap-7">
+        <div className="flex min-w-max gap-2 px-1 sm:gap-7 sm:px-0">
           {MATCH_TABS.map((tab, index) => {
             const selected = activeTab === tab.id;
             return (
@@ -1451,7 +1451,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   setActiveTab(tab.id);
                 }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className="min-h-12 min-w-11 whitespace-nowrap border-b-[3px] border-transparent px-1 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-[var(--brand)] aria-selected:text-[var(--brand)]"
+                className="min-h-12 min-w-[4.5rem] whitespace-nowrap border-b-[3px] border-transparent px-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-[var(--brand)] aria-selected:text-[var(--brand)] sm:min-w-11 sm:px-1 sm:text-sm"
               >
                 {tab.label}
               </button>
