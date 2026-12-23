@@ -68,6 +68,7 @@ function makeEnv(overrides: {
     simulatorIntervalMs: 2000,
     matchMaxOvers: 5,
     commentaryWorkerEnabled: false,
+    commentaryQueueMode: "bullmq",
     groqApiKey: undefined,
     groqApiKeys: [],
     groqModel: "qwen/qwen3.8-27b",

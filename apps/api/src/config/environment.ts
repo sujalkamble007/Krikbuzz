@@ -51,6 +51,7 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  COMMENTARY_QUEUE_MODE: z.enum(["bullmq", "direct"]).default("bullmq"),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY1: z.string().min(1).optional(),
   GROQ_API_KEY2: z.string().min(1).optional(),
@@ -100,6 +101,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     simulatorIntervalMs: parsed.data.SIMULATOR_INTERVAL_MS,
     matchMaxOvers: parsed.data.MATCH_MAX_OVERS,
     commentaryWorkerEnabled: parsed.data.COMMENTARY_WORKER_ENABLED,
+    commentaryQueueMode: parsed.data.COMMENTARY_QUEUE_MODE,
     groqApiKey: groqApiKeys[0],
     groqApiKeys,
     groqModel: parsed.data.GROQ_MODEL,

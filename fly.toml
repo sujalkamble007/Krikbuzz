@@ -13,12 +13,13 @@ kill_timeout = 30
 
 [env]
   COMMENTARY_WORKER_ENABLED = 'true'
+  COMMENTARY_QUEUE_MODE = 'direct'
   JWT_EXPIRES_IN = '1h'
   LOG_LEVEL = 'info'
   MATCH_MAX_OVERS = '5'
   NODE_ENV = 'production'
   PORT = '3001'
-  REDIS_PUBSUB_ENABLED = 'true'
+  REDIS_PUBSUB_ENABLED = 'false'
   SIMULATOR_ENABLED = 'true'
   SIMULATOR_INTERVAL_MS = '2000'
   TRUST_LOOPBACK_PROXY = 'true'

@@ -32,6 +32,12 @@ export class CommentaryQueueService implements OnModuleInit, OnModuleDestroy {
     if (!this.env.commentaryWorkerEnabled) {
       return;
     }
+    if (this.env.commentaryQueueMode === "direct") {
+      this.logger.log(
+        "Commentary queue running in direct in-process mode (BullMQ disabled)",
+      );
+      return;
+    }
 
     try {
       const redisOptions = {
