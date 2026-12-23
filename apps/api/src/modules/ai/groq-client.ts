@@ -16,7 +16,15 @@ export function resetGroqKeyStateForTests(): void {
   keyCooldownUntilMs.clear();
 }
 
-function getOrderedActiveKeys(keys: readonly string[], now: number): string[] {
+function cooldownKey(model: string, apiKey: string): string {
+  return `${model}:${apiKey}`;
+}
+
+function getOrderedActiveKeys(
+  keys: readonly string[],
+  model: string,
+  now: number,
+): string[] {
   const start = roundRobinCursor % keys.length;
   roundRobinCursor = (roundRobinCursor + 1) % keys.length;
   const rotated: string[] = [];
@@ -24,7 +32,9 @@ function getOrderedActiveKeys(keys: readonly string[], now: number): string[] {
     const key = keys[(start + offset) % keys.length];
     if (key !== undefined) rotated.push(key);
   }
-  return rotated.filter((key) => (keyCooldownUntilMs.get(key) ?? 0) <= now);
+  return rotated.filter(
+    (key) => (keyCooldownUntilMs.get(cooldownKey(model, key)) ?? 0) <= now,
+  );
 }
 
 function parseRetryAfterMs(header: string | null): number {
@@ -81,7 +91,7 @@ export async function callGroqWithFailover(
     throw new Error("No Groq API keys configured");
   }
 
-  const orderedKeys = getOrderedActiveKeys(keys, Date.now());
+  const orderedKeys = getOrderedActiveKeys(keys, options.model, Date.now());
   if (orderedKeys.length === 0) {
     throw new Error("Groq HTTP 429");
   }
@@ -123,7 +133,7 @@ export async function callGroqWithFailover(
       if (!response.ok) {
         if (response.status === 429 && apiKey !== undefined) {
           keyCooldownUntilMs.set(
-            apiKey,
+            cooldownKey(options.model, apiKey),
             Date.now() + parseRetryAfterMs(response.headers.get("retry-after")),
           );
         }

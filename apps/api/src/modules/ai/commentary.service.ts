@@ -109,7 +109,10 @@ export class CommentaryService {
     };
   }
 
-  async getCommentaryForMatch(matchId: string): Promise<CommentaryResponseDto> {
+  async getCommentaryForMatch(
+    matchId: string,
+    since?: number,
+  ): Promise<CommentaryResponseDto> {
     const match = await this.prisma.match.findUnique({
       where: { id: matchId },
       select: { id: true },
@@ -118,17 +121,34 @@ export class CommentaryService {
       throw new NotFoundException("Match not found");
     }
 
-    const rows = await this.prisma.commentary.findMany({
-      where: {
-        ball: { matchId },
-      },
-      include: {
-        ball: { select: { seq: true } },
-      },
-      orderBy: {
-        ball: { seq: "asc" },
-      },
-    });
+    const useCursor = since !== undefined && since > 0;
+    const rows = useCursor
+      ? await this.prisma.commentary.findMany({
+          where: {
+            ball: { matchId, seq: { gt: BigInt(since) } },
+          },
+          include: {
+            ball: { select: { seq: true } },
+          },
+          orderBy: {
+            ball: { seq: "asc" },
+          },
+          take: 200,
+        })
+      : (
+          await this.prisma.commentary.findMany({
+            where: {
+              ball: { matchId },
+            },
+            include: {
+              ball: { select: { seq: true } },
+            },
+            orderBy: {
+              ball: { seq: "desc" },
+            },
+            take: 120,
+          })
+        ).reverse();
 
     return {
       matchId,
