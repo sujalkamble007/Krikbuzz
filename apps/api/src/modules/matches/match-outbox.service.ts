@@ -79,8 +79,7 @@ export class MatchOutboxService implements OnModuleInit, OnModuleDestroy {
           .object({ inningsId: z.string() })
           .parse(row.payload);
         const item = await this.summaries.processCompletedInnings(inningsId);
-        if (!item || item.source !== "ai")
-          throw new Error("AI innings summary pending");
+        if (!item) throw new Error("Innings summary unavailable");
         await this.realtimeHub.publishCommittedEvent(row.matchId, {
           type: "summary",
           matchId: row.matchId,

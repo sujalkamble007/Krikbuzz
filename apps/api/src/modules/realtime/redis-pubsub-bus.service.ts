@@ -49,7 +49,10 @@ const summaryEventSchema = z.object({
     summary: z.string().min(1),
     highlights: z.array(z.string().min(1)).length(3),
     createdAt: z.string().datetime(),
-    source: z.literal("ai"),
+    // A deterministic, database-grounded fallback is published when the AI
+    // provider is unavailable. Keeping the event schema open to both sources
+    // means an innings break is never held hostage by provider quotas.
+    source: z.enum(["ai", "fallback"]),
   }),
 });
 

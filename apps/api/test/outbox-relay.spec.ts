@@ -444,4 +444,33 @@ describe("Innings summary relay event", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("accepts a grounded deterministic fallback summary when the provider is unavailable", () => {
+    const envelope = {
+      instanceId: "instance-a",
+      kind: "event" as const,
+      matchId: "demo",
+      payload: {
+        type: "summary",
+        matchId: "demo",
+        summary: {
+          inningsId: "completed-innings",
+          roundNo: 4,
+          inningsNo: 1,
+          teamName: "India",
+          teamShortName: "IND",
+          summary: "India scored 25/1 in 4.0 overs.",
+          highlights: [
+            "25/1 total",
+            "Best over: Over 2 yielded 9 runs",
+            "Wickets: 1 fell",
+          ],
+          createdAt: "2026-12-23T06:00:00.000Z",
+          source: "fallback",
+        },
+      },
+    };
+
+    expect(pubSubEnvelopeSchema.parse(envelope)).toEqual(envelope);
+  });
 });
