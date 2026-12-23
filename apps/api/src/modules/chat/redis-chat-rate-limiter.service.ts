@@ -4,9 +4,12 @@ import {
   Logger,
   type OnModuleDestroy,
 } from "@nestjs/common";
-import Redis from "ioredis";
 import { randomUUID } from "node:crypto";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import {
+  RedisCommandBudget,
+  RedisFailoverPool,
+} from "../../infrastructure/redis-failover";
 import type { ChatRateLimitResult, ChatRateLimiter } from "./chat.types";
 
 export const CHAT_RATE_LIMIT_WINDOW_MS = 10_000;
@@ -39,20 +42,20 @@ return {1, 0}
 @Injectable()
 export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
   private readonly logger = new Logger(RedisChatRateLimiter.name);
-  private readonly client: Redis;
+  private readonly pool: RedisFailoverPool;
   private readonly windowMs = CHAT_RATE_LIMIT_WINDOW_MS;
   private readonly limit = CHAT_RATE_LIMIT_MAX_MESSAGES;
   private readonly fallbackWindows = new Map<string, number[]>();
 
   constructor(@Inject(APP_ENV) env: AppEnvironment) {
-    this.client = new Redis(env.redisUrl, {
-      connectTimeout: 2000,
-      maxRetriesPerRequest: 1,
-      enableOfflineQueue: false,
-      lazyConnect: true,
-    });
-    // Prevent unhandled 'error' events from crashing the process when Redis is temporarily down.
-    this.client.on("error", () => {});
+    const urls =
+      env.redisUrls && env.redisUrls.length > 0
+        ? env.redisUrls
+        : [env.redisUrl];
+    this.pool = new RedisFailoverPool(
+      urls,
+      new RedisCommandBudget(env.redisDailyCommandLimit),
+    );
   }
 
   private consumeFallback(userId: string, now: number): ChatRateLimitResult {
@@ -89,17 +92,18 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
     const member = `${now}-${randomUUID()}`;
 
     try {
-      if (this.client.status === "wait") {
-        await this.client.connect();
-      }
-      const raw = await this.client.eval(
-        SLIDING_WINDOW_LUA,
-        1,
-        key,
-        String(now),
-        String(this.windowMs),
-        String(this.limit),
-        member,
+      const raw = await this.pool.execute(
+        (client) =>
+          client.eval(
+            SLIDING_WINDOW_LUA,
+            1,
+            key,
+            String(now),
+            String(this.windowMs),
+            String(this.limit),
+            member,
+          ),
+        2,
       );
 
       if (!Array.isArray(raw) || raw.length < 2) {
@@ -111,21 +115,13 @@ export class RedisChatRateLimiter implements ChatRateLimiter, OnModuleDestroy {
       return { allowed, retryAfterMs };
     } catch {
       this.logger.warn(
-        "Redis chat rate limiter unavailable; falling back to in-memory sliding window",
+        "Redis chat rate limiter unavailable or budget reached; falling back to in-memory sliding window",
       );
       return this.consumeFallback(userId, now);
     }
   }
 
   async onModuleDestroy(): Promise<void> {
-    try {
-      if (this.client.status === "end" || this.client.status === "wait") {
-        this.client.disconnect();
-        return;
-      }
-      await this.client.quit();
-    } catch {
-      this.client.disconnect();
-    }
+    this.pool.disconnect();
   }
 }

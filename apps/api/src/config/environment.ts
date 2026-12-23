@@ -23,6 +23,17 @@ const schema = z.object({
     .string()
     .url()
     .refine((value) => /^rediss?:\/\//.test(value)),
+  REDIS_FALLBACK_URL: z
+    .string()
+    .url()
+    .refine((value) => /^rediss?:\/\//.test(value))
+    .optional(),
+  REDIS_DAILY_COMMAND_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(10_000_000)
+    .default(15_000),
   CORS_ORIGINS: z
     .string()
     .transform((value) => value.split(",").map((item) => item.trim()))
@@ -87,11 +98,21 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
       ].filter((key): key is string => Boolean(key)),
     ),
   ];
+  const redisUrls = [
+    ...new Set(
+      [parsed.data.REDIS_URL, parsed.data.REDIS_FALLBACK_URL].filter(
+        (url): url is string => Boolean(url),
+      ),
+    ),
+  ];
   return {
     port: parsed.data.PORT,
     trustLoopbackProxy: parsed.data.TRUST_LOOPBACK_PROXY,
     databaseUrl: parsed.data.DATABASE_URL,
     redisUrl: parsed.data.REDIS_URL,
+    redisFallbackUrl: parsed.data.REDIS_FALLBACK_URL,
+    redisUrls,
+    redisDailyCommandLimit: parsed.data.REDIS_DAILY_COMMAND_LIMIT,
     origins: parsed.data.CORS_ORIGINS,
     logLevel: parsed.data.LOG_LEVEL,
     jwtSecret: parsed.data.JWT_SECRET,

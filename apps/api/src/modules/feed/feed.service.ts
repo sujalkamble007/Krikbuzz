@@ -4,8 +4,11 @@ import {
   Logger,
   type OnModuleDestroy,
 } from "@nestjs/common";
-import Redis from "ioredis";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
+import {
+  RedisCommandBudget,
+  RedisFailoverPool,
+} from "../../infrastructure/redis-failover";
 import { MatchesService } from "../matches";
 import type { MatchSummaryDto } from "../matches/matches.types";
 import {
@@ -79,8 +82,7 @@ export class FeedService implements OnModuleDestroy {
     Promise<CachedFeedEntry | null>
   >();
   private nextProviderIndex = 0;
-  private redisClient: Redis | null = null;
-  private redisFailed = false;
+  private readonly redisPool: RedisFailoverPool;
   private destroyed = false;
 
   constructor(
@@ -94,6 +96,16 @@ export class FeedService implements OnModuleDestroy {
     if (env.sportmonksApiToken) {
       this.providers.push(new SportmonksProvider(env.sportmonksApiToken));
     }
+    const urls =
+      env.redisUrls && env.redisUrls.length > 0
+        ? env.redisUrls
+        : env.redisUrl
+          ? [env.redisUrl]
+          : [];
+    this.redisPool = new RedisFailoverPool(
+      urls,
+      new RedisCommandBudget(env.redisDailyCommandLimit),
+    );
   }
 
   async getMatches(
@@ -232,25 +244,6 @@ export class FeedService implements OnModuleDestroy {
     return null;
   }
 
-  private getRedisClient(): Redis | null {
-    if (this.destroyed || this.redisFailed || !this.env.redisUrl) {
-      return null;
-    }
-    if (!this.redisClient) {
-      const client = new Redis(this.env.redisUrl, {
-        lazyConnect: true,
-        connectTimeout: 2000,
-        maxRetriesPerRequest: 1,
-        enableOfflineQueue: false,
-      });
-      client.on("error", () => {
-        this.redisFailed = true;
-      });
-      this.redisClient = client;
-    }
-    return this.redisClient;
-  }
-
   private async readCache(
     status: FeedMatchStatus,
   ): Promise<CachedFeedEntry | null> {
@@ -259,13 +252,11 @@ export class FeedService implements OnModuleDestroy {
       return memory;
     }
 
-    const client = this.getRedisClient();
-    if (client) {
+    if (!this.destroyed) {
       try {
-        if (client.status === "wait") {
-          await client.connect();
-        }
-        const raw = await client.get(`${CACHE_KEY_PREFIX}${status}`);
+        const raw = await this.redisPool.execute((client) =>
+          client.get(`${CACHE_KEY_PREFIX}${status}`),
+        );
         if (raw) {
           const parsed: unknown = JSON.parse(raw);
           if (isCachedFeedEntry(parsed)) {
@@ -274,7 +265,7 @@ export class FeedService implements OnModuleDestroy {
           }
         }
       } catch {
-        this.redisFailed = true;
+        // Memory cache or provider fallback handles Redis unavailability/budget cap.
       }
     }
 
@@ -286,32 +277,23 @@ export class FeedService implements OnModuleDestroy {
     entry: CachedFeedEntry,
   ): Promise<void> {
     this.memoryCache.set(status, entry);
-    const client = this.getRedisClient();
-    if (!client) return;
+    if (this.destroyed) return;
     try {
-      if (client.status === "wait") {
-        await client.connect();
-      }
-      await client.set(
-        `${CACHE_KEY_PREFIX}${status}`,
-        JSON.stringify(entry),
-        "EX",
-        STALE_REDIS_TTL_SECONDS,
+      await this.redisPool.execute((client) =>
+        client.set(
+          `${CACHE_KEY_PREFIX}${status}`,
+          JSON.stringify(entry),
+          "EX",
+          STALE_REDIS_TTL_SECONDS,
+        ),
       );
     } catch {
-      this.redisFailed = true;
+      // Memory cache retains the entry if Redis is unavailable/budget capped.
     }
   }
 
   async onModuleDestroy(): Promise<void> {
     this.destroyed = true;
-    if (!this.redisClient) return;
-    const client = this.redisClient;
-    this.redisClient = null;
-    try {
-      client.disconnect();
-    } catch {
-      // Ignore disconnect errors during shutdown.
-    }
+    this.redisPool.disconnect();
   }
 }

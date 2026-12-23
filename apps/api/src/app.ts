@@ -176,6 +176,8 @@ class AppModule {
               "*.redis_url",
               "REDIS_URL",
               "*.REDIS_URL",
+              "REDIS_FALLBACK_URL",
+              "*.REDIS_FALLBACK_URL",
               "groqApiKey",
               "*.groqApiKey",
               "groqApiKeys",
