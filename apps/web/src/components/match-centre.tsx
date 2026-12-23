@@ -29,6 +29,7 @@ import {
   type BallEventPayload,
   type MatchSummaryDto,
 } from "../lib/matches-client";
+import { saveScorecardSnapshot } from "../lib/offline-scorecard";
 import {
   fetchLeaderboard,
   isLeaderboardEvent,
@@ -1048,6 +1049,26 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     const writeNow = () => {
       lastCacheWriteAtRef.current = Date.now();
       writeScorecardCache(matchId, matchSnapshot, ballsSnapshot);
+      const newestBall =
+        ballsSnapshot.length > 0
+          ? (ballsSnapshot[ballsSnapshot.length - 1] ?? null)
+          : null;
+      const innings = matchSnapshot.innings;
+      void saveScorecardSnapshot({
+        matchId,
+        roundNo: newestBall?.roundNo ?? matchSnapshot.roundNo,
+        inningsNo: newestBall?.innings ?? innings?.inningsNo ?? null,
+        battingTeamShortName:
+          innings && innings.battingTeamId === matchSnapshot.awayTeam.id
+            ? matchSnapshot.awayTeam.shortName
+            : matchSnapshot.homeTeam.shortName,
+        runs: newestBall?.score.runs ?? innings?.runs ?? 0,
+        wickets: newestBall?.score.wickets ?? innings?.wickets ?? 0,
+        overs: newestBall?.score.overs ?? innings?.overs ?? "0.0",
+        runRate: newestBall?.score.runRate ?? innings?.runRate ?? null,
+        lastSeq: newestBall?.seq ?? matchSnapshot.lastSeq,
+        syncedAt: new Date().toISOString(),
+      });
     };
 
     const elapsed = Date.now() - lastCacheWriteAtRef.current;

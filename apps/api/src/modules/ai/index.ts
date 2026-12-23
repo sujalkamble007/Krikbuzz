@@ -41,8 +41,17 @@ export {
 } from "./groq-client";
 export type { GroqCallOptions, GroqChatMessage } from "./groq-client";
 export { InningsSummaryController } from "./innings-summary.controller";
-export { InningsSummaryService } from "./innings-summary.service";
+export {
+  GroqInningsSummaryGenerator,
+  InningsSummaryService,
+  validateGeneratedInningsSummary,
+} from "./innings-summary.service";
 export type {
+  GeneratedInningsSummary,
   InningsSummariesResponseDto,
+  InningsSummaryBestOver,
+  InningsSummaryGenerator,
   InningsSummaryItemDto,
+  InningsSummarySource,
+  InningsSummaryStats,
 } from "./innings-summary.service";

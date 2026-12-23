@@ -1,5 +1,8 @@
-const CACHE_NAME = "krikbuzz-shell-v2";
+const CACHE_NAME = "twelfthman-shell-v3";
 const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
+const DEFAULT_PUSH_TITLE = "Twelfthman Live";
+const DEFAULT_PUSH_BODY = "Match update available";
+const DEFAULT_PUSH_URL = "/matches/demo";
 
 function isBypassedPath(pathname) {
   return (
@@ -8,6 +11,26 @@ function isBypassedPath(pathname) {
     pathname === "/ws" ||
     pathname.startsWith("/ws/")
   );
+}
+
+function isOldShellCache(key) {
+  return (
+    (key.startsWith("krikbuzz-shell-") ||
+      key.startsWith("twelfthman-shell-")) &&
+    key !== CACHE_NAME
+  );
+}
+
+function resolveSafeRelativeUrl(value) {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\")
+  ) {
+    return DEFAULT_PUSH_URL;
+  }
+  return value;
 }
 
 self.addEventListener("install", (event) => {
@@ -25,11 +48,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys
-            .filter(
-              (key) => key.startsWith("krikbuzz-shell-") && key !== CACHE_NAME,
-            )
-            .map((key) => caches.delete(key)),
+          keys.filter(isOldShellCache).map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -92,4 +111,67 @@ self.addEventListener("fetch", (event) => {
       ),
     );
   }
+});
+
+self.addEventListener("push", (event) => {
+  let payload = null;
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = parsed;
+      }
+    } catch {
+      payload = null;
+    }
+  }
+
+  const title =
+    payload && typeof payload.title === "string" && payload.title.trim()
+      ? payload.title.trim()
+      : DEFAULT_PUSH_TITLE;
+  const body =
+    payload && typeof payload.body === "string" && payload.body.trim()
+      ? payload.body.trim()
+      : DEFAULT_PUSH_BODY;
+  const url = resolveSafeRelativeUrl(payload ? payload.url : null);
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon.svg",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = resolveSafeRelativeUrl(
+    event.notification.data ? event.notification.data.url : null,
+  );
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          try {
+            const clientUrl = new URL(client.url);
+            const currentPath =
+              clientUrl.pathname + clientUrl.search + clientUrl.hash;
+            if (
+              clientUrl.origin === self.location.origin &&
+              currentPath === targetUrl &&
+              typeof client.focus === "function"
+            ) {
+              return client.focus();
+            }
+          } catch {
+            // Skip malformed client URLs.
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      }),
+  );
 });

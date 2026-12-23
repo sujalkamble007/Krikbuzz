@@ -1,8 +1,16 @@
 import { type INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { type PrismaClient } from "@krikbuzz/database";
 import { Pool } from "pg";
 import request from "supertest";
 import { createApplication } from "../src/app";
+import { resetGroqKeyStateForTests } from "../src/modules/ai/groq-client";
+import {
+  GroqInningsSummaryGenerator,
+  InningsSummaryService,
+  type InningsSummaryGenerator,
+  type InningsSummaryStats,
+} from "../src/modules/ai/innings-summary.service";
 
 const TEST_DATABASE_URL =
   process.env.DATABASE_URL ??
@@ -407,5 +415,282 @@ describe("Phase 14 G2 Innings Summaries", () => {
       [completedMatch.inningsId],
     );
     expect(Number(countRes.rows[0]?.count)).toBe(1);
+  });
+});
+
+function createSampleStats(): InningsSummaryStats {
+  return {
+    teamName: "Blue Hawks",
+    runs: 13,
+    wickets: 1,
+    overs: "1.0",
+    runRate: 13,
+    fours: 1,
+    sixes: 1,
+    extras: 0,
+    bestOver: { overNo: 1, runs: 13, fours: 1, sixes: 1 },
+    wicketBreakdown: "1 bowled",
+  };
+}
+
+function createGroqJsonResponse(content: string, status = 200): Response {
+  if (status !== 200) {
+    return new Response(JSON.stringify({ error: { message: "rate limit" } }), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  return new Response(
+    JSON.stringify({
+      choices: [{ message: { content } }],
+    }),
+    {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    },
+  );
+}
+
+function createMockPrismaForSummary() {
+  const inningsId = "inn-unit-1";
+  const createdAt = new Date("2026-12-23T00:00:00.000Z");
+  let storedSummary: {
+    inningsId: string;
+    summary: string;
+    highlights: string[];
+    createdAt: Date;
+  } | null = null;
+
+  const prisma = {
+    match: {
+      findUnique: jest.fn().mockResolvedValue({ id: "match-unit-1" }),
+    },
+    innings: {
+      findMany: jest.fn().mockImplementation(async () => [
+        {
+          id: inningsId,
+          inningsNo: 1,
+          runs: 13,
+          wickets: 1,
+          legalBalls: 6,
+          status: "completed",
+          round: { roundNo: 1 },
+          battingTeam: { name: "Blue Hawks", shortName: "BLH" },
+          summary: storedSummary,
+        },
+      ]),
+    },
+    ball: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          batRuns: 4,
+          extraRuns: 0,
+          isWicket: false,
+          dismissalKind: null,
+          over: { overNo: 1 },
+        },
+        {
+          batRuns: 6,
+          extraRuns: 0,
+          isWicket: false,
+          dismissalKind: null,
+          over: { overNo: 1 },
+        },
+        {
+          batRuns: 3,
+          extraRuns: 0,
+          isWicket: true,
+          dismissalKind: "bowled",
+          over: { overNo: 1 },
+        },
+      ]),
+    },
+    inningsSummary: {
+      create: jest
+        .fn()
+        .mockImplementation(
+          async ({
+            data,
+          }: {
+            data: { inningsId: string; summary: string; highlights: string[] };
+          }) => {
+            storedSummary = { ...data, createdAt };
+            return storedSummary;
+          },
+        ),
+      findUnique: jest.fn().mockImplementation(async () => storedSummary),
+    },
+  };
+
+  return prisma as unknown as PrismaClient;
+}
+
+describe("Phase 19.3 GroqInningsSummaryGenerator and fallback", () => {
+  beforeEach(() => {
+    resetGroqKeyStateForTests();
+  });
+
+  it("returns a valid 3-highlight AI summary from GroqInningsSummaryGenerator", async () => {
+    const validPayload = JSON.stringify({
+      summary: "Blue Hawks posted 13/1 in 1.0 overs at a run rate of 13.00.",
+      highlights: [
+        "Boundaries included 1 four and 1 six with 0 extras.",
+        "Best over was Over 1 with 13 runs scored.",
+        "One wicket fell in the innings via bowled dismissal.",
+      ],
+    });
+
+    const mockFetch = jest
+      .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+      .mockResolvedValue(createGroqJsonResponse(validPayload));
+
+    const generator = new GroqInningsSummaryGenerator(
+      ["test-key-1"],
+      "llama-3.3-70b-versatile",
+      4000,
+      mockFetch,
+    );
+
+    const prisma = createMockPrismaForSummary();
+    const service = new InningsSummaryService(prisma, generator);
+
+    const response = await service.getSummariesForMatch("match-unit-1");
+    expect(response.summaries).toHaveLength(1);
+    const item = response.summaries[0]!;
+    expect(item.source).toBe("ai");
+    expect(item.summary).toContain("13/1");
+    expect(item.highlights).toHaveLength(3);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects AI output with wrong score, mismatched ratio, duplicate highlights, or missing highlights and falls back deterministically", async () => {
+    const invalidCases: Array<{ name: string; content: string }> = [
+      {
+        name: "missing exact score",
+        content: JSON.stringify({
+          summary: "Blue Hawks batted well in 1.0 overs.",
+          highlights: [
+            "Hit 1 four and 1 six.",
+            "Over 1 produced 13 runs.",
+            "Lost 1 wicket (bowled).",
+          ],
+        }),
+      },
+      {
+        name: "mismatched score ratio in highlight",
+        content: JSON.stringify({
+          summary: "Blue Hawks finished on 13/1 in 1.0 overs.",
+          highlights: [
+            "Improved from 12/2 to finish strong.",
+            "Over 1 produced 13 runs.",
+            "Lost 1 wicket (bowled).",
+          ],
+        }),
+      },
+      {
+        name: "duplicate highlights",
+        content: JSON.stringify({
+          summary: "Blue Hawks finished on 13/1 in 1.0 overs.",
+          highlights: [
+            "Over 1 produced 13 runs.",
+            "over 1 produced 13 runs.",
+            "Lost 1 wicket (bowled).",
+          ],
+        }),
+      },
+      {
+        name: "fewer than 3 highlights",
+        content: JSON.stringify({
+          summary: "Blue Hawks finished on 13/1 in 1.0 overs.",
+          highlights: ["Over 1 produced 13 runs.", "Lost 1 wicket (bowled)."],
+        }),
+      },
+    ];
+
+    for (const testCase of invalidCases) {
+      resetGroqKeyStateForTests();
+      const mockFetch = jest
+        .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+        .mockResolvedValue(createGroqJsonResponse(testCase.content));
+
+      const generator = new GroqInningsSummaryGenerator(
+        ["test-key-1"],
+        "llama-3.3-70b-versatile",
+        4000,
+        mockFetch,
+      );
+
+      await expect(generator.generate(createSampleStats())).rejects.toThrow();
+
+      const prisma = createMockPrismaForSummary();
+      const service = new InningsSummaryService(prisma, generator);
+      const result = await service.getSummariesForMatch("match-unit-1");
+
+      expect(result.summaries).toHaveLength(1);
+      const item = result.summaries[0]!;
+      expect(item.source).toBe("fallback");
+      expect(item.summary).toContain("13/1");
+      expect(item.highlights).toHaveLength(3);
+      expect(new Set(item.highlights).size).toBe(3);
+    }
+
+    // Also verify service-level validation catches invalid output from any injected generator.
+    const badCustomGenerator: InningsSummaryGenerator = {
+      generate: async () => ({
+        summary: "Blue Hawks scored 99/9 in 1.0 overs.",
+        highlights: ["Same highlight", "Same highlight", "Third highlight"],
+        source: "ai",
+      }),
+    };
+    const prisma = createMockPrismaForSummary();
+    const service = new InningsSummaryService(prisma, badCustomGenerator);
+    const result = await service.getSummariesForMatch("match-unit-1");
+    expect(result.summaries[0]?.source).toBe("fallback");
+    expect(result.summaries[0]?.summary).toContain("13/1");
+    expect(result.summaries[0]?.highlights).toHaveLength(3);
+  });
+
+  it("applies per-model 429 cooldown and falls back to allam-2-7b", async () => {
+    const requestedModels: string[] = [];
+    const validPayload = JSON.stringify({
+      summary: "Blue Hawks finished on 13/1 after 1.0 overs.",
+      highlights: [
+        "1 four and 1 six hit with 0 extras.",
+        "Over 1 yielded 13 runs.",
+        "1 wicket lost (bowled).",
+      ],
+    });
+
+    const mockFetch = jest
+      .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+      .mockImplementation(async (_url, init) => {
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          model?: string;
+        };
+        const model = parsed.model ?? "";
+        requestedModels.push(model);
+
+        if (model === "llama-3.3-70b-versatile") {
+          return createGroqJsonResponse("", 429);
+        }
+        return createGroqJsonResponse(validPayload, 200);
+      });
+
+    const generator = new GroqInningsSummaryGenerator(
+      ["test-key-1"],
+      "llama-3.3-70b-versatile",
+      4000,
+      mockFetch,
+    );
+
+    const first = await generator.generate(createSampleStats());
+    expect(first.source).toBe("ai");
+    expect(requestedModels).toEqual(["llama-3.3-70b-versatile", "allam-2-7b"]);
+
+    // Second call should skip the cooled-down primary model and call allam-2-7b directly.
+    requestedModels.length = 0;
+    const second = await generator.generate(createSampleStats());
+    expect(second.source).toBe("ai");
+    expect(requestedModels).toEqual(["allam-2-7b"]);
   });
 });

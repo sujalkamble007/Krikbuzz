@@ -1,3 +1,10 @@
+export { OutboxRelayService } from "./outbox-relay.service";
+export type {
+  OutboxEventHandler,
+  OutboxRelayLogger,
+  OutboxRelayOptions,
+  OutboxRelayStats,
+} from "./outbox-relay.service";
 export { RealtimeHubService } from "./realtime-hub.service";
 export {
   type PubSubEnvelope,

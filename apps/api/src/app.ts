@@ -28,9 +28,11 @@ import {
   DeterministicIntentClassifier,
   FactualCommentaryGenerator,
   GroqCommentaryGenerator,
+  GroqInningsSummaryGenerator,
   GroqIntentClassifier,
   INTENT_CLASSIFIER,
   InningsSummaryController,
+  type InningsSummaryGenerator,
   InningsSummaryService,
   type IntentClassifier,
 } from "./modules/ai";
@@ -115,6 +117,13 @@ class AppModule {
       (env.groqApiKeys.length > 0
         ? new GroqCommentaryGenerator(env.groqApiKeys, env.groqCommentaryModel)
         : new FactualCommentaryGenerator());
+    const inningsSummaryGenerator: InningsSummaryGenerator | undefined =
+      env.groqApiKeys.length > 0
+        ? new GroqInningsSummaryGenerator(
+            env.groqApiKeys,
+            env.groqCommentaryModel,
+          )
+        : undefined;
     const intentClassifier =
       overrides?.intentClassifier ??
       (env.groqApiKeys.length > 0
@@ -231,7 +240,12 @@ class AppModule {
         RealtimeHubService,
         CommentaryService,
         CommentaryQueueService,
-        InningsSummaryService,
+        {
+          provide: InningsSummaryService,
+          useFactory: (prisma: PrismaClient) =>
+            new InningsSummaryService(prisma, inningsSummaryGenerator),
+          inject: [PRISMA_CLIENT],
+        },
         AskService,
         MatchSimulatorService,
       ],
