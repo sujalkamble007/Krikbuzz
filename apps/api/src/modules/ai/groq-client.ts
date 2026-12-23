@@ -69,6 +69,7 @@ export interface GroqCallOptions {
   readonly messages: readonly GroqChatMessage[];
   readonly temperature?: number;
   readonly maxTokens?: number;
+  readonly reasoningEffort?: "low" | "medium" | "high";
   readonly responseFormat?: { readonly type: "json_object" };
   readonly timeoutMs?: number;
   readonly fetchFn?: typeof fetch;
@@ -108,6 +109,9 @@ export async function callGroqWithFailover(
   }
   if (options.responseFormat !== undefined) {
     payload.response_format = options.responseFormat;
+  }
+  if (options.reasoningEffort !== undefined) {
+    payload.reasoning_effort = options.reasoningEffort;
   }
   const body = JSON.stringify(payload);
 

@@ -12,6 +12,8 @@ import {
   type CommentaryResponseDto,
   CommentaryService,
   FactualCommentaryGenerator,
+  GroqCommentaryGenerator,
+  resetGroqKeyStateForTests,
   type GeneratedCommentary,
   toCommentaryInput,
   validateCommentaryLine,
@@ -369,6 +371,84 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
         "Commentary line exceeds 200 characters",
       );
       expect(validateCommentaryLine("a".repeat(200))).toBe("a".repeat(200));
+    });
+  });
+
+  describe("GroqCommentaryGenerator model chain (Phase 19.3 regression)", () => {
+    const ball: CommentaryBallInput = {
+      matchId: "comm_unit_test",
+      seq: 42,
+      roundNo: 1,
+      innings: 1,
+      over: 3,
+      ball: 2,
+      batRuns: 4,
+      extraRuns: 0,
+      extraType: null,
+      isLegal: true,
+      isWicket: false,
+      dismissalKind: null,
+      scoreRuns: 42,
+      scoreWickets: 1,
+      scoreOvers: "3.2",
+    };
+
+    function fakeResponse(status: number, content?: string): Response {
+      return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: { get: () => null },
+        json: async () =>
+          content === undefined
+            ? { error: { message: "rate limited" } }
+            : { choices: [{ message: { content } }] },
+      } as unknown as Response;
+    }
+
+    beforeEach(() => resetGroqKeyStateForTests());
+
+    it("falls through a 429-exhausted primary to gpt-oss-20b with reasoning budget", async () => {
+      const bodies: Array<Record<string, unknown>> = [];
+      const fetchFn = (async (_url: unknown, init?: { body?: string }) => {
+        const body = JSON.parse(init?.body ?? "{}") as Record<string, unknown>;
+        bodies.push(body);
+        if (body.model === "qwen/qwen3.8-27b") {
+          return fakeResponse(429);
+        }
+        return fakeResponse(
+          200,
+          "Four runs off the bat, score now 42/1 after 3.2 overs.",
+        );
+      }) as unknown as typeof fetch;
+
+      const generator = new GroqCommentaryGenerator(
+        "test-key-chain",
+        "qwen/qwen3.8-27b",
+        4000,
+        fetchFn,
+      );
+      const result = await generator.generate(ball);
+
+      expect(result.source).toBe("ai");
+      expect(bodies[0]?.model).toBe("qwen/qwen3.8-27b");
+      expect(bodies[0]?.reasoning_effort).toBeUndefined();
+      expect(bodies[1]?.model).toBe("openai/gpt-oss-20b");
+      expect(bodies[1]?.reasoning_effort).toBe("low");
+      expect(Number(bodies[1]?.max_tokens)).toBeGreaterThanOrEqual(512);
+    });
+
+    it("returns factual fallback when every model fails", async () => {
+      const fetchFn = (async () =>
+        fakeResponse(429)) as unknown as typeof fetch;
+      const generator = new GroqCommentaryGenerator(
+        "test-key-allfail",
+        "openai/gpt-oss-20b",
+        4000,
+        fetchFn,
+      );
+      const result = await generator.generate(ball);
+      expect(result.source).toBe("fallback");
+      expect(result.text).toContain("42/1");
     });
   });
 

@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import {
   DEFAULT_GROQ_TIMEOUT_MS,
   callGroqWithFailover,
@@ -155,9 +156,25 @@ export class FactualCommentaryGenerator implements CommentaryGenerator {
 }
 
 const GROQ_RATE_LIMIT_COOLDOWN_MS = 30_000;
-const GROQ_FALLBACK_COMMENTARY_MODEL = "allam-2-7b";
+// gpt-oss models are reasoning models: at low effort they answer in ~0.5s and
+// leave room for content within a 512-token budget (100 tokens was consumed by
+// reasoning alone, returning empty content). Every Groq model on the free
+// tier is capped at 100 requests/day/key, so the chain falls through
+// fast-failing exhausted models to the next with remaining daily quota.
+const GROQ_COMMENTARY_MODEL_CHAIN = [
+  "openai/gpt-oss-20b",
+  "openai/gpt-oss-120b",
+  "allam-2-7b",
+  "qwen/qwen3.8-27b",
+] as const;
+const GROQ_COMMENTARY_MAX_TOKENS = 512;
+
+function isReasoningModel(model: string): boolean {
+  return model.startsWith("openai/gpt-oss-");
+}
 
 export class GroqCommentaryGenerator implements CommentaryGenerator {
+  private readonly logger = new Logger(GroqCommentaryGenerator.name);
   private readonly apiKeys: string[];
   private readonly fallback = new FactualCommentaryGenerator();
   private readonly modelCooldownUntilMs = new Map<string, number>();
@@ -172,10 +189,7 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
   }
 
   async generate(ball: CommentaryBallInput): Promise<GeneratedCommentary> {
-    const models =
-      this.model === GROQ_FALLBACK_COMMENTARY_MODEL
-        ? [this.model]
-        : [this.model, GROQ_FALLBACK_COMMENTARY_MODEL];
+    const models = [...new Set([this.model, ...GROQ_COMMENTARY_MODEL_CHAIN])];
 
     const payload = JSON.stringify({
       ball: {
@@ -209,7 +223,8 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
           apiKeys: this.apiKeys,
           model,
           temperature: 0.2,
-          maxTokens: 100,
+          maxTokens: GROQ_COMMENTARY_MAX_TOKENS,
+          reasoningEffort: isReasoningModel(model) ? "low" : undefined,
           timeoutMs: remainingMs,
           fetchFn: this.fetchFn,
           messages: [
@@ -225,8 +240,12 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
           source: "ai",
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : "";
-        if (message.includes("429")) {
+        const message =
+          error instanceof Error ? error.message : "Unknown error";
+        this.logger.warn(
+          `Groq commentary model ${model} failed for seq ${ball.seq}: ${message}`,
+        );
+        if (/429|404|403/.test(message)) {
           this.modelCooldownUntilMs.set(
             model,
             Date.now() + GROQ_RATE_LIMIT_COOLDOWN_MS,

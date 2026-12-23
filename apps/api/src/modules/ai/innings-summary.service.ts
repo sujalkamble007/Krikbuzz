@@ -403,7 +403,12 @@ export class GroqInningsSummaryGenerator implements InningsSummaryGenerator {
           apiKeys: this.apiKeys,
           model,
           temperature: 0.2,
-          maxTokens: 280,
+          // Reasoning models spend part of the budget on reasoning before any
+          // content; 280 tokens could return empty content. 512 leaves room.
+          maxTokens: 512,
+          reasoningEffort: model.startsWith("openai/gpt-oss-")
+            ? "low"
+            : undefined,
           responseFormat: { type: "json_object" },
           timeoutMs: remainingMs,
           fetchFn: this.fetchFn,

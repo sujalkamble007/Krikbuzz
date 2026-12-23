@@ -38,6 +38,7 @@ export {
   GROQ_CHAT_COMPLETIONS_URL,
   callGroqWithFailover,
   normalizeGroqApiKeys,
+  resetGroqKeyStateForTests,
 } from "./groq-client";
 export type { GroqCallOptions, GroqChatMessage } from "./groq-client";
 export { InningsSummaryController } from "./innings-summary.controller";

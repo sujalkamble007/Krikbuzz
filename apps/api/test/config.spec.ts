@@ -24,7 +24,7 @@ describe("environment", () => {
   it("uses task-specific Groq model defaults", () => {
     const parsed = parseEnvironment(valid);
     expect(parsed.groqModerationModel).toBe("openai/gpt-oss-safeguard-20b");
-    expect(parsed.groqCommentaryModel).toBe("qwen/qwen3.8-27b");
+    expect(parsed.groqCommentaryModel).toBe("openai/gpt-oss-20b");
     expect(parsed.groqAskModel).toBe("qwen/qwen3.8-27b");
   });
 

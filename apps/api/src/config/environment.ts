@@ -71,7 +71,7 @@ const schema = z.object({
     .string()
     .min(1)
     .default("openai/gpt-oss-safeguard-20b"),
-  GROQ_COMMENTARY_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  GROQ_COMMENTARY_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
   GROQ_ASK_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
   CRICAPI_KEY: z.string().min(1).optional(),
   SPORTMONKS_API_TOKEN: z.string().min(1).optional(),
