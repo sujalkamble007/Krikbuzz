@@ -114,7 +114,7 @@ class AppModule {
       new GroqModerationProvider(env.groqApiKeys, env.groqModerationModel);
     const commentaryGenerator =
       overrides?.commentaryGenerator ??
-      (env.groqApiKeys.length > 0
+      (env.groqApiKeys.length > 0 || env.geminiApiKey || env.openRouterApiKey
         ? new GroqCommentaryGenerator(
             env.groqApiKeys,
             env.groqCommentaryModel,
@@ -124,6 +124,13 @@ class AppModule {
               ? {
                   apiKey: env.openRouterApiKey,
                   models: env.openRouterCommentaryModels,
+                }
+              : undefined,
+            env.geminiApiKey
+              ? {
+                  apiKey: env.geminiApiKey,
+                  model: env.geminiModel,
+                  dailyLimit: env.geminiDailyLimit,
                 }
               : undefined,
           )
@@ -203,6 +210,10 @@ class AppModule {
               "*.openRouterApiKey",
               "OPENROUTER_API_KEY",
               "*.OPENROUTER_API_KEY",
+              "geminiApiKey",
+              "*.geminiApiKey",
+              "GEMINI_API_KEY",
+              "*.GEMINI_API_KEY",
               "cricApiKey",
               "*.cricApiKey",
               "CRICAPI_KEY",

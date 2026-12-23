@@ -471,6 +471,45 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
       expect(calls[1]?.model).toBe("google/gemma-4-26b-a4b-it:free");
     });
 
+    it("uses Gemini first and enforces its daily request cap without extra HTTP calls", async () => {
+      const urls: string[] = [];
+      const fetchFn = (async (url: unknown) => {
+        const target = String(url);
+        urls.push(target);
+        if (target.includes("generativelanguage.googleapis.com")) {
+          return fakeResponse(
+            200,
+            "Four runs off the bat, bringing the score to 42/1.",
+          );
+        }
+        return fakeResponse(429);
+      }) as unknown as typeof fetch;
+
+      const generator = new GroqCommentaryGenerator(
+        [],
+        "openai/gpt-oss-20b",
+        4000,
+        fetchFn,
+        undefined,
+        {
+          apiKey: "test-gemini-key",
+          model: "gemini-3.1-flash-lite",
+          dailyLimit: 2,
+        },
+      );
+
+      const r1 = await generator.generate(ball);
+      const r2 = await generator.generate(ball);
+      const r3 = await generator.generate(ball);
+
+      expect(r1.source).toBe("ai");
+      expect(r2.source).toBe("ai");
+      expect(r3.source).toBe("fallback");
+      expect(urls).toHaveLength(2);
+      expect(urls[0]).toContain("generativelanguage.googleapis.com");
+      expect(urls[1]).toContain("generativelanguage.googleapis.com");
+    });
+
     it.each([
       "The batsman kept out the yorker, no wicket fell, score 21/1.",
       "Without losing a wicket, the score moves to 21/1.",

@@ -31,6 +31,9 @@ describe("environment", () => {
       "google/gemma-4-26b-a4b-it:free",
       "google/gemma-4-31b-it:free",
     ]);
+    expect(parsed.geminiApiKey).toBeUndefined();
+    expect(parsed.geminiModel).toBe("gemini-3.1-flash-lite");
+    expect(parsed.geminiDailyLimit).toBe(10);
   });
 
   it.each([

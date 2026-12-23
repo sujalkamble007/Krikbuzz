@@ -75,6 +75,7 @@ export interface GroqCallOptions {
   readonly fetchFn?: typeof fetch;
   readonly url?: string;
   readonly extraHeaders?: Readonly<Record<string, string>>;
+  readonly providerLabel?: string;
 }
 
 export function normalizeGroqApiKeys(
@@ -90,13 +91,14 @@ export async function callGroqWithFailover(
   options: GroqCallOptions,
 ): Promise<string> {
   const keys = normalizeGroqApiKeys(options.apiKeys);
+  const label = options.providerLabel ?? "Groq";
   if (keys.length === 0) {
-    throw new Error("No Groq API keys configured");
+    throw new Error(`No ${label} API keys configured`);
   }
 
   const orderedKeys = getOrderedActiveKeys(keys, options.model, Date.now());
   if (orderedKeys.length === 0) {
-    throw new Error("Groq HTTP 429");
+    throw new Error(`${label} HTTP 429`);
   }
 
   const fetchImpl = options.fetchFn ?? fetch;
@@ -118,13 +120,13 @@ export async function callGroqWithFailover(
   }
   const body = JSON.stringify(payload);
 
-  let lastError: Error = new Error("Groq request failed");
+  let lastError: Error = new Error(`${label} request failed`);
 
   for (let index = 0; index < orderedKeys.length; index += 1) {
     const apiKey = orderedKeys[index];
     const hasNextKey = index < orderedKeys.length - 1;
     const remainingMs = deadlineMs - Date.now();
-    if (remainingMs <= 0) throw new Error("Groq request timed out");
+    if (remainingMs <= 0) throw new Error(`${label} request timed out`);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), remainingMs);
 
@@ -150,7 +152,7 @@ export async function callGroqWithFailover(
             Date.now() + parseRetryAfterMs(response.headers.get("retry-after")),
           );
         }
-        lastError = new Error(`Groq HTTP ${response.status}`);
+        lastError = new Error(`${label} HTTP ${response.status}`);
         if (FAILOVER_HTTP_STATUSES.has(response.status) && hasNextKey) {
           continue;
         }
@@ -160,12 +162,12 @@ export async function callGroqWithFailover(
       const rawBody: unknown = await response.json();
       const parsedBody = groqResponseSchema.safeParse(rawBody);
       if (!parsedBody.success) {
-        throw new Error("Invalid Groq response envelope");
+        throw new Error(`Invalid ${label} response envelope`);
       }
 
       const firstChoice = parsedBody.data.choices[0];
       if (!firstChoice) {
-        throw new Error("Empty Groq choices array");
+        throw new Error(`Empty ${label} choices array`);
       }
 
       return firstChoice.message.content;

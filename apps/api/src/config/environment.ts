@@ -74,6 +74,17 @@ const schema = z.object({
     .default("openai/gpt-oss-safeguard-20b"),
   GROQ_COMMENTARY_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
   GROQ_ASK_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
+  GEMINI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(10),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
+  GEMINI_DAILY_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100_000)
+    .default(10),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_COMMENTARY_MODELS: z
     .string()
@@ -160,6 +171,9 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     groqModerationModel: parsed.data.GROQ_MODERATION_MODEL,
     groqCommentaryModel: parsed.data.GROQ_COMMENTARY_MODEL,
     groqAskModel: parsed.data.GROQ_ASK_MODEL,
+    geminiApiKey: parsed.data.GEMINI_API_KEY,
+    geminiModel: parsed.data.GEMINI_MODEL,
+    geminiDailyLimit: parsed.data.GEMINI_DAILY_LIMIT,
     openRouterApiKey: parsed.data.OPENROUTER_API_KEY,
     openRouterCommentaryModels: parsed.data.OPENROUTER_COMMENTARY_MODELS.split(
       ",",

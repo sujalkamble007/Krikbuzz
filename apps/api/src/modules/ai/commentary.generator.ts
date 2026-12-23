@@ -234,18 +234,28 @@ function isReasoningModel(model: string): boolean {
 
 export const OPENROUTER_CHAT_COMPLETIONS_URL =
   "https://openrouter.ai/api/v1/chat/completions";
+export const GEMINI_CHAT_COMPLETIONS_URL =
+  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 
 export interface OpenRouterCommentaryConfig {
   readonly apiKey: string;
   readonly models: readonly string[];
 }
 
+export interface GeminiCommentaryConfig {
+  readonly apiKey: string;
+  readonly model: string;
+  readonly dailyLimit: number;
+}
+
 interface CommentaryAttempt {
   readonly label: string;
+  readonly providerLabel: string;
   readonly model: string;
   readonly apiKeys: readonly string[];
   readonly url?: string;
   readonly extraHeaders?: Readonly<Record<string, string>>;
+  readonly isGemini?: boolean;
 }
 
 export class GroqCommentaryGenerator implements CommentaryGenerator {
@@ -253,6 +263,9 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
   private readonly apiKeys: string[];
   private readonly fallback = new FactualCommentaryGenerator();
   private readonly modelCooldownUntilMs = new Map<string, number>();
+  private geminiDayKey = "";
+  private geminiDailyCount = 0;
+  private geminiLimitWarnedDay = "";
 
   constructor(
     apiKeys: string | readonly string[],
@@ -260,42 +273,89 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
     private readonly timeoutMs = DEFAULT_GROQ_TIMEOUT_MS,
     private readonly fetchFn?: typeof fetch,
     private readonly openRouter?: OpenRouterCommentaryConfig,
+    private readonly gemini?: GeminiCommentaryConfig,
   ) {
     this.apiKeys = normalizeGroqApiKeys(apiKeys);
   }
 
-  // Groq primary first (fast, known quota), then OpenRouter free models
-  // (1,000/day with a funded account), then the rest of the Groq chain.
+  private consumeGeminiBudget(): boolean {
+    if (!this.gemini) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.geminiDayKey !== today) {
+      this.geminiDayKey = today;
+      this.geminiDailyCount = 0;
+    }
+    if (this.geminiDailyCount >= this.gemini.dailyLimit) {
+      if (this.geminiLimitWarnedDay !== today) {
+        this.geminiLimitWarnedDay = today;
+        this.logger.warn(
+          `Gemini daily commentary budget reached (${this.gemini.dailyLimit}/day UTC); skipping until tomorrow`,
+        );
+      }
+      return false;
+    }
+    this.geminiDailyCount += 1;
+    return true;
+  }
+
+  // Gemini first (guarded by strict daily limit), then Groq primary,
+  // then OpenRouter free models, then the rest of the Groq chain.
   private buildAttempts(): CommentaryAttempt[] {
-    const groqModels = [
-      ...new Set([this.model, ...GROQ_COMMENTARY_MODEL_CHAIN]),
-    ];
-    const [primary, ...rest] = groqModels;
     const attempts: CommentaryAttempt[] = [];
-    if (primary !== undefined) {
+    if (this.gemini) {
       attempts.push({
-        label: `groq:${primary}`,
-        model: primary,
-        apiKeys: this.apiKeys,
+        label: `gemini:${this.gemini.model}`,
+        providerLabel: "Gemini",
+        model: this.gemini.model,
+        apiKeys: [this.gemini.apiKey],
+        url: GEMINI_CHAT_COMPLETIONS_URL,
+        isGemini: true,
       });
     }
-    if (this.openRouter) {
+    if (this.apiKeys.length > 0) {
+      const groqModels = [
+        ...new Set([this.model, ...GROQ_COMMENTARY_MODEL_CHAIN]),
+      ];
+      const [primary, ...rest] = groqModels;
+      if (primary !== undefined) {
+        attempts.push({
+          label: `groq:${primary}`,
+          providerLabel: "Groq",
+          model: primary,
+          apiKeys: this.apiKeys,
+        });
+      }
+      if (this.openRouter) {
+        for (const model of this.openRouter.models) {
+          attempts.push({
+            label: `openrouter:${model}`,
+            providerLabel: "OpenRouter",
+            model,
+            apiKeys: [this.openRouter.apiKey],
+            url: OPENROUTER_CHAT_COMPLETIONS_URL,
+            extraHeaders: { "X-Title": "Twelfthman" },
+          });
+        }
+      }
+      for (const model of rest) {
+        attempts.push({
+          label: `groq:${model}`,
+          providerLabel: "Groq",
+          model,
+          apiKeys: this.apiKeys,
+        });
+      }
+    } else if (this.openRouter) {
       for (const model of this.openRouter.models) {
         attempts.push({
           label: `openrouter:${model}`,
+          providerLabel: "OpenRouter",
           model,
           apiKeys: [this.openRouter.apiKey],
           url: OPENROUTER_CHAT_COMPLETIONS_URL,
           extraHeaders: { "X-Title": "Twelfthman" },
         });
       }
-    }
-    for (const model of rest) {
-      attempts.push({
-        label: `groq:${model}`,
-        model,
-        apiKeys: this.apiKeys,
-      });
     }
     return attempts;
   }
@@ -331,6 +391,9 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
       if (Date.now() < cooldownUntil) {
         continue;
       }
+      if (attempt.isGemini && !this.consumeGeminiBudget()) {
+        continue;
+      }
 
       let attemptedText = "";
       try {
@@ -344,6 +407,7 @@ export class GroqCommentaryGenerator implements CommentaryGenerator {
           fetchFn: this.fetchFn,
           url: attempt.url,
           extraHeaders: attempt.extraHeaders,
+          providerLabel: attempt.providerLabel,
           messages: [
             { role: "system", content: COMMENTARY_SYSTEM_PROMPT },
             { role: "user", content: payload },
