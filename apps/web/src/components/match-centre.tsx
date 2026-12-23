@@ -18,7 +18,6 @@ import {
 } from "../lib/chat-client";
 import { fetchCommentary, isCommentaryEvent } from "../lib/commentary-client";
 import { playCricketSound } from "../lib/cricket-fx";
-import { playBatShot } from "../lib/cricket-sound";
 import {
   describeBall,
   fetchMatches,
@@ -1077,7 +1076,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       return;
     }
 
-    playBatShot("crack");
+    playCricketSound("shot");
     setSimulating(true);
     setSimulateError(null);
     try {
@@ -1114,7 +1113,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     if (!nextTab) return;
 
     event.preventDefault();
-    playBatShot("knock");
+    playCricketSound("click");
     setActiveTab(nextTab.id);
     tabRefs.current[nextTab.id]?.focus();
   };
@@ -1262,7 +1261,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => {
                   if (tab.id !== activeTab) {
-                    playBatShot("knock");
+                    playCricketSound("click");
                   }
                   setActiveTab(tab.id);
                 }}
