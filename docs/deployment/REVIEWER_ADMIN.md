@@ -4,6 +4,8 @@
 
 Provide a dedicated reviewer administrator's email and password privately in the submission notes. The account logs in through the same page as fans at https://www.twelfthman.tech/login. Public registration creates fan accounts. The operator provisions the reviewer account using the protected admin endpoint.
 
+For a trusted operator with the provisioning secret, open the unlinked `https://www.twelfthman.tech/operator/provision` page. Enter the admin name, email, password, confirmation and secret, then submit. The page does not place the secret in the URL or browser storage, clears all fields after a successful request, and does not automatically sign in the new account. Anyone without the server-side secret receives a rejected request; knowing the unlinked path is not sufficient to create an admin.
+
 The deployed administrative match controls are confined to the simulated `demo` match. The reviewer account has no hosting, database, credential-management or user-management interface. It retains ordinary authenticated fan features. Reviewers can use the Admin badge to reach the demo.
 
 ## Implementation draft and acceptance checklist

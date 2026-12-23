@@ -23,6 +23,13 @@ export interface LoginInput {
   password: string;
 }
 
+export interface AdminProvisionInput {
+  name: string;
+  email: string;
+  password: string;
+  provisionSecret: string;
+}
+
 export class AuthApiError extends Error {
   readonly status: number;
 
@@ -242,6 +249,46 @@ export function loginRequest(input: LoginInput): Promise<AuthResponse> {
       password: input.password,
     },
     "login",
+  );
+}
+
+export async function provisionAdminRequest(
+  input: AdminProvisionInput,
+): Promise<PublicUser> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/admin/provision", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-provision-secret": input.provisionSecret,
+      },
+      body: JSON.stringify({
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+      }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new AuthApiError(
+      0,
+      "Network error. Check your connection and try again.",
+    );
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response, "signup");
+  }
+
+  const body: unknown = await response.json();
+  if (isRecord(body) && isPublicUser(body.user) && body.user.role === "admin") {
+    return body.user;
+  }
+
+  throw new AuthApiError(
+    500,
+    "Received an unexpected response from the server.",
   );
 }
 

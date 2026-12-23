@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   HttpStatus,
@@ -41,6 +42,7 @@ export class AuthController {
 
   @Post("admin/provision")
   @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
   provisionAdmin(
     @Body() body: unknown,
     @Headers("x-admin-provision-secret") secret: string | string[] | undefined,
