@@ -25,7 +25,7 @@ const BUCKET_DESCRIPTIONS: Record<PredictionBucket, string> = {
   "11+": "Big over",
 };
 
-const DEFAULT_MAX_OVERS = 5;
+const DEFAULT_MAX_OVERS = 20;
 
 interface TargetOver {
   innings: number;

@@ -57,7 +57,7 @@ const schema = z.object({
     .min(250)
     .max(3000)
     .default(2000),
-  MATCH_MAX_OVERS: z.coerce.number().int().min(1).max(50).default(5),
+  MATCH_MAX_OVERS: z.coerce.number().int().min(1).max(50).default(20),
   COMMENTARY_WORKER_ENABLED: z
     .enum(["true", "false"])
     .default("true")

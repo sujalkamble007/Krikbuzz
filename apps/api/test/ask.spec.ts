@@ -552,6 +552,7 @@ async function seedActiveChaseFixture(pool: Pool): Promise<SeededTeamsFixture> {
 
   await pool.query("UPDATE innings SET state_json = $1::jsonb WHERE id = $2", [
     JSON.stringify({
+      maxOvers: 5,
       currentPartnership: {
         runs: 15,
         balls: 6,
@@ -563,6 +564,7 @@ async function seedActiveChaseFixture(pool: Pool): Promise<SeededTeamsFixture> {
 
   await pool.query("UPDATE innings SET state_json = $1::jsonb WHERE id = $2", [
     JSON.stringify({
+      maxOvers: 5,
       currentPartnership: {
         runs: 15,
         balls: 6,

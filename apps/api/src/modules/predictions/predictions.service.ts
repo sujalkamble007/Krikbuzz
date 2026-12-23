@@ -53,6 +53,24 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+function readMaxOversFromState(stateJson: unknown, fallback: number): number {
+  if (
+    typeof stateJson === "object" &&
+    stateJson !== null &&
+    !Array.isArray(stateJson)
+  ) {
+    const candidate = (stateJson as Record<string, unknown>).maxOvers;
+    if (
+      typeof candidate === "number" &&
+      Number.isInteger(candidate) &&
+      candidate > 0
+    ) {
+      return candidate;
+    }
+  }
+  return fallback;
+}
+
 @Injectable()
 export class PredictionsService {
   constructor(
@@ -99,7 +117,12 @@ export class PredictionsService {
         );
       }
 
-      if (input.over > this.env.matchMaxOvers) {
+      const maxOvers = readMaxOversFromState(
+        activeInnings.stateJson,
+        this.env.matchMaxOvers,
+      );
+
+      if (input.over > maxOvers) {
         throw new BadRequestException("Over exceeds match maximum overs");
       }
 
@@ -119,7 +142,7 @@ export class PredictionsService {
         ? latestStartedOver.overNo + 1
         : 1;
 
-      if (eligibleOverNo > this.env.matchMaxOvers) {
+      if (eligibleOverNo > maxOvers) {
         throw new ConflictException("No upcoming over remains in this innings");
       }
 

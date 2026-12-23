@@ -135,7 +135,7 @@ Never commit real credentials, tokens, or `.env` files. Use platform secret stor
 | `GROQ_ASK_MODEL` | Groq model for Ask the Match intent classification | Optional | Non-secret | `<approved-groq-model>` |
 | `SIMULATOR_ENABLED` | Enable always-live `demo` ball simulator | Yes (API) | Non-secret | `true` |
 | `SIMULATOR_INTERVAL_MS` | Target cadence between scheduled `demo` deliveries | Optional (default `2000`) | Non-secret | `2000` |
-| `MATCH_MAX_OVERS` | Overs per innings before innings/round transition | Optional (default `5`) | Non-secret | `5` |
+| `MATCH_MAX_OVERS` | Overs per innings before innings/round transition | Optional (default `20`) | Non-secret | `20` |
 | `COMMENTARY_WORKER_ENABLED` | Enable in-process BullMQ commentary worker | Optional | Non-secret | `true` |
 | `REDIS_PUBSUB_ENABLED` | Enable Redis Pub/Sub realtime fan-out | Optional | Non-secret | `true` |
 | `TRUST_LOOPBACK_PROXY` | Trust loopback proxy headers (for `fly.toml` reverse proxy) | Optional | Non-secret | `true` |

@@ -723,7 +723,7 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
       const initialEntry = initialMatches.find(
         (m) => m.id === maxOversMatch.matchId,
       );
-      expect(initialEntry?.maxOvers).toBe(5);
+      expect(initialEntry?.maxOvers).toBe(20);
       expect(initialEntry?.predictionEligibility).toEqual({
         roundNo: 1,
         innings: 1,
@@ -731,15 +731,15 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
         open: true,
       });
 
-      // Submitting over 6 in a 5-over innings must be rejected with 400.
+      // Submitting over 21 in a 20-over innings must be rejected with 400.
       await request(app.getHttpServer())
         .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
         .set("Authorization", `Bearer ${fan1.token}`)
-        .send({ innings: 1, over: 6, bucket: "6-10" })
+        .send({ innings: 1, over: 21, bucket: "6-10" })
         .expect(400);
 
-      // Complete overs 1–4 and start the final over (over 5) of innings 1.
-      for (let overNo = 1; overNo <= 4; overNo += 1) {
+      // Complete overs 1–19 and start the final over (over 20) of innings 1.
+      for (let overNo = 1; overNo <= 19; overNo += 1) {
         if (overNo === 1) {
           await pool.query(
             `UPDATE overs
@@ -756,16 +756,16 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
         }
       }
       await pool.query(
-        `UPDATE innings SET runs = 24, legal_balls = 24 WHERE id = $1`,
+        `UPDATE innings SET runs = 114, legal_balls = 114 WHERE id = $1`,
         [maxOversMatch.inningsId],
       );
       await pool.query(
         `INSERT INTO overs (id, innings_id, over_no, runs, legal_balls, started_at, status)
-         VALUES ($1, $2, 5, 0, 0, NOW(), 'active')`,
+         VALUES ($1, $2, 20, 0, 0, NOW(), 'active')`,
         [randomUUID(), maxOversMatch.inningsId],
       );
 
-      // Once the final over starts, GET /api/matches must report open === false and never over 6.
+      // Once the final over starts, GET /api/matches must report open === false and never over 21.
       const finalOverMatchesRes = await request(app.getHttpServer())
         .get("/api/matches")
         .expect(200);
@@ -786,37 +786,37 @@ describe("Phase 8 Predictions, Scoring Matrix, Settlement Idempotency & Leaderbo
       expect(finalOverEntry?.predictionEligibility).toEqual({
         roundNo: 1,
         innings: 1,
-        over: 5,
+        over: 20,
         open: false,
       });
 
-      // Over 5 (already started) returns 409 Conflict; over 6 (beyond maxOvers) returns 400 Bad Request.
+      // Over 20 (already started) returns 409 Conflict; over 21 (beyond maxOvers) returns 400 Bad Request.
       await request(app.getHttpServer())
         .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
         .set("Authorization", `Bearer ${fan1.token}`)
-        .send({ innings: 1, over: 5, bucket: "6-10" })
+        .send({ innings: 1, over: 20, bucket: "6-10" })
         .expect(409);
 
       await request(app.getHttpServer())
         .post(`/api/matches/${maxOversMatch.matchId}/predictions`)
         .set("Authorization", `Bearer ${fan1.token}`)
-        .send({ innings: 1, over: 6, bucket: "6-10" })
+        .send({ innings: 1, over: 21, bucket: "6-10" })
         .expect(400);
 
       // Advance innings 1 to completion and open innings 2 (before ball 1).
       await pool.query(
         `UPDATE overs SET status = 'closed', closed_at = NOW(), legal_balls = 6, runs = 6
-         WHERE innings_id = $1 AND over_no = 5`,
+         WHERE innings_id = $1 AND over_no = 20`,
         [maxOversMatch.inningsId],
       );
       await pool.query(
-        `UPDATE innings SET status = 'completed', runs = 30, legal_balls = 30 WHERE id = $1`,
+        `UPDATE innings SET status = 'completed', runs = 120, legal_balls = 120 WHERE id = $1`,
         [maxOversMatch.inningsId],
       );
       const innings2Id = randomUUID();
       await pool.query(
         `INSERT INTO innings (id, round_id, innings_no, batting_team_id, runs, wickets, legal_balls, target, status)
-         VALUES ($1, $2, 2, $3, 0, 0, 0, 31, 'active')`,
+         VALUES ($1, $2, 2, $3, 0, 0, 0, 121, 'active')`,
         [innings2Id, maxOversMatch.roundId, maxOversMatch.awayTeamId],
       );
       await pool.query(

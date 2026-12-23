@@ -39,6 +39,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function readMaxOversFromState(stateJson: unknown, fallback: number): number {
+  if (
+    isRecord(stateJson) &&
+    typeof stateJson.maxOvers === "number" &&
+    Number.isInteger(stateJson.maxOvers) &&
+    stateJson.maxOvers > 0
+  ) {
+    return stateJson.maxOvers;
+  }
+  return fallback;
+}
+
 function isInningsState(value: unknown): value is InningsState {
   if (!isRecord(value)) return false;
   return (
@@ -176,11 +188,13 @@ export class MatchesService {
       },
     });
 
-    const maxOvers = this.env.matchMaxOvers;
-
     const matches: MatchSummaryDto[] = rows.map((match) => {
       const activeRound = match.rounds[0] ?? null;
       const latestInnings = activeRound?.innings[0] ?? null;
+      const maxOvers = readMaxOversFromState(
+        latestInnings?.stateJson,
+        this.env.matchMaxOvers,
+      );
 
       let predictionEligibility: PredictionEligibilityDto | null = null;
       if (activeRound && latestInnings && latestInnings.status === "active") {
