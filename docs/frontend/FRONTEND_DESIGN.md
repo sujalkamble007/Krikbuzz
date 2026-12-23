@@ -2,7 +2,7 @@
 
 ## Phase 18 · Twelfthman
 
-Fans can enter the demo directly from the photographic banner or compare fixtures below it. The match view reserves its first screen for the score, current innings and recent balls. Underlined tabs retain keyboard navigation. Red marks primary actions and selection, teal supports statistics and neutral surfaces adapt to the selected theme. The local Barlow Condensed face is limited to branding and the headline so scores keep tabular system numerals.
+Fans can enter the demo directly from the photographic banner or compare fixtures below it. The live scoreboard uses a dark green and navy striped pitch in both themes. It shows the batting side, score, overs and run rate above a projection or chase summary. The last twelve deliveries wrap on small screens, newest first. Underlined tabs retain keyboard navigation. Red marks primary actions and selection, teal supports statistics and neutral surfaces adapt to the selected theme. The local Barlow Condensed face is limited to branding and the headline so scores keep tabular system numerals.
 
 Design references include [CricHeroes match listings](https://cricheroes.com/live-matches), [Apple accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility) and [Impeccable](https://github.com/pbakaus/impeccable). The banner uses [moonwalkr’s cricket photograph](https://unsplash.com/photos/0IXDeOTP4vc) under the Unsplash License. The font license is in apps/web/public/OFL.txt.
 

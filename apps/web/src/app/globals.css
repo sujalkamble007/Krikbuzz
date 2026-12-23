@@ -133,6 +133,27 @@ html {
   outline: 3px solid #1483c6;
   outline-offset: 3px;
 }
+/* Fixed contrast for the live score in either page theme. */
+.stadium-hero {
+  background-color: #071422;
+  background-image:
+    repeating-linear-gradient(
+      -52deg,
+      rgba(32, 170, 135, 0.095) 0 18px,
+      transparent 18px 36px
+    ),
+    radial-gradient(ellipse at top left, #084a37, transparent 46%),
+    radial-gradient(ellipse at 88% 0%, #103349, transparent 37%),
+    linear-gradient(135deg, #032e25, #081827 53%, #050e19);
+}
+.pitch-stripe-subtle {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.035) 0 28px,
+    transparent 28px 56px
+  );
+}
+
 @keyframes live-ring-pulse {
   0% {
     box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);
