@@ -1,4 +1,4 @@
-const CACHE_NAME = "krikbuzz-shell-v1";
+const CACHE_NAME = "krikbuzz-shell-v2";
 const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 function isBypassedPath(pathname) {
@@ -26,7 +26,9 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter(
+              (key) => key.startsWith("krikbuzz-shell-") && key !== CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )

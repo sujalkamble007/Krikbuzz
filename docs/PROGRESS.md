@@ -1,8 +1,8 @@
 # Phase progress
 
-**Current phase** · 15, production deployment and audit (live; follow-ups tracked below)
+**Current phase** · 18, Twelfthman redesign. The Phase 16–17 feed and branding are present in the starting revision 6595989. See [local results](testing/TEST_RESULTS.md). Visual acceptance and deployment remain pending.
 
-**Next action** · Complete the remaining Phase 15 follow-ups: coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push. Historical Phase 0–14 results are retained below.
+**Historical Phase 15 follow-ups** · Recheck before closing these items — coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push. Historical Phase 0–14 results are retained below.
 
 Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 

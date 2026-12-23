@@ -280,7 +280,7 @@ function buildAriaAnnouncement(
 function MatchCentreSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Loading match">
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
         <div className="mt-4 h-9 w-48 rounded bg-slate-200 dark:bg-slate-800" />
         <div className="mt-3 h-4 w-64 max-w-full rounded bg-slate-200/80 dark:bg-slate-800/80" />
@@ -309,7 +309,7 @@ function ScorecardTable({
 }) {
   const summariesSection =
     summaries.length > 0 ? (
-      <section className="rounded-2xl border border-emerald-200 bg-[var(--bg-surface)] p-4 shadow-sm dark:border-emerald-400/25 sm:p-5">
+      <section className="rounded-xl border border-emerald-200 bg-[var(--bg-surface)] p-4 dark:border-emerald-400/25 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Innings Summaries (3 Highlights)
@@ -358,7 +358,7 @@ function ScorecardTable({
     return (
       <div className="space-y-4">
         {summariesSection}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-sm">
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Over-by-over summary
           </h2>
@@ -373,7 +373,7 @@ function ScorecardTable({
   return (
     <div className="space-y-4">
       {summariesSection}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm sm:p-5">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             Over-by-over summary
@@ -1124,7 +1124,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
   if (loadState.status === "not_found") {
     return (
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-sm sm:p-8">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center sm:p-8">
         <p className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           404 · Not found
         </p>
@@ -1151,7 +1151,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   if (loadState.status === "error") {
     return (
       <section
-        className="rounded-2xl border border-rose-200 bg-[var(--bg-surface)] p-6 shadow-sm dark:border-rose-500/40 sm:p-8"
+        className="rounded-xl border border-rose-200 bg-[var(--bg-surface)] p-6 dark:border-rose-500/40 sm:p-8"
         role="alert"
       >
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">
@@ -1180,7 +1180,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {(isOffline || loadState.fromCache) && (
         <div
           role="status"
@@ -1191,7 +1191,56 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:underline"
+        >
+          <span aria-hidden="true">←</span>All matches
+        </Link>
+        {notificationsSupported && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                void handleToggleWicketAlerts();
+              }}
+              aria-label="Wicket alerts"
+              aria-pressed={wicketAlertsEnabled}
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:underline aria-pressed:text-teal-700 dark:aria-pressed:text-teal-300"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              <span>
+                {wicketAlertsEnabled ? "Wicket alerts on" : "Wicket alerts"}
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
       <ScoreboardHeader
+        firstInnings={
+          balls
+            .slice()
+            .reverse()
+            .find(
+              (ball) =>
+                ball.roundNo ===
+                  (latestBall?.roundNo ?? loadState.match.roundNo) &&
+                ball.innings === 1,
+            )?.score
+        }
         match={loadState.match}
         latestBall={latestBall}
         recentBalls={recentBalls}
@@ -1205,46 +1254,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         onReconnect={handleReconnect}
       />
 
-      {notificationsSupported && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => {
-              void handleToggleWicketAlerts();
-            }}
-            aria-pressed={wicketAlertsEnabled}
-            className={
-              wicketAlertsEnabled
-                ? "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-emerald-400/50 dark:bg-emerald-400/15 dark:text-emerald-200 dark:hover:bg-emerald-400/20"
-                : "inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-primary)] shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:border-slate-500 dark:hover:bg-slate-800"
-            }
-          >
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-            </svg>
-            <span>
-              {wicketAlertsEnabled ? "Wicket alerts on" : "Wicket alerts"}
-            </span>
-          </button>
-        </div>
-      )}
-
       <div
-        className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-sm"
+        className="overflow-x-auto border-b border-[var(--border-strong)]"
         role="tablist"
         aria-label="Match centre sections"
       >
-        <div className="flex min-w-max gap-1">
+        <div className="flex min-w-max gap-4 sm:gap-7">
           {MATCH_TABS.map((tab, index) => {
             const selected = activeTab === tab.id;
             return (
@@ -1266,11 +1281,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   setActiveTab(tab.id);
                 }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={
-                  selected
-                    ? "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg bg-emerald-50 px-3.5 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400/15 dark:text-emerald-300 dark:ring-emerald-400/40"
-                    : "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-slate-100 hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                }
+                className="min-h-12 min-w-11 whitespace-nowrap border-b-[3px] border-transparent px-1 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-[var(--brand)] aria-selected:text-[var(--brand)]"
               >
                 {tab.label}
               </button>

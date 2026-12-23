@@ -1,6 +1,12 @@
 # Test results
 
-**Current phase:** 15 (production deployment live and audited; follow-ups open). Phase 14, Phase 13, and historical Phase 0 evidence are retained below. Detailed live observations are in the [production audit](../deployment/PHASE_15_AUDIT.md).
+## Twelfthman redesign · Phase 18
+
+Local regression passed with 163 API, 128 engine and 26 database tests. The sandbox initially blocked local PostgreSQL. The retry used the local Compose services. Lint, typecheck, formatting and original documentation checks passed. The default production build failed at the Turbopack CSS worker port bind even after retry. The other three workspace builds passed and `pnpm --filter @krikbuzz/web exec next build --webpack` succeeded. Local requests to /, /login, /signup and /matches/demo returned HTTP 200. The home response included the new banner.
+
+Browser access was unavailable. Pending visual checks include 320, 375, 768 and 1280px, long team names, both themes, tab focus, reduced motion, offline recovery and live innings transitions. No deployment was performed.
+
+**Historical phase** 15 (production deployment live and audited; follow-ups open). Phase 14, Phase 13, and historical Phase 0 evidence are retained below. Detailed live observations are in the [production audit](../deployment/PHASE_15_AUDIT.md).
 
 ## Status legend
 

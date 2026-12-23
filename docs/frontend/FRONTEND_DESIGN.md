@@ -1,6 +1,14 @@
 # Frontend and product design
 
-**Status:** Phase 0 design. No application UI code or dependencies are installed in this phase.
+## Phase 18 · Twelfthman
+
+Fans can enter the demo directly from the photographic banner or compare fixtures below it. The match view reserves its first screen for the score, current innings and recent balls. Underlined tabs retain keyboard navigation. Red marks primary actions and selection, teal supports statistics and neutral surfaces adapt to the selected theme. The local Barlow Condensed face is limited to branding and the headline so scores keep tabular system numerals.
+
+Design references include [CricHeroes match listings](https://cricheroes.com/live-matches), [Apple accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility) and [Impeccable](https://github.com/pbakaus/impeccable). The banner uses [moonwalkr’s cricket photograph](https://unsplash.com/photos/0IXDeOTP4vc) under the Unsplash License. The font license is in apps/web/public/OFL.txt.
+
+## Original Phase 0 proposal
+
+The following is the historical design brief. Current routes, components and dependencies are defined in apps/web.
 **Authoritative inputs:** [Original assignment](../ASSIGNMENT.md) · [Requirements](../REQUIREMENTS.md) · [Implementation plan](../IMPLEMENTATION_PLAN.md) · [API contract](../api/API_CONTRACT.md) · [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
 This document defines the product direction, screen architecture, component hierarchy, client state boundaries, real-time UX, accessibility rules, Phase 14 bonus readiness, and frontend acceptance criteria for **Krikbuzz Live**. Where the [original assignment](../ASSIGNMENT.md) leaves stack or UI details open, choices from the [implementation plan](../IMPLEMENTATION_PLAN.md) are explicitly marked as **project design choices** or **proposed conventions**.

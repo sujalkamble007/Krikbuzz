@@ -1,8 +1,8 @@
-# Krikbuzz Live
+# Twelfthman · Krikbuzz Live
 
 A mobile-first cricket match centre built around one continuously running match, `demo`. Fans will follow each delivery, reconnect without losing balls, predict the next over, chat and ask questions about recorded play.
 
-**Phase 15 · Deployed & live** · [Progress and approval status](docs/PROGRESS.md)
+**Phase 18 · Local redesign awaiting visual review** · [Progress and approval status](docs/PROGRESS.md)
 
 The Next.js frontend and NestJS API are deployed and live with end-to-end verification across all three production frontend origins. Credential rotation and a single-origin reverse proxy gateway remain optional hardening items.
 

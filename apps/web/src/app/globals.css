@@ -3,13 +3,15 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #f5f7fa;
+  --action: #c7192b;
+  --brand: var(--action);
+  --bg-canvas: #f4f5f6;
   --bg-surface: #ffffff;
   --bg-subtle: #eef2f6;
   --bg-elevated: #ffffff;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-muted: #586371;
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
   --accent-emerald: #059669;
@@ -33,6 +35,7 @@
 
 .dark {
   color-scheme: dark;
+  --brand: #ff8189;
   --bg-canvas: #080f1c;
   --bg-surface: #0f172a;
   --bg-subtle: #111c30;
@@ -68,84 +71,68 @@ body {
   display: none;
 }
 
-/* Stadium atmosphere utilities (Daytime Test / Floodlit Night T20) */
-.stadium-hero {
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/BarlowCondensed-BoldItalic.ttf") format("truetype");
+}
+
+.display-type {
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-weight: 700;
+  font-style: italic;
+}
+.match-banner {
+  isolation: isolate;
   position: relative;
-  color: #f8fafc;
-  background-color: #064e3b;
-  background-image:
-    radial-gradient(
-      ellipse 80% 60% at 15% -10%,
-      rgba(52, 211, 153, 0.34),
-      transparent 60%
-    ),
-    radial-gradient(
-      ellipse 65% 55% at 92% 0%,
-      rgba(16, 185, 129, 0.22),
-      transparent 60%
-    ),
-    repeating-linear-gradient(
-      -52deg,
-      rgba(255, 255, 255, 0.04) 0px,
-      rgba(255, 255, 255, 0.04) 18px,
-      rgba(0, 0, 0, 0) 18px,
-      rgba(0, 0, 0, 0) 36px
-    ),
-    linear-gradient(135deg, #064e3b 0%, #065f46 42%, #0f172a 100%);
-  border: 1px solid rgba(167, 243, 208, 0.24);
+  overflow: hidden;
+  color: white;
+  background: #101b29;
+}
+.match-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 42%;
+  background:
+    linear-gradient(90deg, #101b29, transparent 44%),
+    url("/batter.jpg") center 36% / cover;
+  z-index: -1;
+}
+.match-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 55%;
+  width: clamp(5px, 0.72vw, 14px);
+  transform: skew(-19deg);
+  background: #ee303d;
   box-shadow:
-    0 18px 40px -22px rgba(6, 78, 59, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    -16px 0 #101b29,
+    -18px 0 #ffffff75,
+    -100vw 0 0 100vw #101b29;
+  z-index: -1;
 }
-
-.dark .stadium-hero {
-  background-color: #04130f;
-  background-image:
-    radial-gradient(
-      ellipse 70% 60% at 18% -15%,
-      rgba(16, 185, 129, 0.32),
-      transparent 62%
-    ),
-    radial-gradient(
-      ellipse 60% 55% at 88% -8%,
-      rgba(56, 189, 248, 0.16),
-      transparent 60%
-    ),
-    repeating-linear-gradient(
-      -52deg,
-      rgba(52, 211, 153, 0.045) 0px,
-      rgba(52, 211, 153, 0.045) 18px,
-      rgba(0, 0, 0, 0) 18px,
-      rgba(0, 0, 0, 0) 36px
-    ),
-    linear-gradient(145deg, #052e22 0%, #081826 52%, #050b16 100%);
-  border-color: rgba(52, 211, 153, 0.28);
-  box-shadow:
-    0 20px 44px -22px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(16, 185, 129, 0.08),
-    inset 0 1px 0 rgba(167, 243, 208, 0.12);
+@media (max-width: 639px) {
+  .match-banner::before {
+    left: 47%;
+    background-position: 38% 36%;
+  }
+  .match-banner::after {
+    left: 55%;
+    transform: skew(-10deg);
+  }
 }
-
-.pitch-stripe-subtle {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(5, 150, 105, 0.035) 0px,
-    rgba(5, 150, 105, 0.035) 28px,
-    transparent 28px,
-    transparent 56px
-  );
+html {
+  scroll-padding-top: 82px;
 }
-
-.dark .pitch-stripe-subtle {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(52, 211, 153, 0.04) 0px,
-    rgba(52, 211, 153, 0.04) 28px,
-    transparent 28px,
-    transparent 56px
-  );
+:where(button:not(:disabled), select) {
+  cursor: pointer;
 }
-
+:focus-visible {
+  outline: 3px solid #1483c6;
+  outline-offset: 3px;
+}
 @keyframes live-ring-pulse {
   0% {
     box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);

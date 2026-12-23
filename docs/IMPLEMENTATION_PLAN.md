@@ -150,3 +150,7 @@ Consolidate the README and provide the submission references under `docs/`. Keep
 | Reliability review | `WEBSOCKET_PROTOCOL.md`, `AI_GUARDRAILS.md`, `SCALABILITY.md` |
 | Evaluator | `TESTING.md`, `LOAD_TEST_RESULTS.md`, `DEPLOYMENT.md` |
 | Interview preparation | `TRADEOFFS.md`, `INTERVIEW_PREPARATION.md` |
+
+## Twelfthman extension · Phase 18
+
+Build on the Phase 16–17 fixture feed and rebrand. Prioritize compact score comparisons, a direct demo entry point, responsive navigation and consistent fan controls. Preserve the API, replay order, authentication and scoring rules. Verify the four routes, the workspace checks and the visual scenarios in [test results](testing/TEST_RESULTS.md) before release.

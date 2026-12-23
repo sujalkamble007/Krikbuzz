@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   playCricketSound,
@@ -8,44 +9,6 @@ import {
 } from "../lib/cricket-fx";
 import { useAuth } from "./auth-provider";
 import { useTheme } from "./theme-provider";
-
-function TwelfthmanCrest() {
-  return (
-    <svg
-      className="h-8 w-8 shrink-0"
-      viewBox="0 0 40 40"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M20 3 34 8.2v10.4c0 8.8-5.9 14.9-14 18.2-8.1-3.3-14-9.4-14-18.2V8.2L20 3Z"
-        className="fill-slate-900 stroke-emerald-500 dark:fill-emerald-950 dark:stroke-emerald-400"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10.5 29.5c5.5-2.6 9.5-7.4 13-14.6 1.9-3.9 4.2-6.8 7.2-8.7"
-        stroke="#34d399"
-        strokeOpacity="0.55"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        strokeDasharray="2.5 2.5"
-      />
-      <text
-        x="20"
-        y="25.5"
-        textAnchor="middle"
-        className="fill-emerald-50"
-        fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-        fontSize="14.5"
-        fontWeight="900"
-        letterSpacing="-0.75"
-      >
-        12
-      </text>
-    </svg>
-  );
-}
 
 function SunIcon() {
   return (
@@ -128,6 +91,7 @@ function VolumeOffIcon() {
 }
 
 export function AuthNav() {
+  const path = usePathname();
   const { user, loading, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
@@ -145,22 +109,41 @@ export function AuthNav() {
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
       <nav
         aria-label="Primary"
-        className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-6"
+        className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-2 py-2 sm:px-4"
       >
         <Link
           href="/"
-          className="inline-flex min-h-[44px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-1 transition-colors hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:text-emerald-300 dark:focus-visible:outline-emerald-400"
+          aria-label="Twelfthman home"
+          className="inline-flex min-h-[44px] min-w-0 shrink-0 items-center gap-1.5 rounded-lg transition-colors hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:hover:text-emerald-300 dark:focus-visible:outline-emerald-400"
         >
-          <TwelfthmanCrest />
-          <span className="flex flex-col leading-none">
-            <span className="text-sm font-extrabold tracking-tight text-[var(--text-primary)] sm:text-base">
-              Twelfthman
-            </span>
-            <span className="mt-0.5 hidden text-[10px] font-medium tracking-wide text-[var(--text-muted)] sm:block">
-              You&apos;re in the game.
-            </span>
+          <span
+            aria-hidden="true"
+            className="display-type grid h-10 w-9 place-items-center bg-[#ce1b2c] pb-1 text-2xl text-white [clip-path:polygon(50%_0,100%_12%,95%_72%,50%_100%,5%_72%,0_12%)]"
+          >
+            12
+          </span>
+          <span className="display-type hidden text-xl uppercase min-[360px]:block sm:text-3xl">
+            Twelfthman
           </span>
         </Link>
+        <div className="ml-6 mr-auto hidden items-center gap-7 text-sm font-semibold md:flex">
+          {(
+            [
+              ["/", "Home"],
+              ["/#fixtures", "Matches"],
+              ["/matches/demo", "Match centre"],
+            ] as const
+          ).map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={path === href ? "page" : undefined}
+              className="flex min-h-11 items-center border-b-2 border-transparent hover:text-[var(--brand)] aria-[current=page]:border-[var(--brand)] aria-[current=page]:text-[var(--brand)]"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
 
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <button
@@ -175,7 +158,7 @@ export function AuthNav() {
                 ? "Sound on (click to mute)"
                 : "Sound muted (click to unmute)"
             }
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:focus-visible:outline-emerald-400"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:focus-visible:outline-emerald-400"
           >
             {soundEnabled ? <VolumeOnIcon /> : <VolumeOffIcon />}
           </button>
@@ -185,14 +168,14 @@ export function AuthNav() {
             onClick={toggleTheme}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:focus-visible:outline-emerald-400"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:focus-visible:outline-emerald-400"
           >
             {isDark ? <SunIcon /> : <MoonIcon />}
           </button>
 
           {loading ? (
             <div
-              className="h-9 w-20 rounded-lg bg-[var(--bg-subtle)] sm:w-24"
+              className="h-9 w-14 rounded-lg bg-[var(--bg-subtle)] sm:w-24"
               aria-hidden="true"
             />
           ) : user ? (
@@ -229,7 +212,7 @@ export function AuthNav() {
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 sm:px-3 sm:text-sm"
+                className="hidden sm:inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[var(--action)] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#a41522] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500  dark:focus-visible:outline-emerald-400 sm:px-3 sm:text-sm"
               >
                 Sign up
               </Link>

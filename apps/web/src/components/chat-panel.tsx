@@ -179,17 +179,17 @@ export function ChatPanel({
   const errorAlertStyle = getErrorAlertStyle(sendErrorStatus);
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6">
+    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+          <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
             Fan chat
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Live match banter · AI-moderated
+            Up to 5 messages every 10 seconds.
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 tabular-nums dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
+        <span className="text-sm font-semibold text-teal-700 tabular-nums dark:text-teal-300">
           {messages.length} {messages.length === 1 ? "message" : "messages"}
         </span>
       </div>
@@ -210,7 +210,7 @@ export function ChatPanel({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
+            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--action)] px-4 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-400"
           >
             Retry
           </button>
@@ -226,7 +226,7 @@ export function ChatPanel({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-3 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-3 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-teal-400"
               >
                 Retry
               </button>
@@ -234,7 +234,7 @@ export function ChatPanel({
           )}
 
           {messages.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center">
+            <div className="mt-4 border-t border-[var(--border-subtle)] py-8 text-center">
               <p className="text-sm font-medium text-[var(--text-primary)]">
                 No messages yet. Start the match banter!
               </p>
@@ -249,7 +249,7 @@ export function ChatPanel({
               role="log"
               aria-live="polite"
               aria-label="Approved fan chat messages"
-              className="mt-4 max-h-[380px] space-y-2.5 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3"
+              className="mt-4 max-h-[380px] divide-y divide-[var(--border-subtle)] overflow-y-auto border-t border-[var(--border-subtle)]"
             >
               {messages.map((message) => {
                 const isOwn =
@@ -259,25 +259,21 @@ export function ChatPanel({
                 return (
                   <article
                     key={message.id}
-                    className={
-                      isOwn
-                        ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 dark:border-emerald-400/30 dark:bg-emerald-400/10"
-                        : "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5"
-                    }
+                    className="py-3 [overflow-wrap:anywhere]"
                   >
                     <header className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span
                           className={
                             isOwn
-                              ? "text-xs font-semibold text-emerald-800 dark:text-emerald-200"
+                              ? "text-xs font-semibold text-teal-800 dark:text-teal-200"
                               : "text-xs font-semibold text-[var(--text-secondary)]"
                           }
                         >
                           {message.userName}
                         </span>
                         {isOwn && (
-                          <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-400/20 dark:text-emerald-200">
+                          <span className="rounded-full border border-teal-300 bg-teal-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-800 dark:border-teal-400/40 dark:bg-teal-400/20 dark:text-teal-200">
                             You
                           </span>
                         )}
@@ -310,13 +306,13 @@ export function ChatPanel({
             aria-label="Checking login status"
           />
         ) : !user || !token ? (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <div className="sm:flex sm:items-center sm:justify-between sm:gap-4">
             <p className="text-sm text-[var(--text-secondary)]">
               Join the conversation with other fans watching this match.
             </p>
             <Link
               href="/login"
-              className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 sm:mt-0 sm:w-auto"
+              className="mt-3 inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-[var(--action)] px-4 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-400 sm:mt-0 sm:w-auto"
             >
               Log in to join fan chat
             </Link>
@@ -369,12 +365,12 @@ export function ChatPanel({
                       ? "chat-composer-hint chat-send-error"
                       : "chat-composer-hint"
                   }
-                  className="min-h-[44px] flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/30"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-teal-400 dark:focus:ring-teal-400/30"
                 />
                 <button
                   type="submit"
                   disabled={submitting || trimmedDraft.length === 0}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[var(--action)] px-5 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:focus-visible:outline-teal-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
                 >
                   {submitting ? "Sending…" : "Send"}
                 </button>

@@ -82,22 +82,14 @@ export default function LoginPage() {
   return (
     <main
       id="main-content"
-      className="page-fade-in mx-auto flex min-h-[calc(100vh-61px)] w-full max-w-md flex-col justify-center px-4 py-10 sm:px-6"
+      className="page-fade-in mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-md flex-col justify-center px-4 py-6 sm:px-6"
     >
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm sm:p-6">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-            Twelfthman
-          </p>
-          <p className="text-xs font-medium text-[var(--text-muted)]">
-            You&apos;re in the game.
-          </p>
-        </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-8">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Log in
         </h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Sign in to access your account on Twelfthman.
+          Log in to predict the next over and join the match chat.
         </p>
 
         {formError && (
@@ -136,7 +128,7 @@ export default function LoginPage() {
               aria-describedby={
                 fieldErrors.email ? "login-email-error" : undefined
               }
-              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400 sm:text-sm"
+              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] aria-invalid:border-rose-500 px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-teal-400 dark:focus-visible:outline-teal-400 sm:text-sm"
               placeholder="you@example.com"
             />
             {fieldErrors.email && (
@@ -174,7 +166,7 @@ export default function LoginPage() {
               aria-describedby={
                 fieldErrors.password ? "login-password-error" : undefined
               }
-              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400 sm:text-sm"
+              className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] aria-invalid:border-rose-500 px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-teal-400 dark:focus-visible:outline-teal-400 sm:text-sm"
               placeholder="Enter your password"
             />
             {fieldErrors.password && (
@@ -191,17 +183,17 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white transition hover:enabled:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-teal-400"
           >
             {isSubmitting ? "Signing in…" : "Log in"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
+        <p className="mt-4 border-t border-[var(--border-subtle)] pt-2 text-center text-sm text-[var(--text-secondary)]">
           Don&apos;t have an account?{" "}
           <Link
             href="/signup"
-            className="inline-flex min-h-[44px] items-center font-semibold text-emerald-600 underline-offset-4 hover:text-emerald-700 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:text-emerald-300 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] items-center font-semibold text-teal-700 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:text-teal-300 dark:hover:text-teal-200 dark:focus-visible:outline-teal-400"
           >
             Sign up
           </Link>

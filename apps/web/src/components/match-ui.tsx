@@ -3,12 +3,12 @@
 import { useState } from "react";
 
 const CREST_PALETTES = [
-  "bg-gradient-to-br from-emerald-500 to-emerald-700 text-white ring-emerald-300/70 dark:from-emerald-500/90 dark:to-emerald-800 dark:text-emerald-50 dark:ring-emerald-300/40",
-  "bg-gradient-to-br from-sky-500 to-blue-700 text-white ring-sky-300/70 dark:from-sky-500/90 dark:to-blue-800 dark:text-sky-50 dark:ring-sky-300/40",
-  "bg-gradient-to-br from-amber-400 to-orange-600 text-white ring-amber-300/70 dark:from-amber-500/90 dark:to-orange-700 dark:text-amber-50 dark:ring-amber-300/40",
-  "bg-gradient-to-br from-violet-500 to-indigo-700 text-white ring-violet-300/70 dark:from-violet-500/90 dark:to-indigo-800 dark:text-violet-50 dark:ring-violet-300/40",
-  "bg-gradient-to-br from-rose-500 to-red-700 text-white ring-rose-300/70 dark:from-rose-500/90 dark:to-red-800 dark:text-rose-50 dark:ring-rose-300/40",
-  "bg-gradient-to-br from-teal-500 to-slate-700 text-white ring-teal-300/70 dark:from-teal-500/90 dark:to-slate-800 dark:text-teal-50 dark:ring-teal-300/40",
+  "bg-teal-800 text-white ring-transparent",
+  "bg-blue-800 text-white ring-transparent",
+  "bg-amber-800 text-white ring-transparent",
+  "bg-indigo-800 text-white ring-transparent",
+  "bg-rose-800 text-white ring-transparent",
+  "bg-slate-800 text-white ring-transparent",
 ] as const;
 
 function hashShortName(value: string): number {
@@ -289,7 +289,7 @@ export function PaginationControls({
                 onClick={() => onPageChange(item)}
                 className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 text-sm font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                   item === safeCurrentPage
-                    ? "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                    ? "border-transparent bg-[var(--action)] text-white"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-emerald-500/50 hover:bg-[var(--bg-subtle)]"
                 }`}
               >

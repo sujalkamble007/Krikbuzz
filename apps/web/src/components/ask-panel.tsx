@@ -312,18 +312,17 @@ export function AskPanel({ matchId }: AskPanelProps) {
   };
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6">
+    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+          <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
             Ask the Match
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-            Answers come strictly from recorded match data. Unsupported
-            questions are refused.
+            Ask about scores, players or overs in this match.
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 tabular-nums dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
+        <span className="text-sm font-semibold text-teal-700 tabular-nums dark:text-teal-300">
           {entries.length} {entries.length === 1 ? "answer" : "answers"}
         </span>
       </div>
@@ -343,7 +342,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
               type="button"
               disabled={submitting}
               onClick={() => handleSuggestionClick(suggestion)}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-400/10 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-200 dark:focus-visible:outline-teal-400"
             >
               {suggestion}
             </button>
@@ -372,7 +371,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
-          <div className="flex flex-1 gap-2">
+          <div className="flex min-w-0 flex-1 gap-2">
             <input
               ref={inputRef}
               id="ask-question-input"
@@ -391,7 +390,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                 error ? "ask-char-counter ask-error-banner" : "ask-char-counter"
               }
               autoComplete="off"
-              className="min-h-[44px] w-full flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-emerald-400 dark:focus-visible:outline-emerald-400"
+              className="min-h-[44px] min-w-0 w-full flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:focus:border-teal-400 dark:focus-visible:outline-teal-400"
             />
             {canRecognizeSpeech && (
               <button
@@ -405,8 +404,8 @@ export function AskPanel({ matchId }: AskPanelProps) {
                 title={listening ? "Listening… tap to stop" : "Voice question"}
                 className={
                   listening
-                    ? "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-rose-400 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-400/60 dark:bg-rose-500/20 dark:text-rose-200 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
-                    : "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-400/10 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
+                    ? "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-rose-400 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-400/60 dark:bg-rose-500/20 dark:text-rose-200 dark:hover:bg-rose-500/30 dark:focus-visible:outline-teal-400"
+                    : "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-teal-400 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:border-teal-400/50 dark:hover:bg-teal-400/10 dark:hover:text-teal-200 dark:focus-visible:outline-teal-400"
                 }
               >
                 <svg
@@ -429,7 +428,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
           <button
             type="submit"
             disabled={submitting || trimmedQuestion.length === 0}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--action)] px-5 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-teal-400"
           >
             {submitting && (
               <svg
@@ -469,7 +468,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
             type="button"
             disabled={submitting || trimmedQuestion.length === 0}
             onClick={handleRetry}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-4 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-emerald-400"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-rose-300 bg-rose-100 px-4 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-300/40 dark:bg-rose-500/20 dark:text-rose-50 dark:hover:bg-rose-500/30 dark:focus-visible:outline-teal-400"
           >
             Retry
           </button>
@@ -488,7 +487,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
 
       <div className="mt-5">
         {entries.length === 0 ? (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-6 text-center">
+          <div className="border-t border-[var(--border-subtle)] py-8 text-center">
             <p className="text-sm font-medium text-[var(--text-primary)]">
               No questions asked yet
             </p>
@@ -499,19 +498,16 @@ export function AskPanel({ matchId }: AskPanelProps) {
           </div>
         ) : (
           <div
-            className="space-y-3"
+            className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]"
             role="log"
             aria-label="Ask the Match conversation"
           >
             {entries.map((entry) => {
               const formattedTime = formatTimestamp(entry.createdAt);
               return (
-                <article
-                  key={entry.id}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4"
-                >
+                <article key={entry.id} className="py-4">
                   <header className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">
                       Question
                     </p>
                     {formattedTime && (
@@ -526,7 +522,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                   <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-[var(--text-primary)]">
                     {entry.question}
                   </p>
-                  <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                  <div className="mt-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                         Verified answer
@@ -542,7 +538,7 @@ export function AskPanel({ matchId }: AskPanelProps) {
                               ? "Stop reading answer"
                               : "Listen to answer"
                           }
-                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-emerald-400 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-slate-700 dark:hover:border-emerald-400/50 dark:hover:text-emerald-200 dark:focus-visible:outline-emerald-400"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-teal-400 hover:text-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:border-slate-700 dark:hover:border-teal-400/50 dark:hover:text-teal-200 dark:focus-visible:outline-teal-400"
                         >
                           <svg
                             className="h-3.5 w-3.5"

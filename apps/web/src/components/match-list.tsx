@@ -26,7 +26,7 @@ import {
   fetchMatches,
   formatRunRate,
 } from "../lib/matches-client";
-import { FormatPill, StatusPill, TeamCrest } from "./match-ui";
+import { PaginationControls, StatusPill, TeamCrest } from "./match-ui";
 
 type FeaturedLoadState =
   | { status: "loading" }
@@ -46,134 +46,16 @@ const FEED_TABS: readonly { id: FeedMatchStatus; label: string }[] = [
   { id: "recent", label: "Recent" },
 ] as const;
 
-function buildPageNumbers(current: number, total: number): (number | "...")[] {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const pages: (number | "...")[] = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) pages.push("...");
-  for (let p = start; p <= end; p++) {
-    pages.push(p);
-  }
-  if (end < total - 1) pages.push("...");
-  pages.push(total);
-  return pages;
-}
-
-function FeedPaginationBar({
-  currentPage,
-  totalPages,
-  startIdx,
-  endIdx,
-  totalMatches,
-  onPageChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  startIdx: number;
-  endIdx: number;
-  totalMatches: number;
-  onPageChange: (page: number) => void;
-}) {
-  const pages = buildPageNumbers(currentPage, totalPages);
-
-  return (
-    <nav
-      aria-label="Fixtures pagination"
-      className="mt-5 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 sm:flex-row"
-    >
-      <p className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-        Showing{" "}
-        <span className="font-semibold text-[var(--text-primary)]">
-          {startIdx + 1}–{endIdx}
-        </span>{" "}
-        of{" "}
-        <span className="font-semibold text-[var(--text-primary)]">
-          {totalMatches}
-        </span>{" "}
-        matches
-      </p>
-
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage <= 1}
-          aria-label="Previous page"
-          className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-emerald-400 hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-[var(--border-subtle)] disabled:hover:bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
-        >
-          <span aria-hidden="true">‹</span>
-          <span>Prev</span>
-        </button>
-
-        {pages.map((entry, idx) =>
-          entry === "..." ? (
-            <span
-              key={`ellipsis-${idx}`}
-              aria-hidden="true"
-              className="inline-flex min-h-[44px] min-w-[28px] items-center justify-center text-xs font-semibold text-[var(--text-muted)]"
-            >
-              …
-            </span>
-          ) : (
-            <button
-              key={entry}
-              type="button"
-              onClick={() => onPageChange(entry)}
-              aria-label={`Page ${entry}`}
-              aria-current={entry === currentPage ? "page" : undefined}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
-                entry === currentPage
-                  ? "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-emerald-400 hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {entry}
-            </button>
-          ),
-        )}
-
-        <button
-          type="button"
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage >= totalPages}
-          aria-label="Next page"
-          className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-emerald-400 hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-[var(--border-subtle)] disabled:hover:bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
-        >
-          <span>Next</span>
-          <span aria-hidden="true">›</span>
-        </button>
-      </div>
-    </nav>
-  );
-}
-
 function FeaturedHeroSkeleton() {
   return (
     <div
-      className="animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-6"
-      aria-hidden="true"
+      role="status"
+      className="flex min-h-48 animate-pulse items-center justify-around gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:min-h-32"
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="h-5 w-28 rounded-full bg-[var(--bg-subtle)]" />
-        <div className="h-5 w-16 rounded-full bg-[var(--bg-subtle)]" />
-      </div>
-      <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-3">
-          <div className="h-8 w-44 rounded bg-[var(--bg-subtle)]" />
-          <div className="h-8 w-40 rounded bg-[var(--bg-subtle)]" />
-        </div>
-        <div className="space-y-2 sm:text-right">
-          <div className="h-10 w-32 rounded bg-[var(--bg-subtle)] sm:ml-auto" />
-          <div className="h-4 w-28 rounded bg-[var(--bg-subtle)] sm:ml-auto" />
-        </div>
-      </div>
-      <div className="mt-5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
-        <div className="h-4 w-24 rounded bg-[var(--bg-subtle)]" />
-        <div className="h-4 w-36 rounded bg-[var(--bg-subtle)]" />
-      </div>
+      <span className="sr-only">Loading featured match</span>
+      <div className="size-12 rounded-full bg-[var(--bg-subtle)]" />
+      <div className="h-10 w-24 rounded bg-[var(--bg-subtle)]" />
+      <div className="size-12 rounded-full bg-[var(--bg-subtle)]" />
     </div>
   );
 }
@@ -181,7 +63,7 @@ function FeaturedHeroSkeleton() {
 function FeedCardSkeleton() {
   return (
     <div
-      className="animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs"
+      className="animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs"
       aria-hidden="true"
     >
       <div className="flex items-center justify-between gap-2">
@@ -217,184 +99,84 @@ function FeaturedDemoHero({ match }: { match: MatchSummaryDto }) {
         playCricketSound("shot");
         emitCommentaryTagline("enter");
       }}
-      className="stadium-hero btn-cricket group relative block min-h-[44px] overflow-hidden rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 p-5 text-white shadow-xl transition-all hover:border-emerald-300/60 hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:p-7"
+      className="group block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 transition-colors hover:border-[var(--brand)] sm:px-6"
     >
-      {/* Subtle decorative floodlight & cricket pitch/seam arcs */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 800 320"
-        preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.14]"
-      >
-        <ellipse
-          cx="400"
-          cy="160"
-          rx="360"
-          ry="135"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="6 6"
-          className="text-emerald-300"
-        />
-        <ellipse
-          cx="400"
-          cy="160"
-          rx="200"
-          ry="82"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          className="text-emerald-200"
-        />
-        <rect
-          x="332"
-          y="142"
-          width="136"
-          height="36"
-          rx="3"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          className="text-emerald-100"
-        />
-        <line
-          x1="346"
-          y1="142"
-          x2="346"
-          y2="178"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          className="text-emerald-100"
-        />
-        <line
-          x1="454"
-          y1="142"
-          x2="454"
-          y2="178"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          className="text-emerald-100"
-        />
-        <circle
-          cx="730"
-          cy="45"
-          r="140"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          className="text-teal-300"
-        />
-      </svg>
-
-      {/* Top accent broadcast strip */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400"
-        aria-hidden="true"
-      />
-
-      {/* Top row: metadata + LIVE NOW pill */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-md bg-white/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200 ring-1 ring-white/20 backdrop-blur-xs">
-            Featured Match
-          </span>
-          {match.roundNo !== null && (
-            <span className="text-xs font-medium text-emerald-100/80 tabular-nums">
-              Round {match.roundNo}
-              {innings !== null ? ` · Inn ${innings.inningsNo}` : ""}
-            </span>
-          )}
-        </div>
-
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
         {isLive ? (
-          <span className="live-ring inline-flex shrink-0 items-center gap-1.5 rounded-full bg-red-600/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm ring-1 ring-red-400/60">
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            LIVE NOW
-          </span>
+          <StatusPill state="LIVE" />
         ) : (
-          <span className="inline-flex shrink-0 items-center rounded-full bg-white/12 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/90 ring-1 ring-white/20">
-            {match.roundStatus ?? "Scheduled"}
-          </span>
+          <span>{match.roundStatus ?? "Scheduled"}</span>
         )}
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+          {match.id === "demo" ? "Demo match" : "Featured match"}
+        </h2>
+        {match.roundNo !== null && <span>Round {match.roundNo}</span>}
+        {innings && <span>Innings {innings.inningsNo}</span>}
       </div>
-
-      {/* Main scoreboard row: Team crests flanking bold tabular score */}
-      <div className="relative z-10 mt-6 grid grid-cols-1 items-center gap-5 sm:grid-cols-[1fr_auto_1fr]">
-        <div className="flex items-center gap-3.5 sm:justify-start">
-          <TeamCrest
-            shortName={match.homeTeam.shortName}
-            size="lg"
-            className="ring-2 ring-white/25 shadow-md"
-          />
-          <div className="min-w-0">
-            <p className="truncate text-lg font-bold leading-tight text-white sm:text-xl">
-              {match.homeTeam.name}
-            </p>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-200/80">
-              {match.homeTeam.shortName}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-start rounded-2xl border border-white/15 bg-black/30 px-5 py-3 text-left backdrop-blur-xs sm:items-center sm:text-center">
-          {innings !== null ? (
-            <>
-              <p className="text-4xl font-extrabold leading-none tracking-tight text-white tabular-nums sm:text-5xl">
-                {innings.runs}/{innings.wickets}
-              </p>
-              <p className="mt-1.5 text-xs font-semibold tracking-wide text-emerald-200 tabular-nums sm:text-sm">
-                {innings.overs} ov · CRR {formatRunRate(innings.runRate)}
-              </p>
-              {innings.target !== null && (
-                <p className="mt-1.5 inline-flex items-center rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-300/40 tabular-nums">
-                  Target {innings.target}
+      <div className="mt-4 grid items-center gap-x-4 gap-y-4 md:grid-cols-[1fr_auto] lg:gap-x-10">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
+          {[match.homeTeam, match.awayTeam].map((team, index) => (
+            <div
+              key={team.id}
+              className={`row-start-1 flex min-w-0 flex-col items-center gap-2 text-center sm:gap-3 ${index === 0 ? "col-start-1 sm:flex-row sm:text-left" : "col-start-3 sm:flex-row-reverse sm:text-right"}`}
+            >
+              <TeamCrest shortName={team.shortName} size="lg" />
+              <div className="min-w-0 max-w-full">
+                <span className="hidden text-lg leading-tight font-bold text-pretty sm:block">
+                  {team.name}
+                </span>
+                <span
+                  className="block truncate text-sm font-bold sm:hidden"
+                  aria-label={team.name}
+                >
+                  {team.shortName}
+                </span>
+                {innings && (
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    {innings.battingTeamId === team.id ? "Batting" : "Bowling"}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+          <div className="col-start-2 row-start-1 text-center tabular-nums">
+            {innings ? (
+              <>
+                <p className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                  {innings.runs}/{innings.wickets}
                 </p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm font-semibold text-emerald-100">
-              Waiting for first ball
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3.5 sm:flex-row-reverse sm:justify-start sm:text-right">
-          <TeamCrest
-            shortName={match.awayTeam.shortName}
-            size="lg"
-            className="ring-2 ring-white/25 shadow-md"
-          />
-          <div className="min-w-0">
-            <p className="truncate text-lg font-bold leading-tight text-white sm:text-xl">
-              {match.awayTeam.name}
-            </p>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-200/80">
-              {match.awayTeam.shortName}
-            </p>
+                <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+                  {innings.overs} ov{" "}
+                  <span className="block sm:inline">
+                    CRR {formatRunRate(innings.runRate)}
+                  </span>
+                </p>
+                {innings.target !== null && (
+                  <p className="mt-1 text-xs font-semibold">
+                    Target {innings.target}
+                  </p>
+                )}
+              </>
+            ) : (
+              <span className="text-sm font-medium">Yet to bat</span>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* Bottom CTA row */}
-      <div className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-        <span className="text-xs font-medium text-emerald-100/80 tabular-nums">
-          {match.lastSeq > 0
-            ? `${match.lastSeq} ball${match.lastSeq === 1 ? "" : "s"} recorded`
-            : "No deliveries yet"}
-        </span>
-
-        <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-bold text-slate-950 shadow-md transition-all group-hover:bg-emerald-300 group-hover:shadow-lg">
-          <span>Enter Match Centre</span>
-          <span
+        <span className="inline-flex min-h-11 items-center justify-center gap-3 rounded-lg bg-[var(--action)] px-5 text-sm font-bold text-white group-hover:brightness-90">
+          View match
+          <svg
             aria-hidden="true"
-            className="transition-transform group-hover:translate-x-0.5"
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            →
-          </span>
+            <path d="M3 10h14m-6-6 6 6-6 6" />
+          </svg>
         </span>
       </div>
     </Link>
@@ -445,52 +227,28 @@ function FeedFixtureCard({ match }: { match: FeedMatchDto }) {
 
   const teamsToShow = match.teams.slice(0, 2);
 
-  const ribbonColor =
-    match.state === "live"
-      ? "from-red-500/85 via-emerald-500/75 to-teal-400/70"
-      : match.state === "upcoming"
-        ? "from-sky-500/80 to-indigo-400/70"
-        : "from-slate-300 to-slate-200 dark:from-slate-700 dark:to-slate-600";
-
-  const bottomPillClass =
-    match.state === "live"
-      ? "bg-red-50 text-red-700 ring-red-200/80 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/25"
-      : match.state === "upcoming"
-        ? "bg-sky-50 text-sky-700 ring-sky-200/80 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/25"
-        : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] ring-[var(--border-subtle)]";
-
   return (
-    <article className="card-hover relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xs transition-all hover:border-[var(--border-strong)] hover:shadow-md">
-      {/* Subtle top format ribbon */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${ribbonColor}`}
-        aria-hidden="true"
-      />
-
+    <article className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
       <div>
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <FormatPill format={match.matchType} />
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="truncate text-sm font-bold" title={match.name}>
+            {match.name}
+          </h3>
           <StatusPill state={statusState} />
         </div>
-
-        <h3 className="mt-2.5 line-clamp-1 text-sm font-bold text-[var(--text-primary)]">
-          {match.name}
-        </h3>
-        {match.venue && (
-          <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">
-            <VenuePinIcon />
-            <span className="line-clamp-1">{match.venue}</span>
-          </p>
-        )}
-
+        <div className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <span className="shrink-0 uppercase">{match.matchType}</span>
+          {match.venue && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">
+              <VenuePinIcon />
+              <span className="line-clamp-1">{match.venue}</span>
+            </p>
+          )}
+        </div>
         <div className="mt-4 space-y-2.5">
           {teamsToShow.length > 0 ? (
             teamsToShow.map((team, idx) => {
-              const score =
-                findTeamScore(team, match.scores) ??
-                (match.scores.length === 1 && idx === 0
-                  ? match.scores[0]
-                  : null);
+              const score = findTeamScore(team, match.scores);
               return (
                 <div
                   key={`${match.id}-${team.name}-${idx}`}
@@ -531,11 +289,9 @@ function FeedFixtureCard({ match }: { match: FeedMatchDto }) {
       </div>
 
       <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
-        <span
-          className={`inline-flex max-w-full items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold leading-snug ring-1 ${bottomPillClass}`}
-        >
-          <span className="line-clamp-1">{bottomText}</span>
-        </span>
+        <p className="text-sm font-medium text-[var(--text-secondary)]">
+          {bottomText}
+        </p>
       </div>
     </article>
   );
@@ -716,7 +472,7 @@ export function MatchList() {
     const clamped = Math.min(Math.max(1, nextPage), totalPages);
     if (clamped === safePage) return;
     setCurrentPage(clamped);
-    const section = document.getElementById("around-the-world");
+    const section = document.getElementById("fixtures");
     if (section) {
       const prefersReducedMotion =
         typeof window !== "undefined" &&
@@ -751,28 +507,27 @@ export function MatchList() {
   }, [featuredState, featuredDemoMatch]);
 
   const emptyMessage =
-    activeTab === "live"
-      ? selectedCountry === "All"
-        ? "No live international fixtures right now — your live demo match is running above."
-        : `No live fixtures for ${selectedCountry} right now — your live demo match is running above.`
-      : activeTab === "upcoming"
-        ? selectedCountry === "All"
-          ? "No upcoming fixtures scheduled right now."
-          : `No upcoming fixtures for ${selectedCountry} right now.`
-        : selectedCountry === "All"
-          ? "No recent match results available right now."
-          : `No recent results for ${selectedCountry} right now.`;
+    {
+      live: "No live matches",
+      upcoming: "No scheduled matches",
+      recent: "No recent results",
+    }[activeTab] +
+    (selectedCountry === "All" ? " right now." : ` for ${selectedCountry}.`);
 
   return (
     <div className="space-y-7">
       {/* Pinned Always-Live Demo Hero */}
-      <section aria-label="Featured live match">
+      <section
+        id="featured"
+        className="scroll-mt-28"
+        aria-label="Featured live match"
+      >
         {featuredState.status === "loading" && !featuredDemoMatch ? (
           <FeaturedHeroSkeleton />
         ) : featuredState.status === "error" && !featuredDemoMatch ? (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-500/40 dark:bg-rose-950/30"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-500/40 dark:bg-rose-950/30"
           >
             <h2 className="text-base font-semibold text-rose-800 dark:text-rose-200">
               Could not load live match
@@ -783,7 +538,7 @@ export function MatchList() {
             <button
               type="button"
               onClick={() => void loadFeatured(true)}
-              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--action)] px-4 text-sm font-semibold text-white transition-colors hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
             >
               Try again
             </button>
@@ -791,7 +546,7 @@ export function MatchList() {
         ) : featuredDemoMatch ? (
           <FeaturedDemoHero match={featuredDemoMatch} />
         ) : (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center">
             <p className="text-base font-medium text-[var(--text-primary)]">
               No featured match available right now
             </p>
@@ -811,7 +566,7 @@ export function MatchList() {
               <Link
                 key={match.id}
                 href={`/matches/${encodeURIComponent(match.id)}`}
-                className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 transition-colors hover:border-emerald-400"
+                className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 transition-colors hover:border-[var(--brand)]"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -834,37 +589,55 @@ export function MatchList() {
 
       {/* International & Global Cricket Feed */}
       <section
-        id="around-the-world"
+        id="fixtures"
         aria-label="Cricket fixtures feed"
-        className="scroll-mt-4 space-y-4"
+        className="scroll-mt-28 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-              Around the World
-            </h2>
-            {feedState.status === "ready" &&
-              (feedState.data.cached || feedState.data.stale) && (
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-300">
-                  {feedState.data.stale ? "Stale feed" : "Cached feed"}
-                </span>
-              )}
+          <h2 className="text-2xl font-bold tracking-tight">Matches</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            {countryChips.length > 1 && (
+              <select
+                aria-label="Filter by country"
+                value={selectedCountry}
+                onChange={(event) => handleSelectCountry(event.target.value)}
+                className="min-h-11 max-w-36 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-sm font-medium sm:max-w-56"
+              >
+                {countryChips.map((country) => (
+                  <option key={country} value={country}>
+                    {country === "All" ? "All countries" : country}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              aria-label="Refresh matches"
+              title="Refresh matches"
+              onClick={handleRefresh}
+              className="grid size-11 place-items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 4v6h-6M3 20v-6h6M20.7 10a9 9 0 0 0-16.9-2M3.3 14a9 9 0 0 0 16.9 2" />
+              </svg>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="btn-cricket inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
-          >
-            Refresh
-          </button>
         </div>
-
         {/* Segmented Control: Live | Upcoming | Recent */}
         <div
           role="tablist"
           aria-label="Fixture status"
-          className="grid grid-cols-3 rounded-xl bg-[var(--bg-subtle)] p-1"
+          className="grid grid-cols-3 border-b border-[var(--border-strong)] sm:flex sm:gap-8"
         >
           {FEED_TABS.map((tab, index) => {
             const isSelected = activeTab === tab.id;
@@ -882,10 +655,10 @@ export function MatchList() {
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => handleSelectTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`btn-cricket min-h-[44px] rounded-lg px-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                className={`-mb-px min-h-11 border-b-[3px] px-1 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
                   isSelected
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "border-[var(--brand)] text-[var(--text-primary)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {tab.label}
@@ -894,53 +667,36 @@ export function MatchList() {
           })}
         </div>
 
-        {/* Country Filter Chips */}
-        {countryChips.length > 1 && (
-          <div
-            role="group"
-            aria-label="Filter by country"
-            className="scrollbar-hide -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
-          >
-            {countryChips.map((country) => {
-              const isActive = selectedCountry === country;
-              return (
-                <button
-                  key={country}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => handleSelectCountry(country)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
-                    isActive
-                      ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {country}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {feedState.status === "ready" &&
+          (feedState.data.cached || feedState.data.stale) && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {feedState.data.stale
+                ? "Updates delayed. Showing the last available scores."
+                : "Showing saved fixtures."}
+            </p>
+          )}
 
         {/* Tab Panel Content */}
         <div
           id="feed-tabpanel"
           role="tabpanel"
+          tabIndex={0}
           aria-labelledby={`feed-tab-${activeTab}`}
         >
           {feedState.status === "loading" ? (
             <div
               aria-busy="true"
               aria-label="Loading fixtures"
-              className="grid grid-cols-1 gap-3.5 md:grid-cols-2"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             >
+              <FeedCardSkeleton />
               <FeedCardSkeleton />
               <FeedCardSkeleton />
             </div>
           ) : feedState.status === "error" ? (
             <div
               role="alert"
-              className="rounded-2xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-500/35 dark:bg-rose-950/25"
+              className="rounded-xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-500/35 dark:bg-rose-950/25"
             >
               <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">
                 Could not load global fixtures
@@ -951,23 +707,23 @@ export function MatchList() {
               <button
                 type="button"
                 onClick={() => void loadFeed(activeTab, selectedCountry, true)}
-                className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--action)] px-4 text-sm font-semibold text-white transition-colors hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
               >
                 Retry
               </button>
             </div>
           ) : !feedState.data.configured &&
             feedState.data.matches.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-8 text-center">
+            <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-8 text-center">
               <p className="text-sm font-medium text-[var(--text-primary)]">
-                Global fixtures feed is not connected
+                Fixtures are unavailable
               </p>
               <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                Connect CricAPI / Sportmonks keys to show global fixtures.
+                Please check again later.
               </p>
             </div>
           ) : feedState.data.matches.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center">
               <p className="text-sm font-medium text-[var(--text-primary)]">
                 {emptyMessage}
               </p>
@@ -985,19 +741,19 @@ export function MatchList() {
             <>
               <div
                 key={`${activeTab}-${selectedCountry}-${safePage}`}
-                className="panel-enter grid grid-cols-1 gap-3.5 md:grid-cols-2"
+                className="panel-enter grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
               >
                 {paginatedMatches.map((match) => (
                   <FeedFixtureCard key={match.id} match={match} />
                 ))}
               </div>
               {totalMatches > PAGE_SIZE && (
-                <FeedPaginationBar
+                <PaginationControls
                   currentPage={safePage}
                   totalPages={totalPages}
-                  startIdx={startIdx}
-                  endIdx={endIdx}
-                  totalMatches={totalMatches}
+                  className="mt-5"
+                  pageSize={PAGE_SIZE}
+                  totalItems={totalMatches}
                   onPageChange={handlePageChange}
                 />
               )}
