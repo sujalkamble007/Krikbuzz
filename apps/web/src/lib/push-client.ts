@@ -1,4 +1,19 @@
 const OWNER_KEY = "twelfthman:push-owner";
+const PUSH_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
 
 export function supportsPush(): boolean {
   return (
@@ -77,14 +92,22 @@ export async function subscribeWicketAlerts(
     scope: "/",
     updateViaCache: "none",
   });
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await withTimeout(
+    navigator.serviceWorker.ready,
+    PUSH_TIMEOUT_MS,
+    "Service worker did not activate in time. Refresh and try again.",
+  );
   const previous = await registration.pushManager.getSubscription();
   const subscription =
     previous ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: key,
-    }));
+    (await withTimeout(
+      registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: key,
+      }),
+      PUSH_TIMEOUT_MS,
+      "Push service timed out. In Brave, enable 'Use Google services for push messaging' and relaunch, or try Chrome/Safari.",
+    ));
   try {
     const { endpoint, keys } = subscription.toJSON();
     if (!endpoint || !keys?.p256dh || !keys.auth)
