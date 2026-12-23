@@ -221,7 +221,7 @@ export function AuthNav() {
               </Link>
               <Link
                 href="/signup"
-                className="hidden sm:inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[var(--action)] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#a41522] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500  dark:focus-visible:outline-emerald-400 sm:px-3 sm:text-sm"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[var(--action)] px-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#a41522] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:focus-visible:outline-emerald-400 sm:px-3 sm:text-sm"
               >
                 Sign up
               </Link>
