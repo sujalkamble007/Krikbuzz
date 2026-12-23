@@ -559,8 +559,14 @@ export class AskService {
       // already-verified database answer rather than blocking a fan; other
       // provider failures remain visible as service-unavailable responses.
       if (!isAiQuotaExhaustedError(error)) throw error;
+      const response = (error as ServiceUnavailableException).getResponse();
       return {
         answer: `Here’s the latest verified match update: ${verifiedFacts}`,
+        fallback: true,
+        quotaRetryAt:
+          isRecord(response) && typeof response.retryAt === "string"
+            ? response.retryAt
+            : undefined,
       };
     }
   }

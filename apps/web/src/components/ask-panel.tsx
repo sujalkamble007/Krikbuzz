@@ -120,6 +120,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quotaRetryAt, setQuotaRetryAt] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [entriesState, setEntriesState] = useState<{
     matchId: string;
@@ -186,6 +187,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
     setSubmitting(true);
     setError(null);
     setQuotaRetryAt(null);
+    setFallbackNotice(null);
     setQuestion(cleaned);
 
     try {
@@ -201,6 +203,16 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
         answer: response.answer,
         createdAt: new Date().toISOString(),
       };
+
+      if (response.fallback) {
+        setFallbackNotice(
+          response.quotaRetryAt
+            ? `Our free AI assistant is taking a short breather. We answered from the verified match record, and AI wording will return around ${QUOTA_TIME_FORMATTER.format(new Date(response.quotaRetryAt))}.`
+            : "Our free AI assistant is taking a short breather. We answered from the verified match record, so you can keep following the action.",
+        );
+      } else {
+        setFallbackNotice(null);
+      }
 
       setEntriesState((prev) => {
         const current = prev.matchId === matchId ? prev.items : [];
@@ -428,6 +440,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
                   setError(null);
                   setQuotaRetryAt(null);
                 }
+                setFallbackNotice(null);
               }}
               placeholder="e.g., Who hit the most boundaries?"
               aria-describedby={
@@ -525,9 +538,9 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
             {quotaRetryAt ? (
               <>
                 <p>
-                  Your match is still on—we just need a short breather. Our
-                  free AI assistant has reached its usage limit for now. We’ll
-                  be ready to answer again at{" "}
+                  Your match is still on—we just need a short breather. Our free
+                  AI assistant has reached its usage limit for now. We’ll be
+                  ready to answer again at{" "}
                   <time dateTime={quotaRetryAt} className="font-semibold">
                     {QUOTA_TIME_FORMATTER.format(new Date(quotaRetryAt))}
                   </time>
@@ -550,6 +563,16 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
           >
             Retry
           </button>
+        </div>
+      )}
+
+      {fallbackNotice && !error && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100"
+        >
+          {fallbackNotice}
         </div>
       )}
 

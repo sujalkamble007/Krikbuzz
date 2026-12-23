@@ -2,6 +2,8 @@ export const MAX_ASK_QUESTION_LENGTH = 300;
 
 export interface AskResponseDto {
   answer: string;
+  fallback?: boolean;
+  quotaRetryAt?: string;
 }
 
 export class AskApiError extends Error {
@@ -164,5 +166,10 @@ export async function askMatch(
     );
   }
 
-  return { answer: data.answer };
+  return {
+    answer: data.answer,
+    fallback: data.fallback === true,
+    quotaRetryAt:
+      typeof data.quotaRetryAt === "string" ? data.quotaRetryAt : undefined,
+  };
 }
