@@ -3,7 +3,9 @@ import {
   GroqAskAnswerGenerator,
   validateGeneratedAskAnswer,
 } from "../src/modules/ai/ask-answer-generator";
+import { isAiQuotaExhaustedError } from "../src/modules/ai/ask.service";
 import { resetGroqKeyStateForTests } from "../src/modules/ai/groq-client";
+import { ServiceUnavailableException } from "@nestjs/common";
 
 describe("Ask answer generator", () => {
   beforeEach(() => resetGroqKeyStateForTests());
@@ -96,6 +98,24 @@ describe("Ask answer generator", () => {
         }),
       );
     }
+  });
+
+  it("identifies quota errors for deterministic fallback only", () => {
+    expect(
+      isAiQuotaExhaustedError(
+        new ServiceUnavailableException({
+          code: "AI_QUOTA_EXHAUSTED",
+          message: "quota reached",
+          retryAt: new Date(Date.now() + 60_000).toISOString(),
+          retryAfterSeconds: 60,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isAiQuotaExhaustedError(
+        new ServiceUnavailableException("provider unavailable"),
+      ),
+    ).toBe(false);
   });
 
   it("keeps the deterministic generator available for test fixtures", async () => {

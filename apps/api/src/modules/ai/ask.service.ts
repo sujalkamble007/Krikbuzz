@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   computeCurrentRunRate,
@@ -95,6 +96,12 @@ interface MatchSnapshot {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isAiQuotaExhaustedError(error: unknown): boolean {
+  if (!(error instanceof ServiceUnavailableException)) return false;
+  const response = error.getResponse();
+  return isRecord(response) && response.code === "AI_QUOTA_EXHAUSTED";
 }
 
 function readMaxOversFromState(stateJson: unknown, fallback: number): number {
@@ -539,12 +546,22 @@ export class AskService {
       snapshot,
       this.env.matchMaxOvers,
     );
-    return {
-      answer: await this.answerGenerator.generate({
-        question,
-        intent,
-        verifiedFacts,
-      }),
-    };
+    try {
+      return {
+        answer: await this.answerGenerator.generate({
+          question,
+          intent,
+          verifiedFacts,
+        }),
+      };
+    } catch (error) {
+      // Quota exhaustion is an expected provider condition. Return the
+      // already-verified database answer rather than blocking a fan; other
+      // provider failures remain visible as service-unavailable responses.
+      if (!isAiQuotaExhaustedError(error)) throw error;
+      return {
+        answer: `Here’s the latest verified match update: ${verifiedFacts}`,
+      };
+    }
   }
 }
