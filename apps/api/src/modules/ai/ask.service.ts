@@ -14,6 +14,10 @@ import { z } from "zod";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { PRISMA_CLIENT } from "../auth";
 import {
+  ASK_ANSWER_GENERATOR,
+  type AskAnswerGenerator,
+} from "./ask-answer-generator";
+import {
   DeterministicIntentClassifier,
   isInjectionAttempt,
   isUnsupportedContext,
@@ -426,6 +430,8 @@ export class AskService {
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Inject(INTENT_CLASSIFIER) private readonly classifier: IntentClassifier,
     @Inject(APP_ENV) private readonly env: AppEnvironment,
+    @Inject(ASK_ANSWER_GENERATOR)
+    private readonly answerGenerator: AskAnswerGenerator,
   ) {}
 
   async answerQuestion(
@@ -528,8 +534,17 @@ export class AskService {
       throw new NotFoundException("Match not found");
     }
 
+    const verifiedFacts = formatSnapshotAnswer(
+      intent,
+      snapshot,
+      this.env.matchMaxOvers,
+    );
     return {
-      answer: formatSnapshotAnswer(intent, snapshot, this.env.matchMaxOvers),
+      answer: await this.answerGenerator.generate({
+        question,
+        intent,
+        verifiedFacts,
+      }),
     };
   }
 }

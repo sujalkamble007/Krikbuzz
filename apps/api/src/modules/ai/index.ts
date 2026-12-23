@@ -6,6 +6,16 @@ export {
 export { AskController } from "./ask.controller";
 export { AskService } from "./ask.service";
 export {
+  ASK_ANSWER_GENERATOR,
+  DeterministicAskAnswerGenerator,
+  GroqAskAnswerGenerator,
+  validateGeneratedAskAnswer,
+} from "./ask-answer-generator";
+export type {
+  AskAnswerGenerator,
+  AskAnswerInput,
+} from "./ask-answer-generator";
+export {
   ASK_INTENTS,
   ASK_REFUSAL_MESSAGE,
   INTENT_CLASSIFIER,

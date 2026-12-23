@@ -20,6 +20,9 @@ import { Dependencies } from "./infrastructure/dependencies";
 import {
   AskController,
   AskService,
+  ASK_ANSWER_GENERATOR,
+  GroqAskAnswerGenerator,
+  type AskAnswerGenerator,
   COMMENTARY_GENERATOR,
   CommentaryController,
   type CommentaryGenerator,
@@ -80,6 +83,7 @@ export interface ApplicationOverrides {
   chatRateLimiter?: ChatRateLimiter;
   commentaryGenerator?: CommentaryGenerator;
   intentClassifier?: IntentClassifier;
+  askAnswerGenerator?: AskAnswerGenerator;
 }
 
 const OWNS_PRISMA_CLIENT = Symbol("OWNS_PRISMA_CLIENT");
@@ -148,6 +152,9 @@ class AppModule {
       (env.groqApiKeys.length > 0
         ? new GroqIntentClassifier(env.groqApiKeys, env.groqAskModel)
         : new DeterministicIntentClassifier());
+    const askAnswerGenerator =
+      overrides?.askAnswerGenerator ??
+      new GroqAskAnswerGenerator(env.groqApiKeys, env.groqAskModel);
     const chatRateLimiterProvider = overrides?.chatRateLimiter
       ? { provide: CHAT_RATE_LIMITER, useValue: overrides.chatRateLimiter }
       : { provide: CHAT_RATE_LIMITER, useClass: RedisChatRateLimiter };
@@ -260,6 +267,7 @@ class AppModule {
         { provide: MODERATION_PROVIDER, useValue: moderationProvider },
         { provide: COMMENTARY_GENERATOR, useValue: commentaryGenerator },
         { provide: INTENT_CLASSIFIER, useValue: intentClassifier },
+        { provide: ASK_ANSWER_GENERATOR, useValue: askAnswerGenerator },
         chatRateLimiterProvider,
         PrismaLifecycle,
         Dependencies,
