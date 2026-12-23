@@ -71,11 +71,11 @@ export interface OverGroup {
 }
 
 export class MatchesApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
     this.name = "MatchesApiError";
   }
 }
@@ -250,6 +250,59 @@ export async function simulateNextBall(
     throw new MatchesApiError(500, "Unexpected simulate response format.");
   }
   return data.ball;
+}
+
+export interface RestartMatchResponse {
+  matchId: "demo";
+  roundNo: number;
+  lastSeq: number;
+}
+
+export async function restartDemoMatch(
+  roundNo: number,
+  token: string,
+): Promise<RestartMatchResponse> {
+  if (!Number.isSafeInteger(roundNo) || roundNo < 1) {
+    throw new MatchesApiError(400, "Wait for the current round to load.");
+  }
+
+  const response = await fetch("/api/matches/demo/restart", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ roundNo }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    throw new MatchesApiError(
+      response.status,
+      response.status === 409
+        ? "The round changed or is already at the start. Refresh and try again."
+        : response.status === 403
+          ? "Admin access is required to restart the match."
+          : response.status === 401
+            ? "Please sign in as an admin to restart the match."
+            : `Unable to restart the match (HTTP ${response.status}).`,
+    );
+  }
+
+  const data: unknown = await response.json();
+  if (
+    !isRecord(data) ||
+    data.matchId !== "demo" ||
+    data.roundNo !== roundNo + 1 ||
+    typeof data.lastSeq !== "number" ||
+    !Number.isSafeInteger(data.lastSeq) ||
+    data.lastSeq < 0
+  ) {
+    throw new MatchesApiError(
+      500,
+      "Unexpected restart response. Check the current round before retrying.",
+    );
+  }
+  return { matchId: "demo", roundNo: data.roundNo, lastSeq: data.lastSeq };
 }
 
 export function formatBallBadge(ball: BallEventPayload): string {

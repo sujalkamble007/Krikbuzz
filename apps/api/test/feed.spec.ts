@@ -67,6 +67,7 @@ function makeEnv(overrides: {
     jwtSecret: "test_only_jwt_secret_for_jest_suites_1234567890",
     jwtExpiresIn: "1h",
     adminProvisionSecret: undefined,
+    adminSimulationMatchIds: ["demo"],
     simulatorEnabled: false,
     simulatorIntervalMs: 2000,
     matchMaxOvers: 5,

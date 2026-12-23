@@ -715,6 +715,7 @@ describe("Phase 10 Asynchronous AI Commentary (M6a)", () => {
           LOG_LEVEL: "silent",
           JWT_SECRET: TEST_JWT_SECRET,
           ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
+          ADMIN_SIMULATION_MATCH_IDS: nonBlockingMatch.matchId,
           SIMULATOR_ENABLED: "false",
           COMMENTARY_WORKER_ENABLED: "false",
           REDIS_PUBSUB_ENABLED: "false",

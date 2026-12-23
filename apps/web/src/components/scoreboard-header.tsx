@@ -26,9 +26,14 @@ export interface ScoreboardHeaderProps {
   recentBalls: readonly BallEventPayload[];
   socketState: MatchSocketState;
   isAdmin: boolean;
+  adminControlsDisabled: boolean;
   simulating: boolean;
   simulateError: string | null;
+  restarting: boolean;
+  restartError: string | null;
+  restartSuccess: string | null;
   onSimulate: () => void;
+  onRestart: () => void;
   onReconnect: () => void;
 }
 
@@ -98,9 +103,14 @@ export function ScoreboardHeader({
   recentBalls,
   socketState,
   isAdmin,
+  adminControlsDisabled,
   simulating,
   simulateError,
+  restarting,
+  restartError,
+  restartSuccess,
   onSimulate,
+  onRestart,
   onReconnect,
 }: ScoreboardHeaderProps) {
   const displayBall = getDisplayBall(match, latestBall);
@@ -354,35 +364,51 @@ export function ScoreboardHeader({
           </div>
         )}
 
-        {/* Admin Simulate Control */}
-        {isAdmin && (
+        {isAdmin && match?.id === "demo" && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-100/80">
               Admin match controls
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                playCricketSound("shot");
-                emitCommentaryTagline("simulate");
-                onSimulate();
-              }}
-              disabled={simulating}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-white px-4 text-sm font-bold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {simulating ? "Simulating…" : "Simulate ball"}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playCricketSound("shot");
+                  emitCommentaryTagline("simulate");
+                  onSimulate();
+                }}
+                disabled={adminControlsDisabled || simulating || restarting}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-white px-4 text-sm font-bold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {simulating ? "Simulating…" : "Simulate ball"}
+              </button>
+              <button
+                type="button"
+                onClick={onRestart}
+                disabled={adminControlsDisabled || simulating || restarting}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300/60 bg-rose-950/60 px-4 text-sm font-bold text-rose-100 transition-colors hover:bg-rose-900/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {restarting ? "Restarting…" : "Restart match"}
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Inline simulate error */}
-        {simulateError && (
+        {isAdmin && (simulateError || restartError) && (
           <div
             role="alert"
             className="mt-3 rounded-xl border border-rose-300/50 bg-rose-950/60 px-3.5 py-2.5 text-sm font-medium text-rose-100 backdrop-blur-sm"
           >
-            {simulateError}
+            {restartError ?? simulateError}
           </div>
+        )}
+        {isAdmin && restartSuccess && (
+          <p
+            role="status"
+            className="mt-3 text-sm font-medium text-emerald-100"
+          >
+            {restartSuccess}
+          </p>
         )}
 
         {/* Recent 12 balls tactile ribbon */}

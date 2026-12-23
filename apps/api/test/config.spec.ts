@@ -18,7 +18,20 @@ describe("environment", () => {
       port: 3001,
       origins: ["http://localhost:3000", "http://127.0.0.1:3000"],
       logLevel: "info",
+      adminSimulationMatchIds: ["demo"],
     });
+  });
+
+  it("allows explicit isolated simulator fixtures", () => {
+    expect(
+      parseEnvironment({
+        ...valid,
+        ADMIN_SIMULATION_MATCH_IDS: "demo, fixture",
+      }).adminSimulationMatchIds,
+    ).toEqual(["demo", "fixture"]);
+    expect(() =>
+      parseEnvironment({ ...valid, ADMIN_SIMULATION_MATCH_IDS: "demo," }),
+    ).toThrow("Invalid environment: ADMIN_SIMULATION_MATCH_IDS");
   });
 
   it("uses task-specific Groq model defaults", () => {

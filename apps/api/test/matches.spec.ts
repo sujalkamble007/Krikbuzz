@@ -261,6 +261,7 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       LOG_LEVEL: "silent",
       JWT_SECRET: TEST_JWT_SECRET,
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
+      ADMIN_SIMULATION_MATCH_IDS: `demo,${mainMatch.matchId}`,
       SIMULATOR_ENABLED: "false",
       COMMENTARY_WORKER_ENABLED: "false",
       REDIS_PUBSUB_ENABLED: "false",
@@ -274,6 +275,7 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       LOG_LEVEL: "silent",
       JWT_SECRET: TEST_JWT_SECRET,
       ADMIN_PROVISION_SECRET: TEST_ADMIN_PROVISION_SECRET,
+      ADMIN_SIMULATION_MATCH_IDS: rolloverMatch.matchId,
       SIMULATOR_ENABLED: "false",
       COMMENTARY_WORKER_ENABLED: "false",
       REDIS_PUBSUB_ENABLED: "false",
@@ -396,6 +398,18 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
         .expect(403);
     });
 
+    it("returns 404 for an admin simulation outside configured match scope", async () => {
+      await request(app.getHttpServer())
+        .post(`/api/matches/${concurrencyMatch.matchId}/simulate`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .expect(404);
+      const rows = await pool.query(
+        "SELECT seq FROM balls WHERE match_id = $1",
+        [concurrencyMatch.matchId],
+      );
+      expect(rows.rows).toHaveLength(0);
+    });
+
     it("returns 200 for an admin token, advancing seq: 1 in balls and outbox_events", async () => {
       const res = await request(app.getHttpServer())
         .post(`/api/matches/${mainMatch.matchId}/simulate`)
@@ -427,6 +441,149 @@ describe("Phase 5 Always-Live Ball Simulator and Match API contract", () => {
       expect(commentaryRows.rows[0]?.payload).toEqual(
         outboxResult.rows[0]?.payload,
       );
+    });
+  });
+
+  describe("POST /api/matches/demo/restart", () => {
+    it("requires a valid admin token and restricts restart to demo", async () => {
+      await request(app.getHttpServer())
+        .post("/api/matches/demo/restart")
+        .send({ roundNo: 1 })
+        .expect(401);
+      await request(app.getHttpServer())
+        .post("/api/matches/demo/restart")
+        .set("Authorization", `Bearer ${fanToken}`)
+        .send({ roundNo: 1 })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/matches/${mainMatch.matchId}/restart`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ roundNo: 1 })
+        .expect(404);
+    });
+
+    it.each([
+      {},
+      { roundNo: 0 },
+      { roundNo: -1 },
+      { roundNo: 1.5 },
+      { roundNo: "1" },
+      { roundNo: 1, extra: true },
+    ])("rejects invalid request body %j", async (body) => {
+      await request(app.getHttpServer())
+        .post("/api/matches/demo/restart")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(body)
+        .expect(400);
+    });
+
+    it("atomically starts a new round, preserves history and due slot, and rejects duplicate requests", async () => {
+      // CI seeds an isolated demo. Append a delivery to it without resetting or
+      // deleting any existing history; the simulator is disabled in this app.
+      const service = app.get(MatchesService);
+      const getDemo = async () => {
+        const { matches } = await service.listMatches();
+        const demo = matches.find((match) => match.id === "demo");
+        if (!demo || demo.roundNo === null)
+          throw new Error("Demo seed is required");
+        return demo;
+      };
+      let before = await getDemo();
+      const nextDelivery = await service.advanceDelivery("demo", {
+        delivery: { batRuns: 0, extraRuns: 0, isWicket: false },
+      });
+      expect(nextDelivery.advanced).toBe(true);
+      before = await getDemo();
+      // An innings/match boundary may have initialized an already-empty round.
+      if (
+        nextDelivery.advanced &&
+        nextDelivery.ball.roundNo !== before.roundNo
+      ) {
+        await service.advanceDelivery("demo", {
+          delivery: { batRuns: 0, extraRuns: 0, isWicket: false },
+        });
+        before = await getDemo();
+      }
+      const beforeRows = await pool.query<{ next_due_at: Date }>(
+        "SELECT next_due_at FROM matches WHERE id = 'demo'",
+      );
+      const lastBall = await service.getBallsSince(
+        "demo",
+        String(before.lastSeq - 1),
+      );
+      expect(lastBall.balls).toHaveLength(1);
+      expect(lastBall.balls[0]?.roundNo).toBe(before.roundNo);
+
+      const historyCounts = () =>
+        pool.query(
+          `SELECT
+          (SELECT COUNT(*) FROM balls WHERE match_id = 'demo') AS balls,
+          (SELECT COUNT(*) FROM chat_messages WHERE match_id = 'demo') AS chat,
+          (SELECT COUNT(*) FROM predictions p JOIN overs o ON p.over_id = o.id JOIN innings i ON o.innings_id = i.id JOIN match_rounds r ON i.round_id = r.id WHERE r.match_id = 'demo') AS predictions,
+          (SELECT COUNT(*) FROM prediction_settlements s JOIN predictions p ON s.prediction_id = p.id JOIN overs o ON p.over_id = o.id JOIN innings i ON o.innings_id = i.id JOIN match_rounds r ON i.round_id = r.id WHERE r.match_id = 'demo') AS settlements,
+          (SELECT COUNT(*) FROM outbox_events WHERE match_id = 'demo') AS outbox`,
+        );
+      const oldCounts = (await historyCounts()).rows[0];
+      const requestRestart = (roundNo: number | null) =>
+        request(app.getHttpServer())
+          .post("/api/matches/demo/restart")
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ roundNo });
+      const [first, second] = await Promise.all([
+        requestRestart(before.roundNo),
+        requestRestart(before.roundNo),
+      ]);
+      expect([first.status, second.status].sort()).toEqual([200, 409]);
+      const after = await getDemo();
+      expect(after.roundNo).toBe((before.roundNo ?? 0) + 1);
+      expect((first.status === 200 ? first : second).body).toEqual({
+        matchId: "demo",
+        roundNo: after.roundNo,
+        lastSeq: before.lastSeq,
+      });
+      expect(after.lastSeq).toBe(before.lastSeq);
+      expect(after.innings).toMatchObject({
+        inningsNo: 1,
+        runs: 0,
+        wickets: 0,
+        overs: "0.0",
+        status: "active",
+        target: null,
+      });
+      expect(after.predictionEligibility).toEqual({
+        roundNo: after.roundNo,
+        innings: 1,
+        over: 1,
+        open: true,
+      });
+      expect((await historyCounts()).rows[0]).toEqual(oldCounts);
+      expect(
+        await service.getBallsSince("demo", String(before.lastSeq - 1)),
+      ).toEqual(lastBall);
+      const dueAfter = await pool.query<{ next_due_at: Date }>(
+        "SELECT next_due_at FROM matches WHERE id = 'demo'",
+      );
+      expect(dueAfter.rows[0]?.next_due_at).toEqual(
+        beforeRows.rows[0]?.next_due_at,
+      );
+      const abandoned = await pool.query<RoundRow>(
+        "SELECT status, result FROM match_rounds WHERE match_id = 'demo' AND round_no = $1",
+        [before.roundNo],
+      );
+      expect(abandoned.rows[0]).toMatchObject({
+        status: "completed",
+        result: "Abandoned by administrator restart",
+      });
+      await requestRestart(before.roundNo).expect(409);
+      await requestRestart(after.roundNo).expect(409);
+
+      const firstBall = await request(app.getHttpServer())
+        .post("/api/matches/demo/simulate")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .expect(200);
+      expect(firstBall.body).toMatchObject({
+        ball: { roundNo: after.roundNo, seq: before.lastSeq + 1, innings: 1 },
+      });
     });
   });
 

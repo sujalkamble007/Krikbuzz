@@ -75,6 +75,12 @@ export interface AdvanceOptions {
   maxOvers?: number;
 }
 
+export interface RestartMatchResult {
+  matchId: string;
+  roundNo: number;
+  lastSeq: number;
+}
+
 export type AdvanceResult =
   | {
       advanced: false;

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -23,6 +24,7 @@ import {
   runInTransaction,
   safeSeqToNumber,
 } from "@krikbuzz/database";
+import { z } from "zod";
 import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { PRISMA_CLIENT } from "../auth";
 import { generateDeliveryInput } from "./delivery-generator";
@@ -33,7 +35,12 @@ import type {
   BallEventPayload,
   MatchSummaryDto,
   PredictionEligibilityDto,
+  RestartMatchResult,
 } from "./matches.types";
+
+const restartRoundSchema = z
+  .object({ roundNo: z.number().int().positive() })
+  .strict();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -154,6 +161,130 @@ export class MatchesService {
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     @Inject(APP_ENV) private readonly env: AppEnvironment,
   ) {}
+
+  private async loadPlayerIds(
+    tx: Prisma.TransactionClient,
+    match: { homeTeamId: string; awayTeamId: string },
+  ) {
+    const [homePlayers, awayPlayers] = await Promise.all([
+      tx.player.findMany({
+        where: { teamId: match.homeTeamId },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      }),
+      tx.player.findMany({
+        where: { teamId: match.awayTeamId },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      }),
+    ]);
+    return {
+      homePlayerIds: homePlayers.map((player) => player.id),
+      awayPlayerIds: awayPlayers.map((player) => player.id),
+    };
+  }
+
+  private async createNextRound(
+    tx: Prisma.TransactionClient,
+    match: { id: string; homeTeamId: string; awayTeamId: string },
+    roundNo: number,
+    now: Date,
+    maxOvers: number,
+    homePlayerIds: string[],
+    awayPlayerIds: string[],
+  ): Promise<void> {
+    const nextRound = await tx.matchRound.create({
+      data: { matchId: match.id, roundNo, status: "active", startedAt: now },
+    });
+    const nextState = createInnings({
+      inningsNo: 1,
+      battingTeamId: match.homeTeamId,
+      bowlingTeamId: match.awayTeamId,
+      maxOvers,
+      ...selectOpenersAndBowler(homePlayerIds, awayPlayerIds),
+    });
+    const innings = await tx.innings.create({
+      data: {
+        roundId: nextRound.id,
+        inningsNo: 1,
+        battingTeamId: match.homeTeamId,
+        status: "active",
+        stateJson: toJsonValue(nextState),
+      },
+    });
+    await tx.over.create({
+      data: { inningsId: innings.id, overNo: 1, status: "upcoming" },
+    });
+  }
+
+  async restartRound(
+    matchId: string,
+    rawInput: unknown,
+  ): Promise<RestartMatchResult> {
+    const parsed = restartRoundSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid restart request body");
+    }
+
+    return runInTransaction(this.prisma, async (tx) => {
+      const match = await matchRepository.lockMatchForUpdate(tx, matchId);
+      if (!match) {
+        throw new NotFoundException("Match not found");
+      }
+      const round = await matchRepository.findActiveRound(tx, matchId);
+      if (!round || round.roundNo !== parsed.data.roundNo) {
+        throw new ConflictException("Match round has changed");
+      }
+      const latestBall = await tx.ball.findUnique({
+        where: { matchId_seq: { matchId, seq: match.lastSeq } },
+        select: {
+          over: { select: { innings: { select: { roundId: true } } } },
+        },
+      });
+      if (latestBall?.over.innings.roundId !== round.id) {
+        throw new ConflictException("Match round is already at the start");
+      }
+
+      const now = new Date();
+      const { homePlayerIds, awayPlayerIds } = await this.loadPlayerIds(
+        tx,
+        match,
+      );
+      // The interrupted innings and overs retain their actual state. Closing
+      // them would misrepresent an unfinished over as a settled one.
+      await tx.matchRound.update({
+        where: { id: round.id },
+        data: {
+          status: "completed",
+          completedAt: now,
+          result: "Abandoned by administrator restart",
+        },
+      });
+      const nextRoundNo = round.roundNo + 1;
+      await this.createNextRound(
+        tx,
+        match,
+        nextRoundNo,
+        now,
+        this.env.matchMaxOvers,
+        homePlayerIds,
+        awayPlayerIds,
+      );
+
+      // Do not postpone an already scheduled delivery or advance lastSeq.
+      if (match.nextDueAt === null) {
+        await tx.match.update({
+          where: { id: matchId },
+          data: { nextDueAt: now },
+        });
+      }
+      return {
+        matchId,
+        roundNo: nextRoundNo,
+        lastSeq: safeSeqToNumber(match.lastSeq),
+      };
+    });
+  }
 
   async listMatches(): Promise<{ matches: MatchSummaryDto[] }> {
     const rows = await this.prisma.match.findMany({
@@ -372,20 +503,10 @@ export class MatchesService {
         });
       }
 
-      const [homePlayers, awayPlayers] = await Promise.all([
-        tx.player.findMany({
-          where: { teamId: match.homeTeamId },
-          orderBy: { id: "asc" },
-          select: { id: true },
-        }),
-        tx.player.findMany({
-          where: { teamId: match.awayTeamId },
-          orderBy: { id: "asc" },
-          select: { id: true },
-        }),
-      ]);
-      const homePlayerIds = homePlayers.map((p) => p.id);
-      const awayPlayerIds = awayPlayers.map((p) => p.id);
+      const { homePlayerIds, awayPlayerIds } = await this.loadPlayerIds(
+        tx,
+        match,
+      );
 
       // Load active/pending innings, or create innings 1 for the round.
       let innings = await tx.innings.findFirst({
@@ -577,41 +698,15 @@ export class MatchesService {
           },
         });
 
-        const nextRound = await tx.matchRound.create({
-          data: {
-            matchId,
-            roundNo: round.roundNo + 1,
-            status: "active",
-            startedAt: now,
-          },
-        });
-        const nextRoundStarters = selectOpenersAndBowler(
+        await this.createNextRound(
+          tx,
+          match,
+          round.roundNo + 1,
+          now,
+          maxOvers,
           homePlayerIds,
           awayPlayerIds,
         );
-        const nextRoundInningsState = createInnings({
-          inningsNo: 1,
-          battingTeamId: match.homeTeamId,
-          bowlingTeamId: match.awayTeamId,
-          maxOvers,
-          ...nextRoundStarters,
-        });
-        const nextRoundInnings = await tx.innings.create({
-          data: {
-            roundId: nextRound.id,
-            inningsNo: 1,
-            battingTeamId: match.homeTeamId,
-            status: "active",
-            stateJson: toJsonValue(nextRoundInningsState),
-          },
-        });
-        await tx.over.create({
-          data: {
-            inningsId: nextRoundInnings.id,
-            overNo: 1,
-            status: "upcoming",
-          },
-        });
       }
 
       // Preserve strictly increasing match sequence across rounds.

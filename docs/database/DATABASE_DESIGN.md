@@ -120,6 +120,8 @@ Enforce that a ball's redundant match key agrees with the over's parent chain. O
 4. Insert the immutable ball, update the score, over and innings state and next due time, and record the outbox work. Commit together. Use the committed over-closing event to trigger settlement. Use the committed ball event to trigger delivery and commentary separately.
 5. When the last delivery completes a round, close it and prepare the next round and its first over under the same match lock. Commit the final delivery with its original round identity. Preserve the match ID and counter for the next due slot. Restart recovery loads the latest committed state and due time. It never reseeds live data or silently skips an uncommitted delivery.
 
+An explicit administrator restart of `demo` also acquires the match lock and checks the expected active round. It records the interrupted round as completed with an abandonment result, retaining incomplete innings/overs and their historical predictions. The new round contains a fresh active first innings and upcoming first over. No ball, settlement or summary is manufactured, and the existing sequence and scheduled delivery time are retained.
+
 Advance the counter with the same transaction as its delivery, so rollback restores both and preserves contiguous sequence history. Do not perform network operations inside this transaction. A database outage can interrupt the simulator's cadence. Recovery resumes persisted state and records a gap in timing measurements instead of inventing missed deliveries or hiding the outage.
 
 ### Submit and settle predictions

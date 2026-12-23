@@ -1,14 +1,18 @@
 import {
+  Body,
   ConflictException,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
+  NotFoundException,
   Param,
   Post,
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { APP_ENV, type AppEnvironment } from "../../config/environment";
 import { JwtAuthGuard, Roles, RolesGuard } from "../auth";
 import { MatchOutboxService } from "./match-outbox.service";
 import { MatchesService } from "./matches.service";
@@ -18,6 +22,7 @@ export class MatchesController {
   constructor(
     private readonly matches: MatchesService,
     private readonly outbox: MatchOutboxService,
+    @Inject(APP_ENV) private readonly env: AppEnvironment,
   ) {}
 
   @Get()
@@ -35,6 +40,9 @@ export class MatchesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("admin")
   async simulate(@Param("id") id: string) {
+    if (!this.env.adminSimulationMatchIds.includes(id)) {
+      throw new NotFoundException("Match not found");
+    }
     const result = await this.matches.advanceDelivery(id, {
       enforceDueSlot: false,
     });
@@ -49,5 +57,16 @@ export class MatchesController {
       inningsCompleted: result.inningsCompleted,
       overCompleted: result.overCompleted,
     };
+  }
+
+  @Post(":id/restart")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("admin")
+  restart(@Param("id") id: string, @Body() body: unknown) {
+    if (id !== "demo") {
+      throw new NotFoundException("Match not found");
+    }
+    return this.matches.restartRound(id, body);
   }
 }

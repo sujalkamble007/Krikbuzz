@@ -140,6 +140,7 @@ The command prompts for the name, new email, password twice and provisioning sec
 | `JWT_SECRET` | Signing key for bearer JWTs | Yes | **Secret** | `<random-256-bit-secret>` |
 | `JWT_EXPIRES_IN` | Bearer token TTL | Optional (default `1h`) | Non-secret | `1h` |
 | `ADMIN_PROVISION_SECRET` | Shared secret for `POST /api/auth/admin/provision` | Yes (admin bootstrap) | **Secret** | `<random-secret>` |
+| `ADMIN_SIMULATION_MATCH_IDS` | Allowed interactive simulation match IDs | Optional (default `demo`) | Non-secret | `demo` |
 | `GROQ_API_KEY` | Primary Groq API credential for commentary, moderation, and intent classification | Yes | **Secret** | `gsk_<placeholder>` |
 | `GROQ_API_KEY_1` / `GROQ_API_KEY_2` | Optional fallback/rotated Groq API credentials | Optional | **Secret** | `gsk_<placeholder>` |
 | `GROQ_MODERATION_MODEL` | Groq model for chat moderation | Optional | Non-secret | `<approved-groq-model>` |

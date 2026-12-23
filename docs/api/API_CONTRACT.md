@@ -141,9 +141,12 @@ The assignment specifies the login body below. Both signup and login return an o
 GET /api/matches
 GET /api/matches/:id/balls?since=<seq>
 POST /api/matches/:id/simulate
+POST /api/matches/:id/restart
 ```
 
 Read missed deliveries after the cursor in increasing sequence order. The cursor belongs to the match and survives a new round. Only an admin can trigger manual simulation. Preserve the same write safeguards as the scheduled path.
+
+The Phase 19 administrator restart extension accepts `{ "roundNo": 12 }` with the expected active round, requires a verified admin bearer token, and is confined to `demo`. HTTP 200 returns `{ "matchId": "demo", "roundNo": 13, "lastSeq": 145 }`. A stale expected round returns HTTP 409, malformed input returns 400, guests receive 401, fans receive 403 and other match IDs receive 404. The current round is abandoned, a fresh round is initialized and the sequence is preserved. No synthetic delivery is created. Manual simulation is restricted to the server's configured match allowlist, `demo` in production.
 
 The assignment requires ball history to return an object with a `balls` array containing every delivery whose `seq` is greater than the requested cursor. Return them in ascending sequence order. Do not silently truncate the result or require an additional paging parameter. When there are no later deliveries, return the following object.
 

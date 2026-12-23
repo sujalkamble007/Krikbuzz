@@ -1,5 +1,13 @@
 # Test results
 
+## Phase 19 M1 reviewer match management · 23 December 2026
+
+- Fresh isolated local PostgreSQL database migrated and seeded with four migrations. Redis testing used database 15.
+- Focused matches suite 25/25, including restart authorization, malformed/stale/duplicate requests, demo scope, restart at start, history/outbox/settlement counts, unchanged due time and next sequence.
+- Full regression passed 235 API, 128 cricket engine, 26 database and 29 web tests (418 total). Local 50-client × 100-delivery fan-out received all 5,000 deliveries, maximum 98 ms.
+- Formatting, lint, typecheck, API build and webpack web build passed. Independent security review found no release-blocking defect.
+- Dedicated reviewer credential and production browser acceptance remain pending deployment. See [reviewer walkthrough](../deployment/REVIEWER_ADMIN.md).
+
 ## Phase 19 M1 authentication acceptance increment · 23 December 2026
 
 - `auth.spec.ts`: 20/20, including shared admin login, admin ping and profile, duplicate fan/admin protection and concurrent provisioning.

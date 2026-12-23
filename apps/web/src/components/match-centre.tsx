@@ -32,6 +32,7 @@ import {
   groupBallsByOver,
   isBallEventPayload,
   MatchesApiError,
+  restartDemoMatch,
   simulateNextBall,
   type BallEventPayload,
   type MatchSummaryDto,
@@ -469,7 +470,7 @@ function ScorecardTable({
 
 export function MatchCentre({ matchId }: { matchId: string }) {
   const { user, token } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const isDemoAdmin = user?.role === "admin" && matchId === "demo";
 
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -493,6 +494,9 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const [restartSuccess, setRestartSuccess] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [prevMatchId, setPrevMatchId] = useState(matchId);
   const [summariesState, setSummariesState] = useState<{
@@ -513,6 +517,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     setLeaderboard(null);
     setLiveAnnouncement("");
     setSimulateError(null);
+    setRestartError(null);
+    setRestartSuccess(null);
   }
 
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
@@ -524,6 +530,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const initialSocketSeqRef = useRef(0);
   const lastFetchedSummaryKeyRef = useRef<string | null>(null);
   const wsClientRef = useRef<MatchSocketClient | null>(null);
+  const adminActionRef = useRef(false);
   const tabRefs = useRef<Partial<Record<MatchTabId, HTMLButtonElement | null>>>(
     {},
   );
@@ -718,6 +725,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   // Fetch initial leaderboard once match metadata is ready.
   const matchReady =
     loadState.status === "ready" && loadState.match.id === matchId;
+  const currentRoundNo =
+    loadState.status === "ready" ? loadState.match.roundNo : null;
   useEffect(() => {
     if (!matchReady) {
       return;
@@ -728,7 +737,9 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     void fetchLeaderboard(matchId, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        setLeaderboard(data);
+        setLeaderboard((prev) =>
+          prev && (prev.roundNo ?? 0) > (data.roundNo ?? 0) ? prev : data,
+        );
         setLeaderboardLoading(false);
         setLeaderboardError(null);
       })
@@ -745,7 +756,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     return () => {
       controller.abort();
     };
-  }, [matchId, matchReady, leaderboardAttempt]);
+  }, [matchId, matchReady, currentRoundNo, leaderboardAttempt]);
 
   // Fetch initial approved fan chat history once match metadata is ready.
   useEffect(() => {
@@ -908,6 +919,44 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     ? `${latestBall.roundNo}:${latestBall.innings}:${latestBall.over}:${latestBall.score.overs.endsWith(".0") || latestBall.isWicket}:${chaseCompleted}`
     : "none";
 
+  const applyMatchMetadata = useCallback((found: MatchSummaryDto) => {
+    setLoadState((prev) => {
+      if (prev.status !== "ready" || prev.match.id !== found.id) {
+        return prev;
+      }
+      // A restart can change the round without advancing the match cursor.
+      // Reject older snapshots even when their last sequence matches.
+      if (
+        found.lastSeq < prev.match.lastSeq ||
+        (found.roundNo ?? 0) < (prev.match.roundNo ?? 0)
+      ) {
+        return prev;
+      }
+      const prevElig = prev.match.predictionEligibility;
+      const nextElig = found.predictionEligibility;
+      const sameEligibility =
+        prevElig?.roundNo === nextElig?.roundNo &&
+        prevElig?.innings === nextElig?.innings &&
+        prevElig?.over === nextElig?.over &&
+        prevElig?.open === nextElig?.open;
+      if (
+        !prev.fromCache &&
+        prev.match.roundNo === found.roundNo &&
+        sameEligibility &&
+        prev.match.lastSeq === found.lastSeq &&
+        prev.match.roundStatus === found.roundStatus &&
+        prev.match.innings?.inningsNo === found.innings?.inningsNo &&
+        prev.match.innings?.runs === found.innings?.runs &&
+        prev.match.innings?.wickets === found.innings?.wickets &&
+        prev.match.innings?.overs === found.innings?.overs &&
+        prev.match.innings?.status === found.innings?.status
+      ) {
+        return prev;
+      }
+      return { status: "ready", match: found, fromCache: false };
+    });
+  }, []);
+
   useEffect(() => {
     if (!matchReady || isOffline) {
       return;
@@ -929,37 +978,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           if (controller.signal.aborted) return;
           const found = matches.find((item) => item.id === matchId);
           if (!found) return;
-          setLoadState((prev) => {
-            if (prev.status !== "ready" || prev.match.id !== matchId) {
-              return prev;
-            }
-            const sameRound = prev.match.roundNo === found.roundNo;
-            if (found.lastSeq < prev.match.lastSeq) {
-              return prev;
-            }
-            const prevElig = prev.match.predictionEligibility;
-            const nextElig = found.predictionEligibility;
-            const sameEligibility =
-              prevElig?.roundNo === nextElig?.roundNo &&
-              prevElig?.innings === nextElig?.innings &&
-              prevElig?.over === nextElig?.over &&
-              prevElig?.open === nextElig?.open;
-            if (
-              !prev.fromCache &&
-              sameRound &&
-              sameEligibility &&
-              prev.match.lastSeq === found.lastSeq &&
-              prev.match.roundStatus === found.roundStatus &&
-              prev.match.innings?.inningsNo === found.innings?.inningsNo &&
-              prev.match.innings?.runs === found.innings?.runs &&
-              prev.match.innings?.wickets === found.innings?.wickets &&
-              prev.match.innings?.overs === found.innings?.overs &&
-              prev.match.innings?.status === found.innings?.status
-            ) {
-              return prev;
-            }
-            return { status: "ready", match: found, fromCache: false };
-          });
+          applyMatchMetadata(found);
           const wsClient = wsClientRef.current;
           if (
             reconnectIfBehind &&
@@ -992,7 +1011,14 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       window.removeEventListener("online", handleVisibilityChange);
       activeController?.abort();
     };
-  }, [matchId, matchReady, metadataRefreshKey, socketState, isOffline]);
+  }, [
+    matchId,
+    matchReady,
+    metadataRefreshKey,
+    socketState,
+    isOffline,
+    applyMatchMetadata,
+  ]);
   const inningsKey = latestBall
     ? `${latestBall.roundNo}:${latestBall.innings}`
     : "none";
@@ -1109,9 +1135,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }, [matchId, summaryRefreshKey, socketState, isOffline]);
 
   const recentBalls = useMemo(() => {
-    if (balls.length <= 12) return [...balls].reverse();
-    return balls.slice(-12).reverse();
-  }, [balls]);
+    const visibleBall = getDisplayBall(
+      loadState.status === "ready" ? loadState.match : null,
+      latestBall,
+    );
+    const roundNo = visibleBall?.roundNo ?? currentRoundNo;
+    return balls
+      .filter((ball) => ball.roundNo === roundNo)
+      .slice(-12)
+      .reverse();
+  }, [balls, loadState, latestBall, currentRoundNo]);
 
   const overGroups = useMemo(() => groupBallsByOver(balls), [balls]);
 
@@ -1138,13 +1171,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }, []);
 
   const handleSimulate = useCallback(async () => {
-    if (!isAdmin || !token || simulating) {
+    if (!isDemoAdmin || !token || isOffline || adminActionRef.current) {
       return;
     }
 
+    adminActionRef.current = true;
     playCricketSound("shot");
     setSimulating(true);
     setSimulateError(null);
+    setRestartError(null);
+    setRestartSuccess(null);
     try {
       const simulatedBall = await simulateNextBall(matchId, token);
       ingestBall(simulatedBall);
@@ -1155,9 +1191,78 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           : "Unable to simulate delivery. Please try again.",
       );
     } finally {
+      adminActionRef.current = false;
       setSimulating(false);
     }
-  }, [isAdmin, token, simulating, matchId, ingestBall]);
+  }, [isDemoAdmin, token, isOffline, matchId, ingestBall]);
+
+  const handleRestart = useCallback(async () => {
+    if (
+      !isDemoAdmin ||
+      !token ||
+      isOffline ||
+      adminActionRef.current ||
+      loadState.status !== "ready" ||
+      loadState.fromCache ||
+      loadState.match.roundStatus !== "active" ||
+      loadState.match.roundNo === null ||
+      (latestBall?.roundNo ?? 0) > loadState.match.roundNo
+    ) {
+      return;
+    }
+
+    const roundNo = loadState.match.roundNo;
+    if (
+      !window.confirm(
+        `Restart round ${roundNo}? A fresh match will begin at 0/0. Existing match history and results will be preserved. Unfinished-over predictions will not be scored.`,
+      )
+    ) {
+      return;
+    }
+
+    adminActionRef.current = true;
+    setRestarting(true);
+    setRestartError(null);
+    setRestartSuccess(null);
+    setSimulateError(null);
+
+    try {
+      const result = await restartDemoMatch(roundNo, token);
+      setRestartSuccess(
+        `Round ${result.roundNo} created. The match will resume automatically.`,
+      );
+    } catch (error: unknown) {
+      setRestartError(
+        error instanceof MatchesApiError
+          ? error.message
+          : "Unable to confirm the restart. Check the current round before retrying.",
+      );
+    } finally {
+      // Read the authoritative active round after success, conflict, or an
+      // uncertain network failure; the next live delivery uses the same cursor.
+      try {
+        const matches = await fetchMatches(AbortSignal.timeout(8000));
+        const found = matches.find((item) => item.id === matchId);
+        if (found) applyMatchMetadata(found);
+        if (found && found.lastSeq > highestSeqRef.current) {
+          wsClientRef.current?.reconnect();
+        }
+      } catch {
+        // The normal socket/REST recovery path will reconcile on the next ball.
+      } finally {
+        adminActionRef.current = false;
+        setRestarting(false);
+      }
+    }
+  }, [
+    isDemoAdmin,
+    token,
+    isOffline,
+    loadState,
+    latestBall,
+    matchId,
+    applyMatchMetadata,
+  ]);
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -1245,6 +1350,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     );
   }
 
+  const leaderboardStale =
+    leaderboard !== null &&
+    (leaderboard.roundNo ?? 0) < (loadState.match.roundNo ?? 0);
+
   return (
     <div className="space-y-3">
       {(isOffline || loadState.fromCache) && (
@@ -1291,11 +1400,25 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                 ? "catching_up"
                 : socketState
         }
-        isAdmin={isAdmin}
+        isAdmin={isDemoAdmin}
+        adminControlsDisabled={
+          !token ||
+          isOffline ||
+          Boolean(loadState.fromCache) ||
+          loadState.match.roundStatus !== "active" ||
+          loadState.match.roundNo === null ||
+          (latestBall?.roundNo ?? 0) > loadState.match.roundNo
+        }
         simulating={simulating}
         simulateError={simulateError}
+        restarting={restarting}
+        restartError={restartError}
+        restartSuccess={restartSuccess}
         onSimulate={() => {
           void handleSimulate();
+        }}
+        onRestart={() => {
+          void handleRestart();
         }}
         onReconnect={handleReconnect}
       />
@@ -1385,8 +1508,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
       >
         <LeaderboardPanel
-          leaderboard={leaderboard}
-          loading={leaderboardLoading}
+          leaderboard={leaderboardStale ? null : leaderboard}
+          loading={
+            leaderboardLoading || (leaderboardStale && !leaderboardError)
+          }
           error={leaderboardError}
           currentUserId={user?.id ?? null}
           onRetry={() => {

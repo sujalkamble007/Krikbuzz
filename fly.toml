@@ -15,6 +15,7 @@ kill_timeout = 30
   release_command = 'pnpm --filter @krikbuzz/database db:migrate'
 
 [env]
+  ADMIN_SIMULATION_MATCH_IDS = 'demo'
   COMMENTARY_WORKER_ENABLED = 'true'
   COMMENTARY_QUEUE_MODE = 'direct'
   JWT_EXPIRES_IN = '1h'

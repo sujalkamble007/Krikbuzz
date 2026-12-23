@@ -48,6 +48,11 @@ const schema = z.object({
     .regex(/^\d+(ms|s|m|h|d)?$/)
     .default("1h"),
   ADMIN_PROVISION_SECRET: z.string().min(24).optional(),
+  ADMIN_SIMULATION_MATCH_IDS: z
+    .string()
+    .default("demo")
+    .transform((value) => value.split(",").map((id) => id.trim()))
+    .pipe(z.array(z.string().min(1)).min(1)),
   SIMULATOR_ENABLED: z
     .enum(["true", "false"])
     .default("true")
@@ -152,6 +157,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     adminProvisionSecret: parsed.data.ADMIN_PROVISION_SECRET,
+    adminSimulationMatchIds: parsed.data.ADMIN_SIMULATION_MATCH_IDS,
     simulatorEnabled: parsed.data.SIMULATOR_ENABLED,
     simulatorIntervalMs: parsed.data.SIMULATOR_INTERVAL_MS,
     matchMaxOvers: parsed.data.MATCH_MAX_OVERS,

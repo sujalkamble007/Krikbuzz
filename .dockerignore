@@ -3,6 +3,7 @@
 .github
 .env
 .env.*
+reviewer-admin.local.md
 !.env.example
 .serena
 first
