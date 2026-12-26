@@ -39,6 +39,7 @@ import {
   type MatchSummaryDto,
 } from "../lib/matches-client";
 import { saveScorecardSnapshot } from "../lib/offline-scorecard";
+import { fetchScorecard, type MatchScorecard } from "../lib/scorecard-client";
 import { notifyForegroundWicket } from "../lib/push-client";
 import {
   fetchLeaderboard,
@@ -336,9 +337,13 @@ function MatchCentreSkeleton() {
 function ScorecardTable({
   overGroups,
   summaries,
+  scorecard,
+  scorecardLoading,
 }: {
   overGroups: ReturnType<typeof groupBallsByOver>;
   summaries: InningsSummaryDto[];
+  scorecard: MatchScorecard | null;
+  scorecardLoading: boolean;
 }) {
   const latestRoundNos = summaries
     .map((summary) => summary.roundNo)
@@ -414,6 +419,163 @@ function ScorecardTable({
   return (
     <div className="space-y-4">
       {summariesSection}
+      {scorecardLoading && (
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--text-secondary)]">
+          Refreshing player scorecard…
+        </section>
+      )}
+      {scorecard?.innings.map((innings) => (
+        <section
+          key={`${scorecard.matchId}:${scorecard.roundNo}:${innings.inningsNo}`}
+          className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-4 sm:px-5">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/15 text-sm font-black text-emerald-500">
+                {innings.team.shortName}
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  {innings.team.name} — Innings {innings.inningsNo}
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {innings.status === "completed"
+                    ? "Completed"
+                    : "Live scorecard"}
+                </p>
+              </div>
+            </div>
+            <p className="text-2xl font-black tabular-nums text-[var(--text-primary)]">
+              {innings.runs}/{innings.wickets}{" "}
+              <span className="text-sm font-semibold text-[var(--text-secondary)]">
+                ({innings.overs} ov)
+              </span>
+            </p>
+          </header>
+          <div className="overflow-x-auto px-4 py-4 sm:px-5">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="border-b border-[var(--border-subtle)] text-[11px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">
+                <tr>
+                  <th className="py-2 pr-3">Batter</th>
+                  <th className="px-2 py-2 text-right">R</th>
+                  <th className="px-2 py-2 text-right">B</th>
+                  <th className="px-2 py-2 text-right">4s</th>
+                  <th className="px-2 py-2 text-right">6s</th>
+                  <th className="py-2 pl-2 text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {innings.batters.map((batter) => (
+                  <tr key={batter.playerId}>
+                    <td className="py-3 pr-3 font-semibold text-[var(--text-primary)]">
+                      {batter.name}
+                      <span
+                        className={`ml-2 text-xs font-normal ${batter.isOut ? "text-[var(--text-secondary)]" : "text-emerald-500"}`}
+                      >
+                        {batter.isOut ? batter.dismissal : "not out"}
+                      </span>
+                    </td>
+                    <td className="px-2 py-3 text-right font-bold tabular-nums">
+                      {batter.runs}
+                    </td>
+                    <td className="px-2 py-3 text-right tabular-nums text-[var(--text-secondary)]">
+                      {batter.balls}
+                    </td>
+                    <td className="px-2 py-3 text-right tabular-nums text-[var(--text-secondary)]">
+                      {batter.fours}
+                    </td>
+                    <td className="px-2 py-3 text-right tabular-nums text-[var(--text-secondary)]">
+                      {batter.sixes}
+                    </td>
+                    <td className="py-3 pl-2 text-right tabular-nums text-[var(--text-secondary)]">
+                      {batter.strikeRate.toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="grid gap-4 border-t border-[var(--border-subtle)] p-4 sm:grid-cols-2 sm:p-5">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+                Fall of wickets
+              </h3>
+              {innings.fallOfWickets.length > 0 ? (
+                <ul className="mt-2 space-y-1 text-sm text-[var(--text-primary)]">
+                  {innings.fallOfWickets.map((wicket) => (
+                    <li
+                      key={`${wicket.wicket}:${wicket.over}`}
+                      className="tabular-nums"
+                    >
+                      <strong>
+                        {wicket.wicket}-{wicket.score}
+                      </strong>{" "}
+                      {wicket.player} ({wicket.over} ov)
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                  No wickets yet.
+                </p>
+              )}
+            </div>
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+                Current partnership
+              </h3>
+              {innings.partnership ? (
+                <p className="mt-2 text-sm text-[var(--text-primary)]">
+                  {innings.partnership.batters.join(" & ")} ·{" "}
+                  <strong>{innings.partnership.runs}</strong> runs (
+                  {innings.partnership.balls} balls)
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                  Partnership data will appear after the first delivery.
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="border-t border-[var(--border-subtle)] px-4 py-4 sm:px-5">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+              Bowling
+            </h3>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[430px] text-sm">
+                <thead className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="py-2 text-left">Bowler</th>
+                    <th className="py-2 text-right">O</th>
+                    <th className="py-2 text-right">R</th>
+                    <th className="py-2 text-right">W</th>
+                    <th className="py-2 text-right">Econ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {innings.bowlers.map((bowler) => (
+                    <tr key={bowler.playerId}>
+                      <td className="py-2 font-semibold">{bowler.name}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {bowler.overs}
+                      </td>
+                      <td className="py-2 text-right tabular-nums">
+                        {bowler.runs}
+                      </td>
+                      <td className="py-2 text-right font-bold tabular-nums text-rose-500">
+                        {bowler.wickets}
+                      </td>
+                      <td className="py-2 text-right tabular-nums text-[var(--text-secondary)]">
+                        {bowler.economy.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      ))}
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
@@ -513,6 +675,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     matchId: string;
     items: InningsSummaryDto[];
   }>({ matchId, items: [] });
+  const [scorecard, setScorecard] = useState<MatchScorecard | null>(null);
+  const [scorecardLoading, setScorecardLoading] = useState(false);
 
   const isOffline = useSyncExternalStore(
     subscribeOnlineStatus,
@@ -529,6 +693,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     setSimulateError(null);
     setRestartError(null);
     setRestartSuccess(null);
+    setScorecard(null);
   }
 
   const ballsMapRef = useRef<Map<number, BallEventPayload>>(new Map());
@@ -805,6 +970,27 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       controller.abort();
     };
   }, [matchId, matchReady, chatAttempt, ingestChatMessage]);
+
+  useEffect(() => {
+    if (!matchReady || activeTab !== "scorecard" || isOffline) return;
+    const controller = new AbortController();
+    void Promise.resolve()
+      .then(() => {
+        if (controller.signal.aborted) return null;
+        setScorecardLoading(true);
+        return fetchScorecard(matchId, controller.signal);
+      })
+      .then((data) => {
+        if (!controller.signal.aborted && data) setScorecard(data);
+      })
+      .catch(() => {
+        // The over-by-over scorecard remains available if the detailed endpoint is unavailable.
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setScorecardLoading(false);
+      });
+    return () => controller.abort();
+  }, [activeTab, balls.length, isOffline, matchId, matchReady]);
 
   // Hydrate persisted AI commentary map once match metadata is ready.
   useEffect(() => {
@@ -1493,7 +1679,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         tabIndex={activeTab === "scorecard" ? 0 : undefined}
         className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
       >
-        <ScorecardTable overGroups={overGroups} summaries={inningsSummaries} />
+        <ScorecardTable
+          overGroups={overGroups}
+          summaries={inningsSummaries}
+          scorecard={scorecard}
+          scorecardLoading={scorecardLoading}
+        />
       </div>
       <div
         id="panel-predictions"

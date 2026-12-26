@@ -59,6 +59,7 @@ export interface PredictionEligibilityDto {
 
 export interface MatchSummaryDto {
   id: string;
+  series?: string;
   homeTeam: MatchTeamDto;
   awayTeam: MatchTeamDto;
   lastSeq: number;
@@ -67,6 +68,54 @@ export interface MatchSummaryDto {
   innings: MatchSummaryInningsDto | null;
   maxOvers?: number;
   predictionEligibility?: PredictionEligibilityDto | null;
+}
+
+export interface ScorecardBatterDto {
+  playerId: string;
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+  dismissal: string;
+  isOut: boolean;
+}
+
+export interface ScorecardBowlerDto {
+  playerId: string;
+  name: string;
+  overs: string;
+  runs: number;
+  wickets: number;
+  economy: number;
+}
+
+export interface ScorecardWicketDto {
+  wicket: number;
+  score: number;
+  player: string;
+  over: string;
+}
+
+export interface ScorecardInningsDto {
+  inningsNo: number;
+  team: MatchTeamDto;
+  runs: number;
+  wickets: number;
+  overs: string;
+  runRate: number | null;
+  status: string;
+  batters: ScorecardBatterDto[];
+  bowlers: ScorecardBowlerDto[];
+  fallOfWickets: ScorecardWicketDto[];
+  partnership: { runs: number; balls: number; batters: string[] } | null;
+}
+
+export interface MatchScorecardDto {
+  matchId: string;
+  roundNo: number | null;
+  innings: ScorecardInningsDto[];
 }
 
 export interface AdvanceOptions {

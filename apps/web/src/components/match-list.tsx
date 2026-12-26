@@ -108,7 +108,8 @@ function FeaturedDemoHero({ match }: { match: MatchSummaryDto }) {
           <span>{match.roundStatus ?? "Scheduled"}</span>
         )}
         <h2 className="text-sm font-bold text-[var(--text-primary)]">
-          {match.id === "demo" ? "Demo match" : "Featured match"}
+          {match.series ??
+            (match.id === "demo" ? "Krikbuzz Live" : "Featured match")}
         </h2>
         {match.roundNo !== null && <span>Round {match.roundNo}</span>}
         {innings && <span>Innings {innings.inningsNo}</span>}
@@ -570,6 +571,7 @@ export function MatchList() {
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                    {match.series ? `${match.series} · ` : ""}
                     {match.homeTeam.shortName} vs {match.awayTeam.shortName}
                   </p>
                   <p className="text-xs text-[var(--text-muted)] tabular-nums">
@@ -579,7 +581,7 @@ export function MatchList() {
                   </p>
                 </div>
                 <StatusPill
-                  state={match.roundStatus === "active" ? "LIVE" : "RECENT"}
+                  state={match.roundStatus === "active" ? "LIVE" : "UPCOMING"}
                 />
               </Link>
             ))}

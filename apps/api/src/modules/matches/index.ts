@@ -11,4 +11,9 @@ export type {
   MatchSummaryDto,
   MatchSummaryInningsDto,
   MatchTeamDto,
+  MatchScorecardDto,
+  ScorecardBatterDto,
+  ScorecardBowlerDto,
+  ScorecardInningsDto,
+  ScorecardWicketDto,
 } from "./matches.types";

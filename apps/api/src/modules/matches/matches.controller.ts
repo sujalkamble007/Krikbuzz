@@ -35,6 +35,11 @@ export class MatchesController {
     return this.matches.getBallsSince(id, since);
   }
 
+  @Get(":id/scorecard")
+  getScorecard(@Param("id") id: string) {
+    return this.matches.getScorecard(id);
+  }
+
   @Post(":id/simulate")
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)

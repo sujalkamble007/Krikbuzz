@@ -34,6 +34,10 @@ import type {
   AdvanceResult,
   BallEventPayload,
   MatchSummaryDto,
+  MatchScorecardDto,
+  ScorecardBatterDto,
+  ScorecardBowlerDto,
+  ScorecardInningsDto,
   PredictionEligibilityDto,
   RestartMatchResult,
 } from "./matches.types";
@@ -350,6 +354,7 @@ export class MatchesService {
 
       return {
         id: match.id,
+        series: match.id === "ashes-demo" ? "The Ashes" : undefined,
         homeTeam: {
           id: match.homeTeam.id,
           name: match.homeTeam.name,
@@ -456,6 +461,156 @@ export class MatchesService {
     );
 
     return { balls };
+  }
+
+  async getScorecard(matchId: string): Promise<MatchScorecardDto> {
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        homeTeam: { include: { players: true } },
+        awayTeam: { include: { players: true } },
+        rounds: {
+          orderBy: { roundNo: "desc" },
+          include: {
+            innings: {
+              orderBy: { inningsNo: "asc" },
+              include: {
+                overs: {
+                  orderBy: { overNo: "asc" },
+                  include: {
+                    balls: {
+                      orderBy: { seq: "asc" },
+                      include: {
+                        dismissedPlayer: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!match) throw new NotFoundException("Match not found");
+
+    const activeOrLatestRound =
+      match.rounds.find((round) => round.status === "active") ??
+      match.rounds[0];
+    if (!activeOrLatestRound) {
+      return { matchId, roundNo: null, innings: [] };
+    }
+
+    const players = new Map(
+      [...match.homeTeam.players, ...match.awayTeam.players].map((player) => [
+        player.id,
+        player.name,
+      ]),
+    );
+    const teamFor = (teamId: string) => {
+      const team =
+        teamId === match.homeTeamId ? match.homeTeam : match.awayTeam;
+      return { id: team.id, name: team.name, shortName: team.shortName };
+    };
+    const number = (value: unknown, fallback = 0): number =>
+      typeof value === "number" && Number.isFinite(value) ? value : fallback;
+    const record = (value: unknown): Record<string, unknown> | null =>
+      isRecord(value) ? value : null;
+    const stateStats = (stateJson: unknown, key: "batters" | "bowlers") => {
+      const state = record(stateJson);
+      const values = record(state?.[key]);
+      return values ? Object.entries(values) : [];
+    };
+
+    const innings = activeOrLatestRound.innings.map(
+      (row): ScorecardInningsDto => {
+        const state = record(row.stateJson);
+        const batterRows: ScorecardBatterDto[] = stateStats(
+          row.stateJson,
+          "batters",
+        ).map(([playerId, value]) => {
+          const stats = record(value) ?? {};
+          const balls = number(stats.balls);
+          const runs = number(stats.runs);
+          return {
+            playerId,
+            name: players.get(playerId) ?? "Unknown player",
+            runs,
+            balls,
+            fours: number(stats.fours),
+            sixes: number(stats.sixes),
+            strikeRate:
+              balls > 0 ? Number(((runs / balls) * 100).toFixed(1)) : 0,
+            dismissal:
+              typeof stats.dismissalKind === "string"
+                ? stats.dismissalKind.replace(/_/g, " ")
+                : "not out",
+            isOut: stats.isOut === true,
+          };
+        });
+        const bowlerRows: ScorecardBowlerDto[] = stateStats(
+          row.stateJson,
+          "bowlers",
+        ).map(([playerId, value]) => {
+          const stats = record(value) ?? {};
+          const legalBalls = number(stats.legalBalls);
+          const conceded = number(stats.runsConceded);
+          return {
+            playerId,
+            name: players.get(playerId) ?? "Unknown player",
+            overs: formatOvers(legalBalls),
+            runs: conceded,
+            wickets: number(stats.wickets),
+            economy:
+              legalBalls > 0
+                ? Number(((conceded / legalBalls) * 6).toFixed(2))
+                : 0,
+          };
+        });
+        const wickets = row.overs.flatMap((over) =>
+          over.balls
+            .filter((ball) => ball.isWicket)
+            .map((ball) => ({
+              wicket: 0,
+              score: ball.scoreRuns,
+              player: ball.dismissedPlayer?.name ?? "Unknown player",
+              over: `${over.overNo}.${ball.scoreLegalBalls % 6 || 6}`,
+            })),
+        );
+        wickets.forEach((wicket, index) => {
+          wicket.wicket = index + 1;
+        });
+        const partnership = record(state?.currentPartnership);
+        const partnershipBatters = Array.isArray(partnership?.batters)
+          ? partnership.batters.filter(
+              (id): id is string => typeof id === "string",
+            )
+          : [];
+        return {
+          inningsNo: row.inningsNo,
+          team: teamFor(row.battingTeamId),
+          runs: row.runs,
+          wickets: row.wickets,
+          overs: formatOvers(row.legalBalls),
+          runRate: computeCurrentRunRate(row.runs, row.legalBalls),
+          status: row.status,
+          batters: batterRows,
+          bowlers: bowlerRows,
+          fallOfWickets: wickets,
+          partnership:
+            partnership && partnershipBatters.length > 0
+              ? {
+                  runs: number(partnership.runs),
+                  balls: number(partnership.balls),
+                  batters: partnershipBatters.map(
+                    (id) => players.get(id) ?? "Unknown player",
+                  ),
+                }
+              : null,
+        };
+      },
+    );
+    return { matchId, roundNo: activeOrLatestRound.roundNo, innings };
   }
 
   async advanceDelivery(

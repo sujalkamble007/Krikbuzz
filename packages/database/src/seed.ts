@@ -15,10 +15,12 @@ interface SeedPlayer {
 }
 
 const DEMO_MATCH_ID = "demo";
+const ASHES_MATCH_ID = "ashes-demo";
 
 const DEMO_TEAMS: readonly SeedTeam[] = [
   { id: "ind", name: "India", shortName: "IND" },
   { id: "aus", name: "Australia", shortName: "AUS" },
+  { id: "eng", name: "England", shortName: "ENG" },
 ];
 
 // Deterministic UUIDs ensure repeat seed runs never duplicate players.
@@ -157,6 +159,73 @@ const DEMO_PLAYERS: readonly SeedPlayer[] = [
     name: "Josh Hazlewood",
     role: "bowler",
   },
+  // England XI for the Ashes fixture catalogue.
+  {
+    id: "30000000-0000-4000-8000-000000000001",
+    teamId: "eng",
+    name: "Ben Duckett",
+    role: "batter",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000002",
+    teamId: "eng",
+    name: "Zak Crawley",
+    role: "batter",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000003",
+    teamId: "eng",
+    name: "Joe Root",
+    role: "batter",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000004",
+    teamId: "eng",
+    name: "Harry Brook",
+    role: "batter",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000005",
+    teamId: "eng",
+    name: "Ben Stokes",
+    role: "all_rounder",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000006",
+    teamId: "eng",
+    name: "Jos Buttler",
+    role: "wicketkeeper",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000007",
+    teamId: "eng",
+    name: "Chris Woakes",
+    role: "all_rounder",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000008",
+    teamId: "eng",
+    name: "Jofra Archer",
+    role: "bowler",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000009",
+    teamId: "eng",
+    name: "Mark Wood",
+    role: "bowler",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000010",
+    teamId: "eng",
+    name: "Adil Rashid",
+    role: "bowler",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000011",
+    teamId: "eng",
+    name: "Gus Atkinson",
+    role: "bowler",
+  },
 ];
 
 /**
@@ -208,6 +277,23 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
       nextDueAt: null,
     },
     update: {},
+  });
+
+  // Keep the existing India v Australia demo history intact and expose an
+  // additive Ashes fixture for the new match catalogue and future simulator.
+  await prisma.match.upsert({
+    where: { id: ASHES_MATCH_ID },
+    create: {
+      id: ASHES_MATCH_ID,
+      homeTeamId: "eng",
+      awayTeamId: "aus",
+      lastSeq: 0n,
+      nextDueAt: null,
+    },
+    update: {
+      homeTeamId: "eng",
+      awayTeamId: "aus",
+    },
   });
 
   await runInTransaction(prisma, async (tx) => {

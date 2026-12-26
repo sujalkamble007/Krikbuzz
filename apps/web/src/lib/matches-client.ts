@@ -51,6 +51,7 @@ export interface PredictionEligibilityDto {
 
 export interface MatchSummaryDto {
   id: string;
+  series?: string;
   homeTeam: MatchTeamDto;
   awayTeam: MatchTeamDto;
   lastSeq: number;
@@ -176,6 +177,7 @@ function isMatchSummary(value: unknown): value is MatchSummaryDto {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    (value.series === undefined || typeof value.series === "string") &&
     isTeam(value.homeTeam) &&
     isTeam(value.awayTeam) &&
     typeof value.lastSeq === "number" &&

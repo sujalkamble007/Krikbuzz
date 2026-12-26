@@ -80,10 +80,22 @@ export function BallFeed({
                 const description = describeBall(ball);
                 const aiCommentary = commentaryBySeq?.[ball.seq];
                 const isNewest = ball.seq === newestSeq;
+                const milestoneLabel = ball.isWicket
+                  ? "Wicket"
+                  : ball.batRuns === 6
+                    ? "Six"
+                    : ball.batRuns === 4
+                      ? "Four"
+                      : null;
                 return (
                   <li
                     key={ball.seq}
-                    className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${isNewest ? "ball-row-enter" : ""}`}
+                    aria-label={
+                      milestoneLabel
+                        ? `${milestoneLabel} at ${formatOverBallLabel(ball)}`
+                        : undefined
+                    }
+                    className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${isNewest ? "ball-row-enter" : ""} ${milestoneLabel === "Wicket" ? "bg-rose-500/[0.06]" : milestoneLabel === "Six" ? "bg-amber-500/[0.06]" : milestoneLabel === "Four" ? "bg-sky-500/[0.05]" : ""}`}
                   >
                     <BallCircle
                       label={formatBallBadge(ball)}
