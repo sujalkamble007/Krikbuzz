@@ -18,50 +18,78 @@
 
 ---
 
-## Why This Exists
+## Why Twelfthman?
 
-Cricket apps need to stay accurate and fast when hundreds of fans watch the same delivery: zero lost or out-of-order balls, safe reconnect replay, server-authoritative predictions, and AI features that never block the scoreboard or invent stats. Twelfthman is a modular monolith built to demonstrate those guarantees cleanly in production.
+A missed ball can change a chase or close a prediction window. Twelfthman records every delivery in order so reconnecting fans can catch up, and the server decides when predictions close. Commentary runs separately so a slow AI provider cannot hold up scoring.
 
 ## Features
 
+Open the [demo match](https://www.twelfthman.tech/matches/demo) to follow a simulated England–Australia fixture. Watch the score change ball by ball, check the batting and bowling figures, then ask who took the last wicket. Sign in to predict the next over or join fan chat.
+
+<p>
+  <img src="docs/screenshots/live.png" alt="Twelfthman live match centre with the current score and ball-by-ball feed" width="49%" />
+  <img src="docs/screenshots/scorecard.png" alt="Twelfthman scorecard with individual batting figures" width="49%" />
+</p>
+
 - **Real-time ball-by-ball scoreboard** — Persistent, monotonically increasing delivery sequences over WebSockets with ordered REST replay on reconnect, a stall watchdog, and `Live` / `Catching up` / `Reconnecting` / `Offline` states.
 - **Full scorecard & Teams view** — Live batting/bowling figures, Fall of Wickets, and playing XIs (England vs Australia fourth Test demo fixture with bundled portraits).
-- **Grounded AI commentary & innings summaries** — Asynchronous commentary generation via Groq / Gemini / OpenRouter with deterministic factual fallback, validation against recorded ball data, and automatic three-highlight innings summaries.
+- **Grounded AI commentary & innings summaries** — Asynchronous commentary generation via Groq, Gemini or OpenRouter with deterministic factual fallback, validation against recorded ball data, and automatic three-highlight innings summaries.
 - **Ask the Match** — Answers match questions strictly from persisted match data (allow-listed intents + validation). Falls back gracefully to conversational DB-grounded answers with a `DB-grounded` badge when AI providers are rate-limited. Supports Voice Ask where available.
 - **Over predictions & leaderboard** — Server-authoritative prediction windows, locking on the opening delivery (including wides/no-balls), duplicate protection, and idempotent scoring.
-- **Moderated fan chat** — AI moderation before persistence/broadcast, safe draft preservation on failures, and shared Redis sliding-window rate limiting.
+- **Moderated fan chat** — Groq moderation or local rules when unconfigured, applied before saving or broadcasting messages, safe draft preservation on failures, and shared Redis sliding-window rate limiting.
 - **Offline PWA & Web Push** — Installable shell, IndexedDB scorecard snapshots for offline viewing, and authenticated opt-in wicket push alerts (VAPID).
 - **Hinglish broadcast tone & FX** — Natural Hinglish UI copy and broadcast taglines, light/dark themes, reduced-motion support, and user-gesture-gated Web Audio cricket sounds with a mute toggle.
 
 ## Quick Start
 
-### Prerequisites
+Use Node.js 22.18+ on the 22.x line or Node.js 24, pnpm 10.20.0, and Docker Compose v2. The full test command also needs Python 3. The simulator runs without external provider keys.
 
-- **Node.js** `>=22` (see [`.nvmrc`](.nvmrc))
-- **pnpm** `10.20.0` (`corepack enable`)
-- **Docker** (for local PostgreSQL 17 and Redis 7)
-
-### Steps
+### 1. Install the workspace
 
 ```bash
 git clone https://github.com/sujalkamble007/Krikbuzz.git
 cd Krikbuzz
+corepack enable
 pnpm install --frozen-lockfile
-cp .env.example .env
-docker compose up -d
-pnpm --filter @krikbuzz/database db:generate
+```
+
+### 2. Create a local environment
+
+Run once from the repository root. This creates a private `.env` with a fresh JWT signing secret and refuses to overwrite an existing file. Keep local credentials out of Git.
+
+```bash
+node -e 'const fs = require("node:fs")
+const secret = require("node:crypto").randomBytes(32).toString("hex")
+const template = fs.readFileSync(".env.example", "utf8")
+fs.writeFileSync(".env", template.replace(/^JWT_SECRET=.*$/m, "JWT_SECRET=" + secret), { flag: "wx", mode: 0o600 })'
+```
+
+### 3. Export the service URLs
+
+Repeat these exports in each new terminal before running Prisma or tests. Use dedicated local services. Integration tests write data. The Compose defaults bind PostgreSQL to port `15432` and Redis to `16379` on loopback.
+
+```bash
+export DATABASE_URL="$(node -p 'require("node:util").parseEnv(require("node:fs").readFileSync(".env", "utf8")).DATABASE_URL')"
+export REDIS_URL="$(node -p 'require("node:util").parseEnv(require("node:fs").readFileSync(".env", "utf8")).REDIS_URL')"
+```
+
+### 4. Prepare the database and start both apps
+
+The database build generates the Prisma client. Build both shared packages before starting the NestJS watcher.
+
+```bash
+docker compose up -d --wait
+pnpm --filter @krikbuzz/database --filter @krikbuzz/cricket-engine build
 pnpm --filter @krikbuzz/database db:migrate
 pnpm --filter @krikbuzz/database db:seed
 pnpm dev
 ```
 
-- Web app: `http://localhost:3000`
-- API: `http://localhost:3001/api`
-- Health check: `http://localhost:3001/api/health`
+Open [the local demo](http://127.0.0.1:3000/matches/demo). The [health endpoint](http://127.0.0.1:3001/api/health) should return `{"status":"ok"}`. Check [readiness](http://127.0.0.1:3001/api/ready) if the match does not load. Stop the watchers with Ctrl+C and run `docker compose stop` to stop the services while retaining data.
 
 ## Self-Hosting & Deployment
 
-The production reference deployment runs:
+See the [deployment guide](docs/deployment/DEPLOYMENT.md) and [Fly gateway guide](docs/deployment/FLY_GATEWAY.md) for the reference configuration.
 
 - **Frontend (`apps/web`):** Vercel (set `BACKEND_ORIGIN` at build time to your API HTTPS origin)
 - **Backend (`apps/api`):** Fly.io using [`Dockerfile.api`](Dockerfile.api) and [`fly.toml`](fly.toml) (optional multi-process Caddy gateway in `infrastructure/gateway/`)
@@ -70,16 +98,16 @@ The production reference deployment runs:
 
 ## Environment Variables
 
-Copy [`.env.example`](.env.example) to `.env`. Never commit real credentials.
+Use [`.env.example`](.env.example) as a development template. Generate separate credentials for each deployment and keep provider keys on the API server.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `PORT` | Yes (default `3001`) | API listen port |
+| `PORT` | No (default `3001`) | API listen port |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `REDIS_URL` | Yes | Primary Redis connection string |
 | `REDIS_FALLBACK_URL` | No | Backup Redis URL when primary hits quota/errors |
 | `CORS_ORIGINS` | Yes | Comma-separated allowed frontend origins |
-| `BACKEND_ORIGIN` | Yes (web build) | API origin proxied by Next.js |
+| `BACKEND_ORIGIN` | For hosted builds | API origin for Next.js rewrites and direct production WebSockets |
 | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL for metadata/sitemap |
 | `JWT_SECRET` | Yes | Random 32+ character signing secret |
 | `JWT_EXPIRES_IN` | No (default `1h`) | JWT token TTL |
@@ -101,10 +129,10 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit real credentials.
 | `pnpm build` | Build all workspace packages |
 | `pnpm lint` | Run ESLint across workspaces |
 | `pnpm typecheck` | Run TypeScript type checks across workspaces |
-| `pnpm test` | Run workspace test suites |
+| `pnpm test` | Run engine, web, database and API tests, then verify the documentation with Python 3 |
 | `pnpm format` / `pnpm format:check` | Format or verify Prettier formatting |
 | `pnpm --filter @krikbuzz/cricket-engine test` | Run pure cricket-rules unit tests |
-| `node --test apps/web/test/*.test.mjs` | Run frontend unit tests |
+| `pnpm --filter @krikbuzz/web test` | Run frontend unit tests |
 | `pnpm --filter @krikbuzz/database db:migrate` | Apply Prisma migrations |
 | `pnpm --filter @krikbuzz/database db:seed` | Seed the demo match and squads |
 
@@ -118,7 +146,7 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit real credentials.
 
 ## Troubleshooting
 
-- **Port `3000` already in use (`EADDRINUSE`):** Stop the existing process (`lsof -ti :3000`) before running `pnpm dev`.
+- **Port `3000` already in use (`EADDRINUSE`):** Identify the listener with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. Stop it if safe before running `pnpm dev`.
 - **Turbopack loopback error in restricted sandboxes:** Build with `pnpm --filter @krikbuzz/web exec next build --webpack`.
 - **Redis quota exhausted:** Configure `REDIS_FALLBACK_URL` in `.env` / hosting secrets so the API fails over cleanly.
 - **Database connection or missing Prisma client:** Ensure Docker services are running (`docker compose up -d`), then run `pnpm --filter @krikbuzz/database db:generate && pnpm --filter @krikbuzz/database db:migrate`.
@@ -128,6 +156,6 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit real credentials.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). Architecture and design references live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [DESIGN.md](DESIGN.md).
 
-## License
+## Licence
 
-No open-source license has been selected yet; all rights are reserved by the author until a `LICENSE` file is added. Third-party asset and provider notices are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The project code is licensed under the [MIT License](LICENSE). Third-party asset and provider notices are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

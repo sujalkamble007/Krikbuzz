@@ -6,13 +6,13 @@ Prediction requests may also include an integer `roundNo`. When supplied, it mus
 
 `GET /api/push/public-key` returns `{ "publicKey": "..." }` when VAPID is configured, or 503 otherwise. Signed-in fans can register their device with `POST /api/push/subscriptions` and `{ "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }`. The response is `{ "subscribed": true }`. `DELETE /api/push/subscriptions` accepts `{ "endpoint": "https://..." }` and returns `{ "subscribed": false }`. Subscriptions are owned by a fan account and target wickets in the demo match.
 
-This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../archive/IMPLEMENTATION_PLAN.md). **Status:** Live implemented contract (Phases 0–15). Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
+This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../archive/IMPLEMENTATION_PLAN.md). The route matrix describes the repository as of 27 December 2026. Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
 
 ## Public origin
 
 Use one submitted origin for HTTPS and WSS. A client must be able to access `/api` and upgrade `/ws` on the same host. The always-live match identifier is `demo`. Replace `:id` with the match identifier and `<seq>` with the last processed sequence. A separate backend URL alone cannot satisfy this check.
 
-**Current live deployment origins (Phase 15):**
+**Origins recorded in Phase 15:**
 - Frontend origins (Vercel): `https://www.twelfthman.tech/`, `https://twelfthman.tech/`, `https://krikbuzz-omega.vercel.app`
 - Backend API & WSS host (Fly.io): `https://krikbuzz-live-api-sujal.fly.dev` (`wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>`)
 
@@ -20,26 +20,27 @@ Because Vercel rewrites cannot upgrade native WebSockets, the frontend connects 
 
 ## Route and access matrix
 
-The paths and listed required fields come from the assignment. The read-access choices, proposed success statuses and unspecified result formats are implementation conventions. Verify them against the actual contract checks before implementing the corresponding phase.
+The first table covers the original assignment. The second lists extensions implemented in the API controllers.
 
 | Phase | Operation | Request | Successful response | Access |
 |---|---|---|---|---|
 | 1 | `GET /api/health` | None | 200, exact health object below | Public |
-| 3 | `POST /api/auth/signup` | `email`, `password`, `name` | Proposed 201, `{token,user}` | Public, signup assigns fan |
-| 3 | `POST /api/auth/login` | `email`, `password` | Proposed 200, `{token,user}` | Public |
-| 5 | `GET /api/matches` | None | Proposed 200, match collection | Public read proposed |
-| 5 | `GET /api/matches/:id/balls?since=<seq>` | Path ID, integer cursor | 200, `{balls:[...]}` | Public read proposed |
-| 5 | `POST /api/matches/:id/simulate` | Path ID | Proposed 200, committed simulation result | Admin only, required |
-| 6 | `/ws?matchId=<id>&since=<seq>` | Match ID, integer cursor | 101 upgrade, JSON ball messages | Public read proposed |
-| 8 | `POST /api/matches/:id/predictions` | `innings`, `over`, `bucket` | Proposed 201, saved prediction | Authenticated fan |
-| 8 | `GET /api/matches/:id/leaderboard` | Path ID | Proposed 200, round leaderboard | Public read proposed |
-| 9 | `POST /api/matches/:id/chat` | `text` | Proposed 201, approved saved message | Authenticated fan |
-| 11 | `POST /api/matches/:id/ask` | `question` | 200, `{answer:string}` | Authenticated user proposed |
+| 3 | `POST /api/auth/signup` | `email`, `password`, `name` | 201, `{token,user}` | Public, signup assigns fan |
+| 3 | `POST /api/auth/login` | `email`, `password` | 200, `{token,user}` | Public |
+| 5 | `GET /api/matches` | None | 200, match collection | Public read |
+| 5 | `GET /api/matches/:id/balls?since=<seq>` | Path ID, integer cursor | 200, `{balls:[...]}` | Public read |
+| 5 | `POST /api/matches/:id/simulate` | Path ID | 200, committed simulation result | Admin only, required |
+| 6 | `/ws?matchId=<id>&since=<seq>` | Match ID, integer cursor | 101 upgrade, JSON ball messages | Public read |
+| 8 | `POST /api/matches/:id/predictions` | `innings`, `over`, `bucket` | 201, `{prediction}` | Authenticated user |
+| 8 | `GET /api/matches/:id/leaderboard` | Path ID | 200, round leaderboard | Public read |
+| 9 | `POST /api/matches/:id/chat` | `text` | 201, `{message}` | Authenticated user |
+| 11 | `POST /api/matches/:id/ask` | `question` | 200, `{answer:string, source?:string}` | Public, IP rate limit |
 
-### Additional implemented routes (Phases 1–15)
+### Additional implemented routes
 
 | Phase | Operation | Request | Successful response | Access |
 |---|---|---|---|---|
+| Infra | `GET /api/ready` | None | 200, `{status:"ok"}` if dependencies pass, otherwise 503 | Public |
 | 1/13 | `GET /api/metrics` | None | 200, safe JSON snapshot (`uptimeSec`, `memoryRssBytes`, `eventLoopLagMs`, `realtime: { totalClients, rooms, pubsubReady }`), `Cache-Control: no-store` | Public |
 | 3 | `GET /api/auth/me` | Bearer token | 200, authenticated current user | Authenticated user |
 | 3 | `POST /api/auth/admin/provision` | Admin payload + `x-admin-provision-secret` header | 200, new admin user; 409 for an existing email | Shared secret header |
@@ -47,8 +48,14 @@ The paths and listed required fields come from the assignment. The read-access c
 | 9 | `GET /api/matches/:id/chat` | Optional `?limit=` query | 200, approved chat history | Public read |
 | 10 | `GET /api/matches/:id/commentary` | Path ID | 200, persisted ball commentary history | Public read |
 | 14/G2 | `GET /api/matches/:id/summaries` | Path ID | 200, `{ matchId, summaries }` (3 grounded highlights per completed innings; `404` unknown match) | Public read |
+| 19 | `POST /api/matches/:id/restart` | Expected `roundNo`, demo only | 200, `{matchId, roundNo, lastSeq}` | Admin only |
+| 19 | `GET /api/push/public-key` | None | 200, `{publicKey}` | Public |
+| 19 | `POST /api/push/subscriptions` | `endpoint`, `keys` | 201, `{subscribed:true}` | Authenticated fan |
+| 19 | `DELETE /api/push/subscriptions` | `endpoint` | 200, `{subscribed:false}` | Authenticated fan |
+| Match | `GET /api/matches/:id/scorecard` | Path ID | 200, `{matchId, roundNo, innings, squads?}` | Public read |
+| Feed | `GET /api/feed/matches` | Optional `status` and `country` | 200, `{featured, matches, countries, meta}` | Public read |
 
-An authenticated write derives the user ID and role from a verified bearer token (`Authorization: Bearer <token>`). Never trust a caller-supplied user ID, score, points, role or round that bypasses service rules. The assignment explicitly requires the fan and admin roles, server-side authorization and admin-only simulation. Access conventions for public reads, Ask the Match and admin participation in fan features should be settled in the relevant phase. Public read access lets the 50-client evaluator connect without an extra login or custom socket command. Public sockets cannot submit mutations. See the [WebSocket protocol](WEBSOCKET_PROTOCOL.md).
+An authenticated write derives the user ID and role from a verified bearer token (`Authorization: Bearer <token>`). Never trust a caller-supplied user ID, score, points, role or round that bypasses service rules. The assignment explicitly requires the fan and admin roles, server-side authorization and admin-only simulation. Public read access lets the 50-client evaluator connect without an extra login or custom socket command. Public sockets cannot submit mutations. See the [WebSocket protocol](WEBSOCKET_PROTOCOL.md).
 
 ## Validation and errors
 
@@ -83,7 +90,7 @@ Return exactly this JSON object, without a wrapper, version, timestamp or depend
 }
 ```
 
-The separately authorized Phase 1 work was paused before verification. Its provisional `GET /api/ready` endpoint checks dependencies while the liveness contract stays independent. Readiness and the `{ "type": "ready" }` message from the minimal `/ws` routing probe are infrastructure extensions only. They are not part of the assignment's ten HTTP operations or a substitute for actual ball replay. See the [probe and production distinction](WEBSOCKET_PROTOCOL.md).
+Readiness checks dependencies independently of liveness. See the [WebSocket protocol](WEBSOCKET_PROTOCOL.md) for replay behavior.
 
 ## Phase 3 · Authentication
 
@@ -139,10 +146,16 @@ The assignment specifies the login body below. Both signup and login return an o
 
 ```http
 GET /api/matches
+GET /api/matches/:id/scorecard
+GET /api/feed/matches
 GET /api/matches/:id/balls?since=<seq>
 POST /api/matches/:id/simulate
 POST /api/matches/:id/restart
 ```
+
+The scorecard uses the active round, falling back to the latest round. Each innings includes team totals, batters, bowlers, fall of wickets and a nullable partnership. The optional `squads` object contains home and away rosters. A match with no rounds returns `roundNo: null` and `innings: []`. An unknown match returns 404.
+
+The feed accepts one `status` (`live` by default, `upcoming` or `recent`) and one optional `country` substring matched case-insensitively against match and team names. Invalid statuses and repeated filters return 400. The country filter applies only to `matches`. The featured demo can be null. Check `meta.source`, `meta.stale` and `meta.fetchedAt` before displaying freshness. Without a configured provider, the external lists are empty and source is `unconfigured`. A provider failure can return stale cached results or empty lists with `stale: true`. Responses carry `Cache-Control: public, max-age=30`.
 
 Read missed deliveries after the cursor in increasing sequence order. The cursor belongs to the match and survives a new round. Only an admin can trigger manual simulation. Preserve the same write safeguards as the scheduled path.
 
@@ -255,6 +268,8 @@ One validated line belongs to one persisted delivery. Correlate delayed replacem
 POST /api/matches/:id/ask
 ```
 
+Ask accepts requests without a bearer token. Each API process allows 20 requests per IP in a rolling 60-second window. Excess requests receive 429.
+
 Question example
 
 ```json
@@ -271,7 +286,7 @@ For the unsupported question “What is the weather at the stadium?” the suppl
 }
 ```
 
-The assignment requires every supported answer and refusal to use an object with an `answer` string. The refusal above is our planned wording. Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md).
+The assignment requires every supported answer and refusal to use an object with an `answer` string. The example preserves the original plan’s wording. Clients should allow different refusal text. Supported answers include `source` (`ai` or `db_grounded`), while refusals omit it. Supported answers must come from verified facts for the relevant match and round. See [allowed intents](../REQUIREMENTS.md).
 
 **Anti-hallucination guardrails:** `POST /api/matches/:id/ask` classifies questions into 12 allow-listed intents only, executes zero AI-generated SQL, reads from a single DB snapshot per request, and returns grounded refusals for unsupported or out-of-scope questions.
 

@@ -4,7 +4,7 @@
 
 If you discover a security vulnerability in Twelfthman (Krikbuzz Live), please **do not** open a public GitHub issue.
 
-Report it privately by emailing:
+On the [Security page](https://github.com/sujalkamble007/Krikbuzz/security), use **Report a vulnerability** if available. Otherwise contact the maintainer privately using the address below. Do not include credentials or personal data.
 
 - **Email:** kamblesujal000@gmail.com
 

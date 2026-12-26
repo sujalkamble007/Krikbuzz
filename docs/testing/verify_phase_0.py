@@ -7,7 +7,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE_SHA256 = "019b1b38162d677434c12c99a0be4a0c20375cf9162a2607aa29e5131248a94d"
+SOURCE_VERSIONS = {
+    "019b1b38162d677434c12c99a0be4a0c20375cf9162a2607aa29e5131248a94d": "unchanged input",
+    # Commit 92f3f8b replaced five personal paths with <repo-root>.
+    "285ffdc1cb672557f35593d080847733dc6b3a67e1b6576acb5ffc710d21b278": "path-redacted input",
+}
 
 
 def check(condition, message):
@@ -50,7 +54,21 @@ def main():
     check(len(diagrams) >= 12, "incomplete diagram inventory")
     examples = [json.loads(block) for block in blocks(api, "json")]
     check(len(examples) >= 9 and examples[0] == {"status": "ok"}, "health or examples")
-    operations = re.findall(r"^(?:GET|POST) /api/\S+", api, re.M)
+    matrix = api.split("## Route and access matrix")[1].split("## Validation and errors")[0]
+    operations = re.findall(r"^\| [^|]+ \| `((?:GET|POST|DELETE) /api/[^`]+)`", matrix, re.M)
+    check(len(operations) == len(set(operations)), "duplicate HTTP route in matrix")
+    for route in ("GET /api/metrics", "GET /api/auth/me", "GET /api/auth/admin/ping",
+                  "POST /api/auth/admin/provision", "GET /api/matches/:id/chat",
+                  "GET /api/matches/:id/commentary", "GET /api/matches/:id/summaries",
+                  "GET /api/matches/:id/scorecard", "GET /api/feed/matches",
+                  "POST /api/matches/:id/restart", "GET /api/ready",
+                  "GET /api/push/public-key", "POST /api/push/subscriptions",
+                  "DELETE /api/push/subscriptions"):
+        check(route in operations, f"extension route missing: {route}")
+    check(any("`POST /api/matches/:id/ask`" in line and "| Public" in line
+              for line in matrix.splitlines()), "Ask must document public access")
+    for operation in re.findall(r"^(?:GET|POST|DELETE) /api/\S+", api, re.M):
+        check(operation in operations, f"HTTP example absent from matrix: {operation}")
     check(len(set(operations)) >= 10 and "/ws?matchId=demo&since=<seq>" in api, "API routes")
     assignment = pages["docs/ASSIGNMENT.md"]
     for operation in re.findall(r"`((?:GET|POST) /api/[^`]+)`", assignment):
@@ -70,7 +88,8 @@ def main():
 
     if len(sys.argv) == 2:
         data = Path(sys.argv[1]).read_bytes()
-        check(hashlib.sha256(data).hexdigest() == SOURCE_SHA256, "original plan changed")
+        version = SOURCE_VERSIONS.get(hashlib.sha256(data).hexdigest())
+        check(version, "original plan changed")
         source = data.decode("utf-8")
         for heading in re.findall(r"^## Phase \d+ .+$", source, re.M):
             check(heading in plan, f"missing {heading}")
@@ -95,7 +114,7 @@ def main():
         for table in tables:
             check(f"| `{table}` |" in database, f"missing {table}")
             check(table.upper() in blocks(database, "mermaid")[0], f"{table} absent from ERD")
-        print(f"Source verified: unchanged input, contracts, {len(tables)} tables, 5 constraints")
+        print(f"Source verified: {version}, contracts, {len(tables)} tables, 5 constraints")
     print(f"PASS: {len(pages)} documents, 16 phases, {len(diagrams)} diagrams, "
           f"{len(operations)} HTTP operations, WebSocket URL, {len(examples)} JSON examples")
 

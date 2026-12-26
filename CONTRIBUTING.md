@@ -2,42 +2,11 @@
 
 Thanks for your interest in contributing. This guide covers how to set up the repository, run checks, and submit pull requests.
 
-## Prerequisites
+## Local setup
 
-- **Node.js** `>=22` (see [`.nvmrc`](.nvmrc))
-- **pnpm** `10.20.0` (enabled via `corepack enable`)
-- **Docker** (optional, for local PostgreSQL 17 and Redis 7)
-- **Python 3** (optional, for `docs/testing/verify_phase_0.py`)
+Follow the [quick start](README.md#quick-start) with Node.js 22.18+ (22.x) or 24, pnpm 10.20.0 and Docker Compose v2. Install Python 3 for the documentation check. If contributing from a fork, clone your fork in step 1.
 
-## Local Setup
-
-1. Fork and clone the repository:
-   ```bash
-   git clone https://github.com/sujalkamble007/Krikbuzz.git
-   cd Krikbuzz
-   ```
-2. Install dependencies:
-   ```bash
-   pnpm install --frozen-lockfile
-   ```
-3. Copy the environment template:
-   ```bash
-   cp .env.example .env
-   ```
-4. Start PostgreSQL and Redis:
-   ```bash
-   docker compose up -d
-   ```
-5. Generate the Prisma client, apply migrations, and seed the demo match:
-   ```bash
-   pnpm --filter @krikbuzz/database db:generate
-   pnpm --filter @krikbuzz/database db:migrate
-   pnpm --filter @krikbuzz/database db:seed
-   ```
-6. Start the API and web app:
-   ```bash
-   pnpm dev
-   ```
+Generate a unique `JWT_SECRET` for your checkout. In every new shell [export `DATABASE_URL` and `REDIS_URL`](README.md#3-export-the-service-urls) before Prisma or integration tests. Keep both pointed at disposable local services. Stop the dev server before running the full suite or building Next.js.
 
 ## Branch & Commit Style
 
@@ -52,27 +21,31 @@ Thanks for your interest in contributing. This guide covers how to set up the re
 
 ## Running Checks
 
-Before opening a pull request, run:
+From the repository root with PostgreSQL and Redis running, run the full checks before opening a pull request.
 
 ```bash
 pnpm format:check
 pnpm lint
 pnpm typecheck
-pnpm --filter @krikbuzz/cricket-engine test
-node --test apps/web/test/*.test.mjs
+pnpm test
 pnpm build
 ```
 
-When local PostgreSQL and Redis are running, also run the API and database integration suites:
+`pnpm test` runs all four workspaces, including the web tests, then checks documentation links and contract examples. During development, select the checks that cover your change.
 
 ```bash
-pnpm --filter @krikbuzz/api test
-pnpm --filter @krikbuzz/database test
+pnpm --filter @krikbuzz/cricket-engine test
+pnpm --filter @krikbuzz/web test
+pnpm --filter @krikbuzz/api test        # PostgreSQL and Redis
+pnpm --filter @krikbuzz/database test   # PostgreSQL
+python3 docs/testing/verify_phase_0.py
 ```
+
+For changes to delivery handling, cover duplicate events, missing sequences and reconnects. Check the [HTTP contract](docs/api/API_CONTRACT.md) and [WebSocket protocol](docs/api/WEBSOCKET_PROTOCOL.md) against the implementation. For UI work, follow the [design review checklist](DESIGN.md#review-checklist).
 
 ## Pull Request Guidelines
 
-- Keep pull requests focused and small; avoid mixing refactors with feature changes.
+- Keep pull requests focused and small. Avoid mixing refactors with feature changes.
 - Preserve existing API and WebSocket wire contracts (especially `demo` match continuity and monotonic delivery sequences).
 - Add or update tests for every behavior change. Do not weaken assertions to make checks pass.
 - Never commit `.env` files, API keys, tokens, or personal absolute paths.

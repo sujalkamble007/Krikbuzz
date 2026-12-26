@@ -14,3 +14,5 @@ coverage/
 .github/modernize/
 apps/web/next-env.d.ts
 reviewer-admin.local.md
+/acceptance-receipts.json
+/apps/api/acceptance-receipts.json

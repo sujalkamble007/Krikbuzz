@@ -57,6 +57,13 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Scan checked-out files for secrets (redacted)
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" \
+            zricethezav/gitleaks:v8.24.3 dir /src --redact=100 --no-banner
 
       - name: Setup pnpm
         # Reads packageManager (pnpm@10.20.0) from package.json

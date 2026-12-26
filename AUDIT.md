@@ -1,5 +1,7 @@
 # Twelfthman (Krikbuzz Live) — Product & Engineering Audit
 
+> Historical audit from 27 December 2026. Test totals, line references and finding statuses describe the product polish branch. Check the current revision separately before release.
+
 **Branch:** `audit/full-product-polish` (base `9992826`)  
 **Date:** 2026-12-27  
 **Baseline:** `pnpm format:check` PASS, `pnpm lint` PASS (4/4), `pnpm typecheck` PASS (6/6), `@krikbuzz/cricket-engine` 128/128 PASS, `@krikbuzz/web` 30/30 PASS, `verify_phase_0.py` PASS. Playwright verification (`playwright-core` using system Google Chrome, stored in scratch outside repo) **PASS**: 11/11 automated checks, 0 console/page errors, 0 horizontal overflow at 1440/390/360px, desktop & mobile screenshots inspected. (Caught and fixed a real regression: `.app-screen:has(.app-bottom-nav)` → `.app-screen:has(+ .app-bottom-nav)` and `.app-bottom-nav__item { position: relative; }`.)

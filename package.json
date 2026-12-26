@@ -2,6 +2,7 @@
   "name": "krikbuzz",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Twelfthman (Krikbuzz Live) — real-time cricket match centre with AI commentary, grounded Q&A, predictions, and moderated fan chat.",
   "author": "Sujal Kamble",
   "homepage": "https://www.twelfthman.tech",
