@@ -2,11 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import {
-  playCricketSound,
-  toggleSoundEnabled,
-  useSoundEnabled,
-} from "../lib/cricket-fx";
+import { toggleSoundEnabled, useSoundEnabled } from "../lib/cricket-fx";
 import { useAuth } from "./auth-provider";
 import { useTheme } from "./theme-provider";
 
@@ -98,11 +94,7 @@ export function AuthNav() {
   const soundEnabled = useSoundEnabled();
 
   function handleToggleSound() {
-    const willEnable = !soundEnabled;
     toggleSoundEnabled();
-    if (willEnable) {
-      playCricketSound("click");
-    }
   }
 
   return (

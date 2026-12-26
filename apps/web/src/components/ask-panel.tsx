@@ -164,8 +164,19 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
 
   useEffect(() => {
     if (!active) {
-      recognitionRef.current?.abort();
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
+        recognitionRef.current = null;
+      }
       if (canSpeak) window.speechSynthesis.cancel();
+      const resetTimer = window.setTimeout(() => {
+        setListening(false);
+        setSpeakingId(null);
+      }, 0);
+      return () => window.clearTimeout(resetTimer);
     }
   }, [active, canSpeak]);
 

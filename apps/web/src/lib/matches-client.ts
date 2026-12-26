@@ -90,7 +90,12 @@ export function requestTimeoutSignal(milliseconds: number): AbortSignal {
   ).timeout;
   if (timeout) return timeout(milliseconds);
   const controller = new AbortController();
-  globalThis.setTimeout(() => controller.abort(), milliseconds);
+  const timer = globalThis.setTimeout(() => controller.abort(), milliseconds);
+  controller.signal.addEventListener(
+    "abort",
+    () => globalThis.clearTimeout(timer),
+    { once: true },
+  );
   return controller.signal;
 }
 

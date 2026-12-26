@@ -9,6 +9,41 @@ const soundListeners = new Set<() => void>();
 
 let audioContext: AudioContext | null = null;
 let cachedNoiseBuffer: AudioBuffer | null = null;
+let hasUserGesture = false;
+let masterGainNode: GainNode | null = null;
+const lastPlayedByKind = new Map<CricketSoundKind, number>();
+const SOUND_COOLDOWN_MS: Record<CricketSoundKind, number> = {
+  shot: 90,
+  boundary: 220,
+  six: 260,
+  wicket: 260,
+  click: 60,
+};
+
+function installGestureUnlock(): void {
+  if (typeof window === "undefined" || hasUserGesture) {
+    return;
+  }
+  const unlock = () => {
+    hasUserGesture = true;
+    window.removeEventListener("pointerdown", unlock, true);
+    window.removeEventListener("keydown", unlock, true);
+    window.removeEventListener("touchstart", unlock, true);
+    if (audioContext && audioContext.state === "suspended") {
+      void audioContext.resume().catch(() => {
+        // Ignore autoplay resume rejection.
+      });
+    }
+  };
+  window.addEventListener("pointerdown", unlock, {
+    capture: true,
+    once: true,
+  });
+  window.addEventListener("keydown", unlock, { capture: true, once: true });
+  window.addEventListener("touchstart", unlock, { capture: true, once: true });
+}
+
+installGestureUnlock();
 
 function readStoredSoundEnabled(): boolean {
   if (typeof window === "undefined") {
@@ -72,6 +107,7 @@ export function toggleSoundEnabled(): boolean {
   }
   emitSoundPreferenceChange();
   if (next) {
+    hasUserGesture = true;
     playCricketSound("click");
   }
   return next;
@@ -79,8 +115,8 @@ export function toggleSoundEnabled(): boolean {
 
 type AudioContextCtor = new () => AudioContext;
 
-function getAudioContext(): AudioContext | null {
-  if (typeof window === "undefined") {
+function getAudioContext(): { ctx: AudioContext; out: AudioNode } | null {
+  if (typeof window === "undefined" || !hasUserGesture) {
     return null;
   }
   try {
@@ -94,6 +130,9 @@ function getAudioContext(): AudioContext | null {
         return null;
       }
       audioContext = new Ctor();
+      masterGainNode = audioContext.createGain();
+      masterGainNode.gain.setValueAtTime(0.8, audioContext.currentTime);
+      masterGainNode.connect(audioContext.destination);
     }
     const ctx = audioContext;
     if (ctx.state === "suspended") {
@@ -101,7 +140,7 @@ function getAudioContext(): AudioContext | null {
         // Ignore autoplay resume rejection.
       });
     }
-    return ctx;
+    return { ctx, out: masterGainNode ?? ctx.destination };
   } catch {
     return null;
   }
@@ -124,6 +163,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
 
 function playBatCrack(
   ctx: AudioContext,
+  out: AudioNode,
   startTime: number,
   gainScale: number,
   bodyFrequency: number,
@@ -144,7 +184,7 @@ function playBatCrack(
 
   noiseSource.connect(bandpass);
   bandpass.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noiseGain.connect(out);
   noiseSource.start(startTime);
   noiseSource.stop(startTime + 0.08);
 
@@ -163,13 +203,14 @@ function playBatCrack(
   oscGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.095);
 
   osc.connect(oscGain);
-  oscGain.connect(ctx.destination);
+  oscGain.connect(out);
   osc.start(startTime);
   osc.stop(startTime + 0.11);
 }
 
 function playWoodTap(
   ctx: AudioContext,
+  out: AudioNode,
   startTime: number,
   frequency: number,
   duration: number,
@@ -195,13 +236,14 @@ function playWoodTap(
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(out);
   osc.start(startTime);
   osc.stop(startTime + duration + 0.02);
 }
 
 function playStadiumSwell(
   ctx: AudioContext,
+  out: AudioNode,
   startTime: number,
   frequencies: readonly number[],
   duration: number,
@@ -221,7 +263,7 @@ function playStadiumSwell(
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(out);
     osc.start(startTime);
     osc.stop(startTime + duration + 0.03);
   }
@@ -247,7 +289,7 @@ function playStadiumSwell(
 
   crowd.connect(crowdFilter);
   crowdFilter.connect(crowdGain);
-  crowdGain.connect(ctx.destination);
+  crowdGain.connect(out);
   crowd.start(startTime);
   crowd.stop(startTime + duration + 0.03);
 }
@@ -257,23 +299,32 @@ export function playCricketSound(kind: CricketSoundKind): void {
     return;
   }
 
+  const nowMs = Date.now();
+  const prevMs = lastPlayedByKind.get(kind) ?? 0;
+  if (nowMs - prevMs < SOUND_COOLDOWN_MS[kind]) {
+    return;
+  }
+
   try {
-    const ctx = getAudioContext();
-    if (!ctx) {
+    const audio = getAudioContext();
+    if (!audio) {
       return;
     }
+    lastPlayedByKind.set(kind, nowMs);
+    const { ctx, out } = audio;
 
     const now = ctx.currentTime;
 
     switch (kind) {
       case "shot": {
-        playBatCrack(ctx, now, 0.85, 420);
+        playBatCrack(ctx, out, now, 0.85, 420);
         break;
       }
       case "boundary": {
-        playBatCrack(ctx, now, 1.0, 440);
+        playBatCrack(ctx, out, now, 1.0, 440);
         playStadiumSwell(
           ctx,
+          out,
           now + 0.04,
           [392.0, 493.88, 587.33],
           0.62,
@@ -283,9 +334,10 @@ export function playCricketSound(kind: CricketSoundKind): void {
         break;
       }
       case "six": {
-        playBatCrack(ctx, now, 1.2, 470);
+        playBatCrack(ctx, out, now, 1.2, 470);
         playStadiumSwell(
           ctx,
+          out,
           now + 0.045,
           [392.0, 493.88, 587.33, 783.99],
           0.95,
@@ -296,14 +348,14 @@ export function playCricketSound(kind: CricketSoundKind): void {
       }
       case "wicket": {
         // Three staggered woody clicks dropping in pitch like flying stumps and bails.
-        playWoodTap(ctx, now, 1080, 0.075, 0.34);
-        playWoodTap(ctx, now + 0.062, 780, 0.085, 0.28);
-        playWoodTap(ctx, now + 0.135, 520, 0.11, 0.24);
-        playWoodTap(ctx, now + 0.02, 220, 0.12, 0.22);
+        playWoodTap(ctx, out, now, 1080, 0.075, 0.34);
+        playWoodTap(ctx, out, now + 0.062, 780, 0.085, 0.28);
+        playWoodTap(ctx, out, now + 0.135, 520, 0.11, 0.24);
+        playWoodTap(ctx, out, now + 0.02, 220, 0.12, 0.22);
         break;
       }
       case "click": {
-        playWoodTap(ctx, now, 620, 0.04, 0.12);
+        playWoodTap(ctx, out, now, 620, 0.04, 0.12);
         break;
       }
     }

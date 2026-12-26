@@ -109,7 +109,7 @@ function FeaturedDemoHero({ match }: { match: MatchSummaryDto }) {
         )}
         <h2 className="text-sm font-bold text-[var(--text-primary)]">
           {match.series ??
-            (match.id === "demo" ? "Krikbuzz Live" : "Featured match")}
+            (match.id === "demo" ? "Twelfthman Live" : "Featured match")}
         </h2>
         {match.roundNo !== null && <span>Round {match.roundNo}</span>}
         {innings && <span>Innings {innings.inningsNo}</span>}
@@ -240,7 +240,7 @@ function FeedFixtureCard({ match }: { match: FeedMatchDto }) {
         <div className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
           <span className="shrink-0 uppercase">{match.matchType}</span>
           {match.venue && (
-            <p className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">
+            <p className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
               <VenuePinIcon />
               <span className="line-clamp-1">{match.venue}</span>
             </p>
@@ -520,7 +520,7 @@ export function MatchList() {
       {/* Pinned Always-Live Demo Hero */}
       <section
         id="featured"
-        className="scroll-mt-28"
+        className="scroll-mt-28 min-[700px]:scroll-mt-36"
         aria-label="Featured live match"
       >
         {featuredState.status === "loading" && !featuredDemoMatch ? (
@@ -593,7 +593,7 @@ export function MatchList() {
       <section
         id="fixtures"
         aria-label="Cricket fixtures feed"
-        className="scroll-mt-28 space-y-4"
+        className="scroll-mt-28 space-y-4 min-[700px]:scroll-mt-36"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-2xl font-bold tracking-tight">Matches</h2>

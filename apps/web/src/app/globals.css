@@ -66,8 +66,11 @@ body {
 
 .app-screen {
   min-height: 100dvh;
-  padding-bottom: calc(80px + env(safe-area-inset-bottom));
   background: var(--bg-canvas);
+}
+
+.app-screen:has(.app-bottom-nav) {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
 .app-bottom-nav {
@@ -120,13 +123,19 @@ body {
   background: var(--brand);
 }
 
+.app-bottom-nav__item:focus-visible {
+  outline-offset: -3px;
+}
+
 @media (min-width: 700px) {
   .app-screen {
-    padding-top: 64px;
     padding-bottom: 32px;
   }
+  .app-screen:has(.app-bottom-nav) {
+    padding-top: 64px;
+  }
   .app-bottom-nav {
-    top: 60px;
+    top: 61px;
     bottom: auto;
     min-height: 64px;
     padding: 0 max(16px, calc((100vw - 1152px) / 2));
@@ -305,6 +314,11 @@ textarea {
 }
 html {
   scroll-padding-top: 82px;
+}
+@media (min-width: 700px) {
+  html {
+    scroll-padding-top: 136px;
+  }
 }
 :where(button:not(:disabled), select) {
   cursor: pointer;
