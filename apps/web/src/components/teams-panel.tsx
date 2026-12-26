@@ -10,6 +10,66 @@ interface TeamsPanelProps {
   loading: boolean;
 }
 
+const PLAYER_AVATAR_URLS: Readonly<Record<string, string>> = {
+  // England XI (fourth Test) — bundled locally from Wikimedia Commons (CC)
+  "zak crawley": "/players/zak-crawley.jpg",
+  "ben duckett": "/players/ben-duckett.jpg",
+  "joe root": "/players/joe-root.jpg",
+  "harry brook": "/players/harry-brook.jpg",
+  "ben stokes": "/players/ben-stokes.jpg",
+  "jamie smith": "/players/jamie-smith.jpg",
+  "will jacks": "/players/will-jacks.jpg",
+  "brydon carse": "/players/brydon-carse.jpg",
+  // Australia XI (fourth Test) — bundled locally from Wikimedia Commons (CC)
+  "travis head": "/players/travis-head.jpg",
+  "jake weatherald": "/players/jake-weatherald.jpg",
+  "jack clayton": "/players/jack-clayton.jpg",
+  "steve smith": "/players/steve-smith.jpg",
+  "cameron green": "/players/cameron-green.jpg",
+  "josh inglis": "/players/josh-inglis.jpg",
+  "alex carey": "/players/alex-carey.jpg",
+  "pat cummins": "/players/pat-cummins.jpg",
+  "todd murphy": "/players/todd-murphy.jpg",
+  "scott boland": "/players/scott-boland.jpg",
+  "josh hazlewood": "/players/josh-hazlewood.jpg",
+};
+
+function PlayerAvatar({
+  name,
+  avatarClassName,
+}: {
+  name: string;
+  avatarClassName: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = PLAYER_AVATAR_URLS[name.trim().toLowerCase()];
+
+  if (src && !failed) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={src}
+        alt={name}
+        width={64}
+        height={64}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={`h-16 w-16 rounded-full object-cover object-top ring-2 ${avatarClassName}`}
+      />
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex h-16 w-16 items-center justify-center rounded-full text-lg font-extrabold tracking-wide ring-2 ${avatarClassName}`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
+
 function getTeamFlag(teamId: string): string {
   switch (teamId.toLowerCase()) {
     case "eng":
@@ -154,12 +214,7 @@ export function TeamsPanel({ match, squads, loading }: TeamsPanelProps) {
               key={player.id}
               className={`flex flex-col items-center rounded-2xl border px-3 py-4 text-center transition-transform ${theme.card}`}
             >
-              <div
-                aria-hidden="true"
-                className={`flex h-16 w-16 items-center justify-center rounded-full text-lg font-extrabold tracking-wide ring-2 ${theme.avatar}`}
-              >
-                {getInitials(player.name)}
-              </div>
+              <PlayerAvatar name={player.name} avatarClassName={theme.avatar} />
               <p className="mt-3 text-sm font-bold leading-tight text-white">
                 {formatShortName(player.name)}
               </p>
