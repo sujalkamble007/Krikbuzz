@@ -368,25 +368,6 @@ export function describeBall(ball: BallEventPayload): string {
   return `${ball.batRuns} run${ball.batRuns === 1 ? "" : "s"}`;
 }
 
-export function getBallBadgeTone(ball: BallEventPayload): string {
-  if (ball.isWicket) {
-    return "bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/50";
-  }
-  if (ball.batRuns === 6) {
-    return "bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/60";
-  }
-  if (ball.batRuns === 4) {
-    return "bg-sky-500/20 text-sky-100 ring-1 ring-sky-400/50";
-  }
-  if (ball.extraType !== null) {
-    return "bg-amber-500/20 text-amber-100 ring-1 ring-amber-400/40";
-  }
-  if (ball.batRuns === 0) {
-    return "bg-slate-800 text-slate-300 ring-1 ring-slate-700";
-  }
-  return "bg-slate-700/80 text-slate-100 ring-1 ring-slate-600";
-}
-
 export function formatOverBallLabel(ball: BallEventPayload): string {
   return `${ball.over - 1}.${ball.ball}`;
 }

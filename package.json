@@ -2,6 +2,16 @@
   "name": "krikbuzz",
   "version": "0.1.0",
   "private": true,
+  "description": "Twelfthman (Krikbuzz Live) — real-time cricket match centre with AI commentary, grounded Q&A, predictions, and moderated fan chat.",
+  "author": "Sujal Kamble",
+  "homepage": "https://www.twelfthman.tech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sujalkamble007/Krikbuzz.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sujalkamble007/Krikbuzz/issues"
+  },
   "packageManager": "pnpm@10.20.0",
   "engines": {
     "node": ">=22.0.0"
@@ -12,8 +22,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test && python3 docs/testing/verify_phase_0.py",
-    "format": "prettier --write apps .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json",
-    "format:check": "prettier --check apps .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json"
+    "format": "prettier --write apps packages infrastructure .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json",
+    "format:check": "prettier --check apps packages infrastructure .github/workflows package.json turbo.json pnpm-workspace.yaml compose.yaml eslint.config.mjs tsconfig.base.json"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
