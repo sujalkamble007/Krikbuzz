@@ -11,6 +11,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL"],
       "cache": false
     },
     "dev": {
