@@ -2,7 +2,7 @@
 
 **Branch:** `audit/full-product-polish` (base `9992826`)  
 **Date:** 2026-12-27  
-**Baseline:** `pnpm format:check` PASS, `pnpm lint` PASS (4/4), `pnpm typecheck` PASS (6/6), `@krikbuzz/cricket-engine` 128/128 PASS, `@krikbuzz/web` 30/30 PASS, `verify_phase_0.py` PASS. `playwright` is not installed locally (browser visual/screenshot verification marked `Not verified`).
+**Baseline:** `pnpm format:check` PASS, `pnpm lint` PASS (4/4), `pnpm typecheck` PASS (6/6), `@krikbuzz/cricket-engine` 128/128 PASS, `@krikbuzz/web` 30/30 PASS, `verify_phase_0.py` PASS. Playwright verification (`playwright-core` using system Google Chrome, stored in scratch outside repo) **PASS**: 11/11 automated checks, 0 console/page errors, 0 horizontal overflow at 1440/390/360px, desktop & mobile screenshots inspected. (Caught and fixed a real regression: `.app-screen:has(.app-bottom-nav)` → `.app-screen:has(+ .app-bottom-nav)` and `.app-bottom-nav__item { position: relative; }`.)
 
 > **Language / Hinglish note:** The current app copy is 100% English with natural cricket terminology (`overs`, `innings`, `CRR`, `RRR`, `boundary`, `wicket`). Translating to Hinglish is **Deferred** pending explicit user confirmation so existing copy is not overwritten unexpectedly.
 
@@ -12,7 +12,7 @@
 
 | ID | Sev | Area | Location | Summary | Status |
 |---|---|---|---|---|---|
-| RSP-01 | P0 | Responsive / A11y | `apps/web/src/components/commentary-toast.tsx` | Fixed `bottom-5` overlaps mobile `.app-bottom-nav` (`72px + safe-area`). Merged `VIS-03`, `A11Y-02`. | Fixed (unit/build verified; browser Not verified) |
+| RSP-01 | P0 | Responsive / A11y | `apps/web/src/components/commentary-toast.tsx` | Fixed `bottom-5` overlaps mobile `.app-bottom-nav` (`72px + safe-area`). Merged `VIS-03`, `A11Y-02`. | Fixed (Playwright verified: `navTop=772`, `toastBottom=760`) |
 | MOT-01 | P1 | Motion | `apps/web/src/components/scoreboard-header.tsx`, `globals.css` | 4/6/wicket outward `box-shadow` flash clipped by `overflow-hidden` `<section>` with no border. | Fixed (inset shadow + border added) |
 | LOG-01 | P1 | Live Data | `apps/api/src/modules/matches/matches.service.ts:617` | Fall of Wickets uses 1-indexed `overNo` (shows `1.3` instead of `0.3`, `1.6` on `0.0` illegal ball). | Fixed (`601df29`) |
 | LOG-02 | P1 | Live Data / AI | `apps/api/src/modules/ai/ask.service.ts:414` | Ask `LAST_WICKET` uses 1-indexed `overNo` (shows `1.3` instead of `0.3`). | Fixed (`601df29`) |
@@ -22,7 +22,7 @@
 | VIS-02 | P1 | Visual / Contrast | `apps/web/src/components/match-centre.tsx:488`, `teams-panel.tsx:180` | Hardcoded `#c8f560` invisible on white light mode (not-out `*` & Teams toggle/outline). Merged `VIS-04`, `INT-08`. | Fixed (uses `--brand` + light emerald) |
 | INT-01 | P1 | Interaction | `apps/web/src/components/app-bottom-nav.tsx:99-124` | Bottom/top nav hardcodes `/matches/demo` for non-demo matches & misses `scorecard`/`leaderboard` active state. | Fixed (preserves `currentMatchId` + sub-views) |
 | INT-02 | P1 | A11y / Interaction | `apps/web/src/components/match-centre.tsx:1681` | `role="tablist"` wraps an intermediate non-presentational `<div>` around `role="tab"` buttons. | Fixed (`role="tablist"` moved to inner flex div) |
-| RSP-02 | P1 | Responsive | `apps/web/src/app/globals.css:67-76,126-140` | `.app-screen` adds nav padding on auth/operator routes without `AppBottomNav`; `top: 60px` overlaps `61px` header by 1px. Merged `VIS-07`. | Fixed (`:has(.app-bottom-nav)` + `top: 61px`) |
+| RSP-02 | P1 | Responsive | `apps/web/src/app/globals.css:67-76,126-140` | `.app-screen` adds nav padding on auth/operator routes without `AppBottomNav`; `top: 60px` overlaps `61px` header by 1px. Merged `VIS-07`. | Fixed (Playwright caught sibling selector + `position: relative`; re-verified `headerBottom=61`, `navTop=61`) |
 | RSP-03 | P1 | Responsive | `apps/web/src/app/globals.css:300-308`, `match-list.tsx:523,596` | `scroll-padding-top: 82px` / `scroll-mt-28` leaves headings behind fixed desktop sub-nav (`125px`). | Fixed (`136px` / `scroll-mt-36`) |
 | CNT-01 | P1 | Content | `apps/web/src/components/match-list.tsx:112` | Hero fallback displays `"Krikbuzz Live"` instead of `"Twelfthman Live"`. | Fixed |
 | A11Y-01 | P1 | A11y / Contrast | `apps/web/src/components/match-ui.tsx:157-164` | `BallCircle` fails WCAG AA contrast on `four` (2.14:1), `wicket` (3.76:1), `six` (3.96:1), and light `dot` (4.34:1). | Fixed (darkened gradients + `text-slate-600`) |

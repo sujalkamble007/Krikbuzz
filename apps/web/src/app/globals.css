@@ -69,7 +69,7 @@ body {
   background: var(--bg-canvas);
 }
 
-.app-screen:has(.app-bottom-nav) {
+.app-screen:has(+ .app-bottom-nav) {
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
@@ -89,6 +89,7 @@ body {
 }
 
 .app-bottom-nav__item {
+  position: relative;
   display: flex;
   min-height: 64px;
   flex-direction: column;
@@ -131,7 +132,7 @@ body {
   .app-screen {
     padding-bottom: 32px;
   }
-  .app-screen:has(.app-bottom-nav) {
+  .app-screen:has(+ .app-bottom-nav) {
     padding-top: 64px;
   }
   .app-bottom-nav {
