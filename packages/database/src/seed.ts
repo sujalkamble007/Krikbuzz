@@ -92,7 +92,7 @@ const DEMO_PLAYERS: readonly SeedPlayer[] = [
     name: "Mohammed Siraj",
     role: "bowler",
   },
-  // Australia XI
+  // Australia XI (fourth Test)
   {
     id: "20000000-0000-4000-8000-000000000001",
     teamId: "aus",
@@ -102,37 +102,37 @@ const DEMO_PLAYERS: readonly SeedPlayer[] = [
   {
     id: "20000000-0000-4000-8000-000000000002",
     teamId: "aus",
-    name: "David Warner",
+    name: "Jake Weatherald",
     role: "batter",
   },
   {
     id: "20000000-0000-4000-8000-000000000003",
     teamId: "aus",
-    name: "Mitchell Marsh",
-    role: "all_rounder",
+    name: "Jack Clayton",
+    role: "batter",
   },
   {
     id: "20000000-0000-4000-8000-000000000004",
     teamId: "aus",
-    name: "Glenn Maxwell",
-    role: "all_rounder",
+    name: "Steve Smith",
+    role: "batter",
   },
   {
     id: "20000000-0000-4000-8000-000000000005",
     teamId: "aus",
-    name: "Marcus Stoinis",
+    name: "Cameron Green",
     role: "all_rounder",
   },
   {
     id: "20000000-0000-4000-8000-000000000006",
     teamId: "aus",
-    name: "Tim David",
-    role: "batter",
+    name: "Josh Inglis",
+    role: "wicketkeeper",
   },
   {
     id: "20000000-0000-4000-8000-000000000007",
     teamId: "aus",
-    name: "Matthew Wade",
+    name: "Alex Carey",
     role: "wicketkeeper",
   },
   {
@@ -144,13 +144,13 @@ const DEMO_PLAYERS: readonly SeedPlayer[] = [
   {
     id: "20000000-0000-4000-8000-000000000009",
     teamId: "aus",
-    name: "Mitchell Starc",
+    name: "Todd Murphy",
     role: "bowler",
   },
   {
     id: "20000000-0000-4000-8000-000000000010",
     teamId: "aus",
-    name: "Adam Zampa",
+    name: "Scott Boland",
     role: "bowler",
   },
   {
@@ -159,71 +159,71 @@ const DEMO_PLAYERS: readonly SeedPlayer[] = [
     name: "Josh Hazlewood",
     role: "bowler",
   },
-  // England XI for the Ashes fixture catalogue.
+  // England XI (fourth Test)
   {
     id: "30000000-0000-4000-8000-000000000001",
-    teamId: "eng",
-    name: "Ben Duckett",
-    role: "batter",
-  },
-  {
-    id: "30000000-0000-4000-8000-000000000002",
     teamId: "eng",
     name: "Zak Crawley",
     role: "batter",
   },
   {
+    id: "30000000-0000-4000-8000-000000000002",
+    teamId: "eng",
+    name: "Ben Duckett",
+    role: "batter",
+  },
+  {
     id: "30000000-0000-4000-8000-000000000003",
     teamId: "eng",
-    name: "Joe Root",
+    name: "Jacob Bethell",
     role: "batter",
   },
   {
     id: "30000000-0000-4000-8000-000000000004",
     teamId: "eng",
-    name: "Harry Brook",
+    name: "Joe Root",
     role: "batter",
   },
   {
     id: "30000000-0000-4000-8000-000000000005",
     teamId: "eng",
-    name: "Ben Stokes",
-    role: "all_rounder",
+    name: "Harry Brook",
+    role: "batter",
   },
   {
     id: "30000000-0000-4000-8000-000000000006",
     teamId: "eng",
-    name: "Jos Buttler",
-    role: "wicketkeeper",
+    name: "Ben Stokes",
+    role: "all_rounder",
   },
   {
     id: "30000000-0000-4000-8000-000000000007",
     teamId: "eng",
-    name: "Chris Woakes",
-    role: "all_rounder",
+    name: "Jamie Smith",
+    role: "wicketkeeper",
   },
   {
     id: "30000000-0000-4000-8000-000000000008",
     teamId: "eng",
-    name: "Jofra Archer",
-    role: "bowler",
+    name: "Will Jacks",
+    role: "all_rounder",
   },
   {
     id: "30000000-0000-4000-8000-000000000009",
     teamId: "eng",
-    name: "Mark Wood",
+    name: "Gus Atkinson",
     role: "bowler",
   },
   {
     id: "30000000-0000-4000-8000-000000000010",
     teamId: "eng",
-    name: "Adil Rashid",
+    name: "Brydon Carse",
     role: "bowler",
   },
   {
     id: "30000000-0000-4000-8000-000000000011",
     teamId: "eng",
-    name: "Gus Atkinson",
+    name: "Josh Tongue",
     role: "bowler",
   },
 ];
