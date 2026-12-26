@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import {
   type BallEventPayload,
   type MatchSummaryDto,
@@ -9,7 +10,6 @@ import {
 } from "../lib/matches-client";
 import { getDisplayBall } from "../lib/match-display";
 import type { MatchSocketState } from "../lib/ws-client";
-import { playCricketSound } from "../lib/cricket-fx";
 import { emitCommentaryTagline } from "./commentary-toast";
 import {
   BallCircle,
@@ -133,13 +133,56 @@ export function ScoreboardHeader({
       ? match?.awayTeam.id
       : match?.homeTeam.id;
 
-  const isBoundaryFlash =
+  const isSpecialBall =
     socketState === "connected" &&
+    displayBall !== null &&
+    (displayBall.isWicket ||
+      displayBall.batRuns === 4 ||
+      displayBall.batRuns === 6);
+  const specialBallSeq = isSpecialBall ? displayBall.seq : null;
+  const initialSeqRef = useRef<number | null>(null);
+  const [activeFlashSeq, setActiveFlashSeq] = useState<number | null>(null);
+
+  useEffect(() => {
+    const incomingSeq = latestBall?.seq ?? null;
+    if (incomingSeq === null) {
+      return;
+    }
+    if (initialSeqRef.current === null) {
+      // Seed baseline with the first observed delivery so initial REST/WS replay
+      // never triggers a celebratory flash or badge for a historical ball.
+      initialSeqRef.current = incomingSeq;
+      return;
+    }
+    if (incomingSeq <= initialSeqRef.current) {
+      return;
+    }
+    initialSeqRef.current = incomingSeq;
+    if (specialBallSeq === null || specialBallSeq !== incomingSeq) {
+      return;
+    }
+    const showTimer = window.setTimeout(
+      () => setActiveFlashSeq(specialBallSeq),
+      0,
+    );
+    const clearTimer = window.setTimeout(() => {
+      setActiveFlashSeq((curr) => (curr === specialBallSeq ? null : curr));
+    }, 1800);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [latestBall?.seq, specialBallSeq]);
+
+  const showSpecialFlash =
+    specialBallSeq !== null && activeFlashSeq === specialBallSeq;
+  const isBoundaryFlash =
+    showSpecialFlash &&
     displayBall !== null &&
     !displayBall.isWicket &&
     (displayBall.batRuns === 4 || displayBall.batRuns === 6);
   const isWicketFlash =
-    socketState === "connected" && displayBall !== null && displayBall.isWicket;
+    showSpecialFlash && displayBall !== null && displayBall.isWicket;
   const flashClass = isWicketFlash
     ? "event-flash-wicket"
     : isBoundaryFlash
@@ -205,7 +248,11 @@ export function ScoreboardHeader({
         <span
           key={latestBall ? `flash-${latestBall.seq}` : "idle"}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-2xl ${flashClass}`}
+          className={`pointer-events-none absolute inset-0 z-0 rounded-2xl border-2 ${
+            isWicketFlash
+              ? "border-rose-400/80 shadow-[inset_0_0_24px_rgba(244,63,94,0.35)]"
+              : "border-emerald-300/80 shadow-[inset_0_0_24px_rgba(16,185,129,0.32)]"
+          } ${flashClass}`}
         />
       )}
 
@@ -271,7 +318,7 @@ export function ScoreboardHeader({
                     <TeamCrest
                       shortName={match.homeTeam.shortName}
                       size="md"
-                      className="ring-2 ring-white/30 shadow-sm bg-linear-to-br from-violet-500 to-indigo-800"
+                      className="ring-2 ring-white/30 shadow-sm"
                     />
                     <span className="max-w-[22vw] truncate text-xs font-bold tracking-wider text-white sm:max-w-none">
                       {match.homeTeam.shortName}
@@ -284,7 +331,7 @@ export function ScoreboardHeader({
                     <TeamCrest
                       shortName={match.awayTeam.shortName}
                       size="md"
-                      className="ring-2 ring-white/30 shadow-sm bg-linear-to-br from-teal-500 to-slate-800"
+                      className="ring-2 ring-white/30 shadow-sm"
                     />
                     <span className="max-w-[22vw] truncate text-xs font-bold tracking-wider text-white sm:max-w-none">
                       {match.awayTeam.shortName}
@@ -323,7 +370,7 @@ export function ScoreboardHeader({
                       ? "bg-rose-500 text-white"
                       : displayBall?.batRuns === 6
                         ? "bg-amber-300 text-slate-950"
-                        : "bg-[#c8f560] text-slate-950"
+                        : "bg-[var(--brand)] text-slate-950"
                   }`}
                 >
                   {isWicketFlash
@@ -391,7 +438,6 @@ export function ScoreboardHeader({
               <button
                 type="button"
                 onClick={() => {
-                  playCricketSound("shot");
                   emitCommentaryTagline("simulate");
                   onSimulate();
                 }}
@@ -444,7 +490,7 @@ export function ScoreboardHeader({
 
           {stripBalls.length === 0 ? (
             <p className="mt-2 text-xs font-medium text-emerald-100/75">
-              Waiting for first ball of the match…
+              Pehli ball ka wait hai…
             </p>
           ) : (
             <ol

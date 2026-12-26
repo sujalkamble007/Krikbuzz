@@ -492,7 +492,7 @@ export class RealtimeHubService implements OnModuleInit, OnModuleDestroy {
     }
     if (since === undefined) return Promise.resolve();
     const read = this.matches
-      .getBallsSince(matchId, since.toString())
+      .getBallsSince(matchId, since.toString(), REPLAY_PAGE_SIZE)
       .then(({ balls }) => {
         for (const ball of balls) this.deliverBallLocal(matchId, ball);
       })

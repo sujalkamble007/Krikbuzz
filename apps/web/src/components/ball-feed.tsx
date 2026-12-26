@@ -27,7 +27,7 @@ function getBallCircleVariant(ball: BallEventPayload): BallCircleVariant {
 export function BallFeed({
   groups,
   commentaryBySeq,
-  emptyMessage = "No deliveries recorded yet.",
+  emptyMessage = "Abhi tak koi delivery record nahi hui.",
 }: BallFeedProps) {
   if (groups.length === 0) {
     return (

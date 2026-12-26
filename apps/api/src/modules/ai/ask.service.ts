@@ -411,7 +411,7 @@ function formatSnapshotAnswer(
       if (!last) {
         return `No wickets have fallen yet in ${teamName}'s innings (${innings.runs}/${innings.wickets}).`;
       }
-      const overBallLabel = `${last.overNo}.${formatBallNumberInOver(last.ball)}`;
+      const overBallLabel = `${last.overNo - 1}.${formatBallNumberInOver(last.ball)}`;
       const dismissal = last.ball.dismissalKind
         ? last.ball.dismissalKind.replace(/_/g, " ")
         : "out";
@@ -578,7 +578,10 @@ export class AskService {
       this.env.matchMaxOvers,
     );
     if (parsed.data.mode === "facts") {
-      return { answer: formatConversationalFallback(intent, verifiedFacts) };
+      return {
+        answer: formatConversationalFallback(intent, verifiedFacts),
+        source: "db_grounded",
+      };
     }
 
     try {
@@ -588,11 +591,15 @@ export class AskService {
           intent,
           verifiedFacts,
         }),
+        source: "ai",
       };
     } catch {
       // Seamlessly return a natural, DB-grounded response when AI is rate-limited
       // or temporarily unavailable instead of blocking fans with a 503 banner.
-      return { answer: formatConversationalFallback(intent, verifiedFacts) };
+      return {
+        answer: formatConversationalFallback(intent, verifiedFacts),
+        source: "db_grounded",
+      };
     }
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthApiError, provisionAdminRequest } from "../../../lib/auth-client";
 
@@ -39,6 +40,10 @@ export default function OperatorProvisionPage() {
     const email = form.email.trim();
     if (!name || !email || !form.password || !form.provisionSecret) {
       setError("Complete every field before submitting.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter a valid email address.");
       return;
     }
     if (form.password.length < 8) {
@@ -107,7 +112,13 @@ export default function OperatorProvisionPage() {
             role="status"
             className="mt-5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/60 dark:text-emerald-200"
           >
-            {success}
+            {success}{" "}
+            <Link
+              href="/login"
+              className="font-semibold underline underline-offset-2 hover:opacity-80"
+            >
+              Sign in
+            </Link>
           </div>
         )}
 

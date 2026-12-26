@@ -5,15 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type MouseEvent } from "react";
 
 const destinations = [
-  { label: "Home", href: "/", view: null },
-  { label: "Live", href: "/matches/demo", view: "live" },
-  {
-    label: "Predict",
-    href: "/matches/demo?view=predictions",
-    view: "predictions",
-  },
-  { label: "Fans", href: "/matches/demo?view=chat", view: "chat" },
-  { label: "Ask AI", href: "/matches/demo?view=ask", view: "ask" },
+  { label: "Home", view: null },
+  { label: "Live", view: "live" },
+  { label: "Predict", view: "predictions" },
+  { label: "Fans", view: "chat" },
+  { label: "Ask AI", view: "ask" },
 ] as const;
 
 function NavIcon({ label }: { label: (typeof destinations)[number]["label"] }) {
@@ -99,14 +95,7 @@ export function AppBottomNav() {
     href: string,
   ) {
     if (!nextView || !pathname.startsWith("/matches/")) return;
-    const currentMatchId = pathname.split("/")[2];
-    if (
-      currentMatchId !== "demo" ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
     if (window.location.pathname + window.location.search === href) return;
@@ -114,13 +103,28 @@ export function AppBottomNav() {
     window.dispatchEvent(new Event("twelfthman:match-view"));
   }
 
+  const currentMatchId = pathname.startsWith("/matches/")
+    ? pathname.split("/")[2] || "demo"
+    : "demo";
+
   return (
     <nav className="app-bottom-nav" aria-label="Main navigation">
-      {destinations.map(({ label, href, view: nextView }) => {
+      {destinations.map(({ label, view: nextView }) => {
+        const href =
+          nextView === null
+            ? "/"
+            : nextView === "live"
+              ? `/matches/${currentMatchId}`
+              : `/matches/${currentMatchId}?view=${nextView}`;
         const selected =
           nextView === null
             ? pathname === "/"
-            : pathname === "/matches/demo" && view === nextView;
+            : pathname.startsWith("/matches/") &&
+              (view === nextView ||
+                (nextView === "live" &&
+                  (view === "scorecard" ||
+                    view === "teams" ||
+                    view === "leaderboard")));
         return (
           <Link
             key={label}

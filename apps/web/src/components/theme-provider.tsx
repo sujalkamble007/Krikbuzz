@@ -26,7 +26,7 @@ function subscribeTheme(callback: () => void): () => void {
 
   const handleStorage = (event: StorageEvent) => {
     if (event.key !== THEME_STORAGE_KEY) return;
-    const next: Theme = event.newValue === "dark" ? "dark" : "light";
+    const next: Theme = event.newValue === "light" ? "light" : "dark";
     if (typeof document !== "undefined") {
       document.documentElement.classList.toggle("dark", next === "dark");
     }
@@ -51,7 +51,7 @@ function getThemeSnapshot(): Theme {
 }
 
 function getServerThemeSnapshot(): Theme {
-  return "light";
+  return "dark";
 }
 
 function applyTheme(next: Theme) {

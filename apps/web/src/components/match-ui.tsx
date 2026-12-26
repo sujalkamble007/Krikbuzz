@@ -63,6 +63,8 @@ export function TeamCrest({
         <img
           src={safeImg}
           alt={shortName}
+          width={size === "lg" ? 48 : size === "sm" ? 28 : 36}
+          height={size === "lg" ? 48 : size === "sm" ? 28 : 36}
           loading="lazy"
           onError={() => setFailedSrc(safeImg)}
           className="h-full w-full object-contain p-0.5"
@@ -157,12 +159,12 @@ export type BallCircleVariant =
   "dot" | "run" | "four" | "six" | "wicket" | "extra";
 
 const BALL_VARIANT_CLASSES: Record<BallCircleVariant, string> = {
-  dot: "border-slate-200/90 bg-slate-100 text-slate-500 shadow-inner dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-400",
+  dot: "border-slate-200/90 bg-slate-100 text-slate-600 shadow-inner dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-400",
   run: "border-emerald-200/90 bg-gradient-to-b from-white to-slate-100 text-slate-900 shadow-xs dark:border-emerald-500/30 dark:from-slate-700 dark:to-slate-800 dark:text-slate-100",
-  four: "border-sky-500 bg-gradient-to-b from-sky-400 to-blue-600 text-white shadow-xs ring-1 ring-inset ring-white/25 dark:border-sky-400 dark:from-sky-400 dark:to-blue-600",
-  six: "border-amber-300/80 bg-gradient-to-b from-purple-500 to-violet-700 text-white shadow-xs ring-2 ring-amber-300/70 dark:border-amber-300/80 dark:from-purple-500 dark:to-violet-700 dark:ring-amber-300/65",
+  four: "border-sky-700 bg-gradient-to-b from-sky-700 to-blue-800 text-white shadow-xs ring-1 ring-inset ring-white/25 dark:border-sky-400 dark:from-sky-700 dark:to-blue-800",
+  six: "border-amber-300/80 bg-gradient-to-b from-purple-600 to-violet-800 text-white shadow-xs ring-2 ring-amber-300/70 dark:border-amber-300/80 dark:from-purple-600 dark:to-violet-800 dark:ring-amber-300/65",
   wicket:
-    "border-red-500 bg-gradient-to-b from-red-500 to-rose-700 text-white shadow-xs ring-1 ring-inset ring-white/25 dark:border-red-400 dark:from-red-500 dark:to-rose-700",
+    "border-red-600 bg-gradient-to-b from-red-600 to-rose-800 text-white shadow-xs ring-1 ring-inset ring-white/25 dark:border-red-400 dark:from-red-600 dark:to-rose-800",
   extra:
     "border-amber-300 bg-gradient-to-b from-amber-50 to-amber-100 text-amber-900 shadow-xs dark:border-amber-500/45 dark:from-amber-500/20 dark:to-amber-600/20 dark:text-amber-200",
 };

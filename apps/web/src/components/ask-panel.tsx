@@ -83,6 +83,7 @@ interface AskTranscriptEntry {
   id: string;
   question: string;
   answer: string;
+  source?: "ai" | "db_grounded";
   createdAt: string;
 }
 
@@ -164,8 +165,19 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
 
   useEffect(() => {
     if (!active) {
-      recognitionRef.current?.abort();
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
+        recognitionRef.current = null;
+      }
       if (canSpeak) window.speechSynthesis.cancel();
+      const resetTimer = window.setTimeout(() => {
+        setListening(false);
+        setSpeakingId(null);
+      }, 0);
+      return () => window.clearTimeout(resetTimer);
     }
   }, [active, canSpeak]);
 
@@ -207,6 +219,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
         id: `${matchId}-${entryCounterRef.current}`,
         question: cleaned,
         answer: response.answer,
+        source: response.source,
         createdAt: new Date().toISOString(),
       };
 
@@ -377,7 +390,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
             Ask the Match
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-            Ask about scores, players or overs in this match.
+            Is match ke scores, players ya overs ke baare mein pucho.
           </p>
         </div>
         <span className="text-sm font-semibold text-teal-700 tabular-nums dark:text-teal-300">
@@ -518,7 +531,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
 
       {listening && (
         <p role="status" className="mt-2 text-xs text-[var(--text-secondary)]">
-          Listening… Speak your question.
+          Sun rahe hain… apna sawaal bolo.
         </p>
       )}
       {voiceError && (
@@ -586,7 +599,7 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
           role="status"
           aria-live="polite"
         >
-          Checking recorded match stats…
+          Match stats check ho rahe hain…
         </div>
       )}
 
@@ -594,11 +607,11 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
         {entries.length === 0 ? (
           <div className="border-t border-[var(--border-subtle)] py-8 text-center">
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              No questions asked yet
+              Abhi koi sawaal nahi pucha gaya
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Pick a quick question above or type your own to get verified match
-              stats.
+              Upar se quick question chuno ya apna sawaal type karo — verified
+              match stats milenge.
             </p>
           </div>
         ) : (
@@ -629,9 +642,16 @@ export function AskPanel({ matchId, active = true }: AskPanelProps) {
                   </p>
                   <div className="mt-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                        Verified answer
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                          Verified answer
+                        </p>
+                        {entry.source === "db_grounded" && (
+                          <span className="rounded-full border border-teal-500/35 bg-teal-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-700 dark:border-teal-400/35 dark:text-teal-300">
+                            DB-grounded
+                          </span>
+                        )}
+                      </div>
                       {canSpeak && (
                         <button
                           type="button"

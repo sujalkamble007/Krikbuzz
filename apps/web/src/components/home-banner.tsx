@@ -9,7 +9,7 @@ export function HomeBanner() {
           the game<span className="text-[#ff4549]">.</span>
         </h1>
         <p className="mt-3 max-w-full text-sm leading-snug text-white/90 sm:max-w-[54%] sm:text-base">
-          Follow every ball. Predict the next over.
+          Har ball live. Agla over predict karo.
         </p>
         <Link
           href="/matches/demo"

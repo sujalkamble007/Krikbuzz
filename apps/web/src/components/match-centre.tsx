@@ -485,7 +485,9 @@ function ScorecardTable({
                           <span className="text-[var(--text-primary)]">
                             {batter.name}
                             {!batter.isOut && (
-                              <span className="ml-1 text-[#c8f560]">*</span>
+                              <span className="ml-1 text-emerald-700 dark:text-[var(--brand)]">
+                                *
+                              </span>
                             )}
                           </span>
                           <span
@@ -872,7 +874,18 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
         );
       });
-      setChatMessages(sorted);
+      const MAX_CHAT_MESSAGES = 200;
+      const capped =
+        sorted.length > MAX_CHAT_MESSAGES
+          ? sorted.slice(sorted.length - MAX_CHAT_MESSAGES)
+          : sorted;
+      if (capped.length !== sorted.length) {
+        map.clear();
+        for (const item of capped) {
+          map.set(item.id, item);
+        }
+      }
+      setChatMessages(capped);
     },
     [matchId],
   );
@@ -1676,12 +1689,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         onReconnect={handleReconnect}
       />
 
-      <div
-        className="overflow-x-auto border-b border-[var(--border-strong)]"
-        role="tablist"
-        aria-label="Match centre sections"
-      >
-        <div className="flex min-w-max gap-2 px-1 sm:gap-7 sm:px-0">
+      <div className="scrollbar-hide overflow-x-auto border-b border-[var(--border-strong)]">
+        <div
+          role="tablist"
+          aria-label="Match centre sections"
+          className="flex min-w-max gap-2 px-1 sm:gap-7 sm:px-0"
+        >
           {MATCH_TABS.map((tab, index) => {
             const selected = activeTab === tab.id;
             return (

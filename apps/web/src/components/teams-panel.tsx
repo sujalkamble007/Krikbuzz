@@ -161,12 +161,12 @@ export function TeamsPanel({ match, squads, loading }: TeamsPanelProps) {
   return (
     <section
       aria-label="Playing squads"
-      className="space-y-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:p-5"
+      className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5"
     >
       <div
         role="group"
         aria-label="Select team squad"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-muted)] p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
       >
         {(["home", "away"] as const).map((side) => {
           const team = side === "home" ? homeTeam : awayTeam;
@@ -177,9 +177,9 @@ export function TeamsPanel({ match, squads, loading }: TeamsPanelProps) {
               type="button"
               aria-pressed={active}
               onClick={() => setSelectedSide(side)}
-              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8f560] ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] ${
                 active
-                  ? "bg-[#c8f560] text-slate-950 shadow-sm"
+                  ? "bg-[var(--brand)] text-white shadow-sm dark:text-slate-950"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -201,12 +201,12 @@ export function TeamsPanel({ match, squads, loading }: TeamsPanelProps) {
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className="h-32 animate-pulse rounded-2xl bg-[var(--bg-surface-muted)]"
+              className="h-32 animate-pulse rounded-2xl bg-[var(--bg-subtle)]"
             />
           ))}
         </div>
       ) : !activeSquad || activeSquad.players.length === 0 ? (
-        <p className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
+        <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
           Squad information for {activeTeam.name} is unavailable right now.
         </p>
       ) : (

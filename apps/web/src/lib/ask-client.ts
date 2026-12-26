@@ -2,6 +2,7 @@ export const MAX_ASK_QUESTION_LENGTH = 300;
 
 export interface AskResponseDto {
   answer: string;
+  source?: "ai" | "db_grounded";
 }
 
 export class AskApiError extends Error {
@@ -34,7 +35,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isAskResponseDto(value: unknown): value is AskResponseDto {
   if (!isRecord(value)) return false;
-  return typeof value.answer === "string";
+  return (
+    typeof value.answer === "string" &&
+    (value.source === undefined ||
+      value.source === "ai" ||
+      value.source === "db_grounded")
+  );
 }
 
 function extractServerMessage(body: unknown): string | null {

@@ -33,81 +33,81 @@ const TAGLINES: Record<
     accent: "emerald",
     badge: "LIVE",
     lines: [
-      "Welcome to Twelfthman — You're in the game.",
-      "Center pitch seat secured. Game on!",
-      "Floodlights on. Ready for the next delivery.",
+      "Twelfthman pe swagat hai — You're in the game.",
+      "Pitch ke paas best seat mil gayi. Game on!",
+      "Floodlights on hain. Agli ball ke liye ready ho jao!",
     ],
   },
   simulate: {
     accent: "emerald",
     badge: "BALL",
     lines: [
-      "CRACK! Middle of the bat!",
-      "Bowler runs in — delivery away!",
-      "Sharp turn through the crease.",
+      "CRACK! Seedha middle of the bat!",
+      "Bowler daud ke aaya — delivery ready!",
+      "Kya sharp turn hai crease pe!",
     ],
   },
   predict: {
     accent: "emerald",
     badge: "PICK",
     lines: [
-      "Called it! Prediction locked in.",
-      "Bold shout from the stands — noted!",
-      "Eyes on the next ball. Pick sealed.",
+      "Lock ho gaya! Prediction save kar liya.",
+      "Mast call diya hai — dekhte hain kya hota hai!",
+      "Ab agli ball pe nazar rakho. Pick sealed!",
     ],
   },
   chat: {
     accent: "emerald",
     badge: "CROWD",
     lines: [
-      "Roaring from the pavilion!",
-      "Sent straight to the stands.",
-      "The crowd's buzzing now!",
+      "Pavilion se zordaar awaaz!",
+      "Message seedha stands mein gaya!",
+      "Crowd full form mein hai ab!",
     ],
   },
   ask: {
     accent: "gold",
     badge: "AI BOX",
     lines: [
-      "Over to the commentary box!",
-      "Checking the hawk-eye and records...",
-      "Summoning the analyst in the booth.",
+      "Over to commentary box!",
+      "Hawk-eye aur match records check ho rahe hain…",
+      "Stats desk se jawab aa raha hai!",
     ],
   },
   four: {
     accent: "gold",
     badge: "FOUR",
     lines: [
-      "FOUR! Screaming across the turf!",
-      "Timed like silk — races to the rope!",
-      "Pierced the gap to perfection. FOUR!",
+      "CHAUKA! Bijli ki speed se boundary paar!",
+      "Makhan timing — seedha rope tak!",
+      "Gap dhoond liya perfection se. FOUR!",
     ],
   },
   six: {
     accent: "gold",
     badge: "SIX",
     lines: [
-      "SIX! Into the second tier!",
-      "Launch sequence complete — maximum!",
-      "Out of the middle and into the night sky!",
+      "CHHAKKA! Seedha second tier mein!",
+      "Launch ho gayi ball — massive maximum!",
+      "Middle se lagi aur hawa mein gayi. SIX!",
     ],
   },
   wicket: {
     accent: "crimson",
     badge: "OUT",
     lines: [
-      "TIMBER! Stumps flying!",
-      "GONE! Big breakthrough in the middle!",
-      "Up goes the finger — massive wicket!",
+      "TIMBER! Stumps ud gaye!",
+      "GONE! Bada breakthrough mil gaya!",
+      "Umpire ki ungli upar — zabardast wicket!",
     ],
   },
   mic: {
     accent: "gold",
     badge: "MIC",
     lines: [
-      "Commentary mic live — you're on air!",
-      "Straight from the press box to the fans.",
-      "Listen in — tuning the stadium feed.",
+      "Commentary mic live — ab aap on air ho!",
+      "Seedha press box se fans ke liye.",
+      "Stadium feed tune ho raha hai!",
     ],
   },
 };
@@ -199,7 +199,7 @@ export function CommentaryToast() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed bottom-5 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2"
+      className="pointer-events-none fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 min-[700px]:bottom-5"
     >
       {toast ? (
         <div
