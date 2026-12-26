@@ -10,9 +10,9 @@
 | P19-AI-02 | 19 | AI specialist | Existing provider chain and provenance | `apps/api/src/modules/ai/`, associated tests | Local checks passed, live keys pending | Grounded answers, commentary upgrades and 3-highlight innings summaries | `ask.spec.ts`, `commentary.spec.ts`, `innings-summary.spec.ts` passed; verify `OPENROUTER_API_KEY` on Fly.io |
 | P19-WEB-02 | 19 | Frontend specialist | Existing match centre and PWA | `apps/web/`, `apps/api/src/modules/push/`, `packages/database/` | Local checks passed, deploy pending | Live state, predictions, offline scorecard PWA, Web Push/VAPID endpoints | 19/19 web tests, `push.spec.ts`, `pnpm --filter @krikbuzz/web build` (5/5 static pages) |
 
-**23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
+**23 December 2026 · Acceptance on hold.** [Stakeholder report](../testing/acceptance.html) and [measurement notes](../testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
 
-Only the orchestrator updates this board. Status refers to the current review cycle and its actual verification evidence. Historical phase tasks are retained. Phase 18 is ready for local visual review. The fixtures specialist implemented home and match listings. The match centre specialist updated the scoreboard, navigation and feed. The forms specialist updated authentication and fan panels. The orchestrator integrated navigation, branding, theme and assets. Cross-review covered score order, mobile widths, target sizing and contrast. See [verification](testing/TEST_RESULTS.md).
+Only the orchestrator updates this board. Status refers to the current review cycle and its actual verification evidence. Historical phase tasks are retained. Phase 18 is ready for local visual review. The fixtures specialist implemented home and match listings. The match centre specialist updated the scoreboard, navigation and feed. The forms specialist updated authentication and fan panels. The orchestrator integrated navigation, branding, theme and assets. Cross-review covered score order, mobile widths, target sizing and contrast. See [verification](../testing/TEST_RESULTS.md).
 
 The following table records the historical Phase 15 audit.
 
@@ -27,7 +27,7 @@ The following table records the historical Phase 15 audit.
 | P15-07 Product review | Frontend specialist | Follow-up open | `fetchInningsSummaries` debouncing during initial WS replay remains a follow-up; VAPID background Web Push optional follow-up |
 | P15-08 AI verification | Orchestrator | Partial | Grounded refusal and three-highlight format checked; replacement credentials and proactive outbox relay worker remain follow-ups |
 | P15-09 Final regression | QA/orchestrator | Verified in CI | Both `c89df26` and `3ca3676` GitHub Actions runs GREEN across lint, typecheck, migration+seed, tests and build |
-| P15-10 Submission documentation | Orchestrator | Updated | [Production audit](deployment/PHASE_15_AUDIT.md), [PROGRESS.md](PROGRESS.md), [TEST_RESULTS.md](testing/TEST_RESULTS.md) synced with verified facts and open follow-ups |
+| P15-10 Submission documentation | Orchestrator | Updated | [Production audit](PHASE_15_AUDIT.md), [PROGRESS.md](PROGRESS.md), [TEST_RESULTS.md](../testing/TEST_RESULTS.md) synced with verified facts and open follow-ups |
 
 | Task ID | Phase | Responsible agent | Dependencies | Exclusive paths | Status | Acceptance criteria | Verification evidence |
 |---|---:|---|---|---|---|---|---|

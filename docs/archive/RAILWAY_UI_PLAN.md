@@ -1,6 +1,6 @@
 # Twelfthman • full app redesign
 
-Planning checkpoint · 26 December 2026 · [Railway reference](https://krikbuzz-production.up.railway.app/) · [Screenshot gallery](railway-reference/index.html)
+Planning checkpoint · 26 December 2026 · [Railway reference](https://krikbuzz-production.up.railway.app/) · [Screenshot gallery](../railway-reference/index.html)
 
 This proposal updates the visual direction in UI_REDESIGN_PLAN.md. Keep the Twelfthman identity, actual competition formats, existing links, permissions and data. Use the reference's navigation, screen hierarchy, density, colours and interaction patterns across every surface. The screenshots are design evidence only. Use our own artwork and licensed player images with initials as a fallback.
 

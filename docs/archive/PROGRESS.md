@@ -32,15 +32,15 @@ not runnable in this sandbox because `127.0.0.1:15432` is unavailable.
 
 **Phase 19 acceptance remediation verified locally (ready for push & Fly deploy).** All Phase 19 in-repo engineering increments are implemented and verified locally: chat fail-closed safety (`986ddde`), destination-scoped durable outbox relay (`match-outbox.service.ts` + partial index migration `20261223160100_outbox_destination_index`), AI commentary/summary provenance and OpenRouter fallback, authoritative 20-over prediction eligibility, offline scorecard PWA (`offline-scorecard.html`/`.js`, `sw.js` v3), Web Push/VAPID backend (`apps/api/src/modules/push/` + `push_subscriptions` migration `20261223160000_push_subscriptions`), and opt-in dual-process Caddy wiring (`API_DUAL_PROCESS`). Local checks passed: `pnpm format:check`, `pnpm lint` (4/4), `pnpm typecheck` (6/6), **394 automated tests** (221 API, 128 cricket engine, 26 database, 19 web), 50×100 WS fan-out (`p50=63ms p95=76ms max=86ms`), `@krikbuzz/api` build, and `@krikbuzz/web` Turbopack build. Remaining external/production steps: verify `OPENROUTER_API_KEY` and `VAPID_*` secrets on Fly.io, confirm live re-acceptance after deploy, and keep `API_DUAL_PROCESS` off unless the 512 MB Fly VM sustains ≥20% memory headroom.
 
-**Phase 19 in progress · chat safety increment.** Compared the stakeholder [acceptance report](testing/acceptance.html) to the newer repository commits. Added regression tests for AI moderation provider failure, invalid provider output and Redis counter failure. Chat now returns 503 during these failures instead of accepting locally moderated messages or using a process-local rate counter. Focused tests passed 3/3. Full local suite passed 193 API, 128 cricket engine and 26 database tests. Lint, typecheck and API build passed. Deployed chat behavior, actual AI moderation and two-process Redis behavior remain unverified. Subagent launches were blocked by a usage limit, so this increment was implemented sequentially.
+**Phase 19 in progress · chat safety increment.** Compared the stakeholder [acceptance report](../testing/acceptance.html) to the newer repository commits. Added regression tests for AI moderation provider failure, invalid provider output and Redis counter failure. Chat now returns 503 during these failures instead of accepting locally moderated messages or using a process-local rate counter. Focused tests passed 3/3. Full local suite passed 193 API, 128 cricket engine and 26 database tests. Lint, typecheck and API build passed. Deployed chat behavior, actual AI moderation and two-process Redis behavior remain unverified. Subagent launches were blocked by a usage limit, so this increment was implemented sequentially.
 
-**23 December 2026 · Acceptance on hold.** [Stakeholder report](testing/acceptance.html) and [measurement notes](testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
+**23 December 2026 · Acceptance on hold.** [Stakeholder report](../testing/acceptance.html) and [measurement notes](../testing/TEST_RESULTS.md). API, AI and UI specialists completed source reviews. The lead ran local regressions, deployed probes and a Safari walkthrough. Retest the mandatory gaps before sign-off.
 
-**Current phase** · 18, Twelfthman redesign. The Phase 16–17 feed and branding are present in the starting revision 6595989. See [local results](testing/TEST_RESULTS.md). Visual acceptance and deployment remain pending.
+**Current phase** · 18, Twelfthman redesign. The Phase 16–17 feed and branding are present in the starting revision 6595989. See [local results](../testing/TEST_RESULTS.md). Visual acceptance and deployment remain pending.
 
 **Historical Phase 15 follow-ups** · Recheck before closing these items — coordinated rotation of credentials shared in chat during setup, single-origin Caddy gateway (`bd991fc`), proactive outbox relay worker, debouncing `fetchInningsSummaries` during initial WS replay, and VAPID background Web Push. Historical Phase 0–14 results are retained below.
 
-Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
+Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing guide](../testing/README.md) for evidence. Update this table during each phase. Record the completed revision, actual commands and results, limitations, user verification and approval before advancing.
 
 | Phase | Scope | Status | Exit evidence |
 |---:|---|---|---|
@@ -59,7 +59,7 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 | 12 | Distributed reliability | Complete (`f1b02fb`, `5c4d9df`, `c8c0e95`, pushed) | Redis Pub/Sub cross-instance relay (`krikbuzz:match:events`), `instanceId` echo suppression, Zod envelope validation, task-specific Groq models (`openai/gpt-oss-safeguard-20b` / `qwen/qwen3.8-27b`), round-robin key rotation, 2-instance test & 275/275 total tests PASS |
 | 13 | Engineering verification | Complete (`59be517`, pushed) | Security headers, `password_hash` redaction, `/api/metrics`, `AskController` 20/60s rate limit, WS `Origin: ""`/whitespace `matchId`/`ws.send` hardening, strict `pubSubEnvelopeSchema` + reconnect re-subscribe, `parseRoundNoQuery` array guard, frontend state reset & idempotency key reuse, deleted `socket-probe.ts`, **296/296 tests** PASS, Security & Code reviews PASS |
 | 14 | Bonus features | Complete, verified locally | G2 `GET /api/matches/:id/summaries` (3 grounded highlights, `P2002` dedup), offline PWA (`manifest.webmanifest`, `icon.svg`, `sw.js`, cached scorecard), Voice Ask (Web Speech API mic + read-aloud), opt-in wicket notifications (deduped per `seq`), **300/300 tests** PASS, Security PASS & Code Review fixes verified |
-| 15 | Deployment and submission | Live & audited (follow-ups open) | Live Vercel + Fly.io `sin` + Neon PG17 + Upstash Redis; CI green (`c89df26`, `3ca3676`); 3 origins `WSS OPEN OK`; latest 50-client WSS run passed (`max=978 ms`, `maxSpread=713 ms`); see [PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md) |
+| 15 | Deployment and submission | Live & audited (follow-ups open) | Live Vercel + Fly.io `sin` + Neon PG17 + Upstash Redis; CI green (`c89df26`, `3ca3676`); 3 origins `WSS OPEN OK`; latest 50-client WSS run passed (`max=978 ms`, `maxSpread=713 ms`); see [PHASE_15_AUDIT.md](PHASE_15_AUDIT.md) |
 
 ## Phase 0 · 21 December 2026
 
@@ -73,11 +73,11 @@ Use the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and [testing gui
 
 **Review.** Traced the replay boundary, prediction lock and AI failure paths against the plan. Diagram checks covered source structure only. No application test, lint, typecheck or build commands exist yet. Find the local documentation commit with `git log -1 --format="%h %s" --grep="^docs: define requirements architecture and implementation roadmap$"`.
 
-**Open items.** User verification and approval remain pending. See [unresolved requirements](REQUIREMENTS.md) for contract gaps, routing and proposed policies that need review in their owning phases.
+**Open items.** User verification and approval remain pending. See [unresolved requirements](../REQUIREMENTS.md) for contract gaps, routing and proposed policies that need review in their owning phases.
 
 ## Assignment reconciliation · 21 December 2026
 
-The user supplied the [original assignment](ASSIGNMENT.md) after the baseline commit. Updated the contract, requirements, roadmap and prediction decision to reflect the login body, the ball-history `balls` array, the `answer` string envelope, the general socket URL and the next-over restriction. Distinguished mandatory M1–M7 from good-to-have G1/G2 and the three bonus features. Kept stack, coverage and test-window choices attributed to the implementation plan.
+The user supplied the [original assignment](../ASSIGNMENT.md) after the baseline commit. Updated the contract, requirements, roadmap and prediction decision to reflect the login body, the ball-history `balls` array, the `answer` string envelope, the general socket URL and the next-over restriction. Distinguished mandatory M1–M7 from good-to-have G1/G2 and the three bonus features. Kept stack, coverage and test-window choices attributed to the implementation plan.
 
 The separate-statement gap is resolved. Remaining API edge cases, tie-breaking and shortened-over policy are still unspecified by the assignment. Diagram rendering and application verification remain future work. Phase 1 still awaits approval.
 
@@ -93,7 +93,7 @@ The user authorized publishing Phase 0 to the configured GitHub repository and p
 
 The published Phase 0 revision is `8d26239` on `origin/main`. Phase 1 began after the push, with untracked workspace configuration, Next.js and NestJS foundation code, test drafts, a dependency lockfile, and isolated PostgreSQL and Redis containers that reached healthy status. No Phase 1 acceptance tests, builds, commits or deployments have completed. On the user's instruction, Phase 1 was paused and both containers were stopped without removing their volumes. The untracked work and `first` are preserved for a future approved phase.
 
-The user then supplied the principal engineer and multi-agent workflow prompt and explicitly requested Phase 0 only. The [task board](TASK_BOARD.md) records the specialist assignments and [agent responsibilities](AGENT_RESPONSIBILITIES.md) record the six execution waves and ownership. The new Phase 0 work is limited to documentation and its checks.
+The user then supplied the principal engineer and multi-agent workflow prompt and explicitly requested Phase 0 only. The [task board](TASK_BOARD.md) records the specialist assignments and [agent responsibilities](../AGENT_RESPONSIBILITIES.md) record the six execution waves and ownership. The new Phase 0 work is limited to documentation and its checks.
 
 ## Expanded multi-agent Phase 0 completion · 21 December 2026
 
@@ -311,7 +311,7 @@ Pushed `59be517` to `origin/main` as authorized, then implemented Phase 14 concu
 - **GitHub Actions CI — GREEN:** `c89df26` (run `51079068063`) and `3ca3676` (run `51080225032`) passed `db:generate`, `format:check`, `lint`, `typecheck`, `db:migrate` + `db:seed`, `test`, and `build`.
 - **Origin WSS verification:** All 3 frontend origins verified `WSS OPEN OK` (`https://www.twelfthman.tech`, `https://twelfthman.tech`, `https://krikbuzz-omega.vercel.app`).
 - **Deployed 50-client WSS — live 7-ball burst (`since=246`):** `350/350` receipts, `0` missing / duplicate / out-of-order, `maxFanOutSpreadMs=621 ms`.
-- **Deployed 50-client WSS — sustained 100-ball run ([PHASE_15_AUDIT.md](deployment/PHASE_15_AUDIT.md), `seq 2296–2395`):** `5,000/5,000` receipts, `0` missing / duplicate / out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms`. Public-internet tail latency / local clock skew exceeds the `<1s` target at the max (`1,415 ms`).
+- **Deployed 50-client WSS — sustained 100-ball run ([PHASE_15_AUDIT.md](PHASE_15_AUDIT.md), `seq 2296–2395`):** `5,000/5,000` receipts, `0` missing / duplicate / out-of-order, `p50=211 ms`, `p95=672 ms`, `p99=881 ms`, `max=1,415 ms`. Public-internet tail latency / local clock skew exceeds the `<1s` target at the max (`1,415 ms`).
 
 **Honest remaining follow-ups:**
 - Coordinated rotation of credentials shared in chat during setup.

@@ -23,7 +23,7 @@ The script checks structure, references and examples, including the original ass
 
 ## Application phases
 
-Before implementation, turn the exit criteria in the [plan](../IMPLEMENTATION_PLAN.md) into tests. Retain regressions whenever a defect is fixed.
+Before implementation, turn the exit criteria in the [plan](../archive/IMPLEMENTATION_PLAN.md) into tests. Retain regressions whenever a defect is fixed.
 
 | Layer | Tool | Evidence to retain |
 |---|---|---|
@@ -41,7 +41,7 @@ Before implementation, turn the exit criteria in the [plan](../IMPLEMENTATION_PL
 2. Connect 50 native clients before the common measurement window. Compare each client's 100 consecutive deliveries to the same ordered, committed reference. Count missing, repeated and reordered sequences separately for each client. An aggregate of 5,000 can hide a duplicate and a loss.
 3. Check every live receipt against the one-second limit. Record clock synchronization and timestamp origin. Report replay time separately. Confirm the three-second maximum interval with no connected clients as well.
 4. Disconnect after 145. Reconnect while 146–150 are stored and 151–152 arrive. Include a duplicate and a missing notification. Require ordered processing of 146–152 exactly once. Check slow consumers, disconnect cleanup and restarting a server.
-5. Repeat across two instances and interrupt Redis in the distributed test. Attach evidence to [progress](../PROGRESS.md). Local results cannot satisfy the deployed Phase 6 gate.
+5. Repeat across two instances and interrupt Redis in the distributed test. Attach evidence to [progress](../archive/PROGRESS.md). Local results cannot satisfy the deployed Phase 6 gate.
 
 ### Coverage targets
 

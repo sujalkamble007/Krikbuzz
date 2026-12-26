@@ -2,9 +2,9 @@
 
 **Status:** Phase 0 design specification. No application test suites exist or have been executed in Phase 0. Actual execution evidence is tracked in [test results](TEST_RESULTS.md).
 
-This strategy operationalizes the [original assignment](../ASSIGNMENT.md) (primary source of truth), the [requirements and evaluation rubric](../REQUIREMENTS.md), the [16-phase implementation plan](../IMPLEMENTATION_PLAN.md), the [HTTP contract](../api/API_CONTRACT.md), the [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md), and the [database design](../database/DATABASE_DESIGN.md). It supplements the baseline [verification plan](README.md).
+This strategy operationalizes the [original assignment](../ASSIGNMENT.md) (primary source of truth), the [requirements and evaluation rubric](../REQUIREMENTS.md), the [16-phase implementation plan](../archive/IMPLEMENTATION_PLAN.md), the [HTTP contract](../api/API_CONTRACT.md), the [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md), and the [database design](../database/DATABASE_DESIGN.md). It supplements the baseline [verification plan](README.md).
 
-Requirements marked **Assignment** come verbatim or directly from [ASSIGNMENT.md](../ASSIGNMENT.md). Items marked **Plan / Design choice** come from [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) or project decision records and may be refined in their owning phase.
+Requirements marked **Assignment** come verbatim or directly from [ASSIGNMENT.md](../ASSIGNMENT.md). Items marked **Plan / Design choice** come from [IMPLEMENTATION_PLAN.md](../archive/IMPLEMENTATION_PLAN.md) or project decision records and may be refined in their owning phase.
 
 ## 1. Requirement-to-test traceability matrix
 
@@ -51,7 +51,7 @@ flowchart BT
 
 ## 3. Coverage targets
 
-These thresholds are **Plan / Design choices** defined in [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) and [README.md](README.md):
+These thresholds are **Plan / Design choices** defined in [IMPLEMENTATION_PLAN.md](../archive/IMPLEMENTATION_PLAN.md) and [README.md](README.md):
 
 | Scope | Metric | Minimum target | Owning phase |
 |---|---|---:|---|

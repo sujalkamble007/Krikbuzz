@@ -99,4 +99,4 @@ The following cases supplement the [test strategy](../testing/README.md). This i
 
 - **Local 50 × 100 benchmark:** 5,000/5,000 receipts, zero missing/duplicates/out-of-order, `p50=64ms`, `p95=76ms`, `max=80ms`.
 - **Deployed 50-client WSS short burst (7 balls):** 350/350 receipts, zero missing/duplicates/out-of-order, `maxSpread=621ms`.
-- **Deployed 50-client WSS 100-ball run (`seq` 2296–2395, [Phase 15 audit](../deployment/PHASE_15_AUDIT.md)):** 5,000/5,000 receipts, zero missing/duplicates/out-of-order or socket errors, `p50=211ms`, `p95=672ms`, `p99=881ms`, `max=1,415ms`, `maxSpread=1,159ms`. Delivery completeness passed; the strict `<1s` maximum latency target failed on the slowest receipts.
+- **Deployed 50-client WSS 100-ball run (`seq` 2296–2395, [Phase 15 audit](../archive/PHASE_15_AUDIT.md)):** 5,000/5,000 receipts, zero missing/duplicates/out-of-order or socket errors, `p50=211ms`, `p95=672ms`, `p99=881ms`, `max=1,415ms`, `maxSpread=1,159ms`. Delivery completeness passed; the strict `<1s` maximum latency target failed on the slowest receipts.

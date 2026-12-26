@@ -9,9 +9,9 @@ Design references include [CricHeroes match listings](https://cricheroes.com/liv
 ## Original Phase 0 proposal
 
 The following is the historical design brief. Current routes, components and dependencies are defined in apps/web.
-**Authoritative inputs:** [Original assignment](../ASSIGNMENT.md) · [Requirements](../REQUIREMENTS.md) · [Implementation plan](../IMPLEMENTATION_PLAN.md) · [API contract](../api/API_CONTRACT.md) · [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md) · [System design](../architecture/SYSTEM_DESIGN.md)
+**Authoritative inputs:** [Original assignment](../ASSIGNMENT.md) · [Requirements](../REQUIREMENTS.md) · [Implementation plan](../archive/IMPLEMENTATION_PLAN.md) · [API contract](../api/API_CONTRACT.md) · [WebSocket protocol](../api/WEBSOCKET_PROTOCOL.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
-This document defines the product direction, screen architecture, component hierarchy, client state boundaries, real-time UX, accessibility rules, Phase 14 bonus readiness, and frontend acceptance criteria for **Krikbuzz Live**. Where the [original assignment](../ASSIGNMENT.md) leaves stack or UI details open, choices from the [implementation plan](../IMPLEMENTATION_PLAN.md) are explicitly marked as **project design choices** or **proposed conventions**.
+This document defines the product direction, screen architecture, component hierarchy, client state boundaries, real-time UX, accessibility rules, Phase 14 bonus readiness, and frontend acceptance criteria for **Krikbuzz Live**. Where the [original assignment](../ASSIGNMENT.md) leaves stack or UI details open, choices from the [implementation plan](../archive/IMPLEMENTATION_PLAN.md) are explicitly marked as **project design choices** or **proposed conventions**.
 
 ---
 
@@ -287,7 +287,7 @@ Every screen and panel must explicitly implement **loading**, **empty**, **offli
 
 ## 8. Bonus Phase 14 readiness
 
-These enhancements are strictly **optional** and built only after all mandatory Phases 0–13 pass (per [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md)). Architecture decisions in Phases 3–11 should leave clean seams without adding premature dependencies.
+These enhancements are strictly **optional** and built only after all mandatory Phases 0–13 pass (per [IMPLEMENTATION_PLAN.md](../archive/IMPLEMENTATION_PLAN.md)). Architecture decisions in Phases 3–11 should leave clean seams without adding premature dependencies.
 
 ### 8.1 Offline PWA scorecard
 

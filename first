@@ -1,6 +1,6 @@
 # Krikbuzz Live — Complete Implementation Plan
 
-**Project directory:** `/Users/sujalkamble/Desktop/Krikbuzz/`  
+**Project directory:** `<repo-root>/`  
 **Development environment:** VS Code + Codex Extension  
 **Architecture:** Modular Monolith + Clean Architecture + Event-Driven Architecture  
 **Development methodology:** Incremental, phase-wise, test-driven development  
@@ -91,7 +91,7 @@ Vercel supports native WebSockets, although function lifetime limits still apply
 
 # 3. Project folder structure
 
-Create the following monorepo inside `/Users/sujalkamble/Desktop/Krikbuzz/`.
+Create the following monorepo inside `<repo-root>/`.
 
 ```text
 Krikbuzz/
@@ -1446,7 +1446,7 @@ Every phase must satisfy:
 Open the following directory in VS Code:
 
 ```bash
-cd /Users/sujalkamble/Desktop/Krikbuzz
+cd <repo-root>
 code .
 ```
 
@@ -1458,7 +1458,7 @@ Backend Engineer, Frontend Engineer and DevOps Engineer responsible
 for building Krikbuzz Live.
 
 PROJECT DIRECTORY:
-/Users/sujalkamble/Desktop/Krikbuzz/
+<repo-root>/
 
 Work exclusively inside this project directory unless an external
 operation is explicitly authorized.
@@ -1697,7 +1697,7 @@ CURRENT TASK:
 Start with PHASE 0 ONLY.
 
 First inspect the existing project directory:
- /Users/sujalkamble/Desktop/Krikbuzz/
+ <repo-root>/
 
 Understand all existing files, dependencies, configurations,
 Git status and available documentation.
