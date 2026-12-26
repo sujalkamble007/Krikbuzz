@@ -1,12 +1,12 @@
 # Deployment architecture and platform guide
 
-**Status:** Phase 15 verification is in progress. The project now uses Vercel for the frontend and Fly.io for the persistent API, simulator and WebSocket host. The current live URLs and measured results are in the [Phase 15 audit](PHASE_15_AUDIT.md). The topology options below preserve the original Phase 0 design analysis.
+**Status:** Phase 15 verification is in progress. The project now uses Vercel for the frontend and Fly.io for the persistent API, simulator and WebSocket host. The current live URLs and measured results are in the [Phase 15 audit](../archive/PHASE_15_AUDIT.md). The topology options below preserve the original Phase 0 design analysis.
 
-This document separates **assignment requirements** from the [original assignment](../ASSIGNMENT.md) and **project design choices/proposals** from the [implementation plan](../IMPLEMENTATION_PLAN.md), [system design](../architecture/SYSTEM_DESIGN.md), and [decision 0001](../decisions/0001-boundaries.md).
+This document separates **assignment requirements** from the [original assignment](../ASSIGNMENT.md) and **project design choices/proposals** from the [implementation plan](../archive/IMPLEMENTATION_PLAN.md), [system design](../architecture/SYSTEM_DESIGN.md), and [decision 0001](../decisions/0001-boundaries.md).
 
 ## 1. Live production stack vs assignment requirements
 
-> The current live production stack and verification status are tracked in [Phase 15 audit](PHASE_15_AUDIT.md).
+> The current live production stack and verification status are tracked in [Phase 15 audit](../archive/PHASE_15_AUDIT.md).
 >
 > | Layer | Provider / Config | Region / Details |
 > |---|---|---|
@@ -197,10 +197,10 @@ Execute this checklist in Phase 15 (and applicable subset in Phase 1 and Phase 6
 - [x] **Always-on backend host:** Deployed on Fly.io (`sin`, 512 MB, `Dockerfile.api`, `fly.toml`, `auto_stop_machines = "off"`, `min_machines_running = 1`).
 - [x] **Graceful shutdown for WebSocket clients:** `SIGTERM` configured with `kill_timeout = 30` in `fly.toml`.
 - [x] **Evaluator access without protection:** Public frontend and API routes return HTTP 200 without auth gates.
-- [ ] **Credential rotation:** Rotate Groq, Neon, Upstash, and JWT secrets per [Phase 15 audit](PHASE_15_AUDIT.md).
+- [ ] **Credential rotation:** Rotate Groq, Neon, Upstash, and JWT secrets per [Phase 15 audit](../archive/PHASE_15_AUDIT.md).
 - [ ] **Single-origin gateway:** Serve frontend `/`, `/api/*`, and native WSS `/ws` from one public origin (Vercel rewrites cannot upgrade native WebSockets).
 - [x] **Observability baseline:** `GET /api/metrics` live with uptime, RSS memory, event-loop lag, and realtime stats; Pino structured logs active.
-- [x] **Post-deploy verification:** 50-client × 100-ball deployed WSS run recorded in [Phase 15 audit](PHASE_15_AUDIT.md) (5,000/5,000 receipts; strict `<1s` max latency remains under investigation).
+- [x] **Post-deploy verification:** 50-client × 100-ball deployed WSS run recorded in [Phase 15 audit](../archive/PHASE_15_AUDIT.md) (5,000/5,000 receipts; strict `<1s` max latency remains under investigation).
 
 ## 8. Limitations, free-tier risks, and mitigations
 
@@ -237,5 +237,5 @@ Execute this checklist in Phase 15 (and applicable subset in Phase 1 and Phase 6
 
 1. **Local compose path:** [System design](../architecture/SYSTEM_DESIGN.md) mentions `infrastructure/docker` as a planned location for local containers, whereas the existing paused Phase 1 scaffolding places `compose.yaml` at the repository root.
 2. **Implemented Phase 1–15 stack:** The repository now contains the full workspace, active `.github/workflows/ci.yml`, `fly.toml`, and `Dockerfile.api`. The provisional Phase 1 WebSocket `{ "type": "ready" }` probe was deleted in Phase 13.
-3. **Simulator cadence target vs limit:** The [assignment](../ASSIGNMENT.md) requires at least one ball every 3 seconds; the [implementation plan](../IMPLEMENTATION_PLAN.md) and [requirements](../REQUIREMENTS.md) target ~2 seconds per ball with no gap exceeding 3 seconds.
+3. **Simulator cadence target vs limit:** The [assignment](../ASSIGNMENT.md) requires at least one ball every 3 seconds; the [implementation plan](../archive/IMPLEMENTATION_PLAN.md) and [requirements](../REQUIREMENTS.md) target ~2 seconds per ball with no gap exceeding 3 seconds.
 4. **Provisional Phase 1 health extension:** `GET /api/ready` and `GET /api/metrics` are infrastructure extensions and not part of the assignment's ten required HTTP routes.

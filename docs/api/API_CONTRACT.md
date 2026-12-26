@@ -6,7 +6,7 @@ Prediction requests may also include an integer `roundNo`. When supplied, it mus
 
 `GET /api/push/public-key` returns `{ "publicKey": "..." }` when VAPID is configured, or 503 otherwise. Signed-in fans can register their device with `POST /api/push/subscriptions` and `{ "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }`. The response is `{ "subscribed": true }`. `DELETE /api/push/subscriptions` accepts `{ "endpoint": "https://..." }` and returns `{ "subscribed": false }`. Subscriptions are owned by a fan account and target wickets in the demo match.
 
-This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../IMPLEMENTATION_PLAN.md). **Status:** Live implemented contract (Phases 0–15). Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
+This reference reconciles the [original assignment](../ASSIGNMENT.md) with the [implementation plan](../archive/IMPLEMENTATION_PLAN.md). **Status:** Live implemented contract (Phases 0–15). Preserve all ten HTTP operations and the socket URL. The assignment fixes health, signup and login inputs, the authentication envelope, the ball-history envelope, the answer envelope and the `ball` event discriminator and sequence. Examples from the plan add illustrative values and fields. Additional implemented routes beyond the original ten are explicitly documented below.
 
 ## Public origin
 
@@ -16,7 +16,7 @@ Use one submitted origin for HTTPS and WSS. A client must be able to access `/ap
 - Frontend origins (Vercel): `https://www.twelfthman.tech/`, `https://twelfthman.tech/`, `https://krikbuzz-omega.vercel.app`
 - Backend API & WSS host (Fly.io): `https://krikbuzz-live-api-sujal.fly.dev` (`wss://krikbuzz-live-api-sujal.fly.dev/ws?matchId=demo&since=<seq>`)
 
-Because Vercel rewrites cannot upgrade native WebSockets, the frontend connects directly to the Fly.io WSS origin via `NEXT_PUBLIC_WS_ORIGIN`. Single-origin reverse-proxy routing remains tracked in the [Phase 15 audit](../deployment/PHASE_15_AUDIT.md).
+Because Vercel rewrites cannot upgrade native WebSockets, the frontend connects directly to the Fly.io WSS origin via `NEXT_PUBLIC_WS_ORIGIN`. Single-origin reverse-proxy routing remains tracked in the [Phase 15 audit](../archive/PHASE_15_AUDIT.md).
 
 ## Route and access matrix
 

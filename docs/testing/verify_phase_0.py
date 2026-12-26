@@ -27,15 +27,15 @@ def main():
         name = str(path.relative_to(ROOT))
         check(path.is_file(), f"missing {name}")
         body = pages[name] = path.read_text(encoding="utf-8")
-        check(body.startswith("# "), f"{name} has no title")
+        check(body.startswith("# ") or "<h1" in body[:500], f"{name} has no title")
         check(len(re.findall(r"^```", body, re.M)) % 2 == 0, f"open fence in {name}")
         prose = re.sub(r"^```.*?^```$", "", body, flags=re.M | re.S)
         for target in re.findall(r"\]\(([^)]+)\)", prose):
             if "://" not in target:
                 check((path.parent / target.split("#")[0]).exists(), f"{name} links to {target}")
 
-    plan = pages["docs/IMPLEMENTATION_PLAN.md"]
-    progress = pages["docs/PROGRESS.md"]
+    plan = pages["docs/archive/IMPLEMENTATION_PLAN.md"]
+    progress = pages["docs/archive/PROGRESS.md"]
     api = pages["docs/api/API_CONTRACT.md"]
     database = pages["docs/database/DATABASE_DESIGN.md"]
     phases = [str(i) for i in range(16)]

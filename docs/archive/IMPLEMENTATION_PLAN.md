@@ -2,11 +2,11 @@
 
 ## Acceptance remediation · Phase 19
 
-The current acceptance baseline is [the stakeholder report](testing/acceptance.html). Work through the supplied Phase 19 roadmap in verified increments. The first remaining chat safety increment requires AI moderation and a shared Redis rate limit to reject submissions when either dependency is unavailable. Later increments require live browser, provider, scale and bonus verification before stakeholder sign-off. Preserve the required HTTP and WebSocket contracts, the demo sequence and stored match history. Record each measured result in [progress](PROGRESS.md).
+The current acceptance baseline is [the stakeholder report](../testing/acceptance.html). Work through the supplied Phase 19 roadmap in verified increments. The first remaining chat safety increment requires AI moderation and a shared Redis rate limit to reject submissions when either dependency is unavailable. Later increments require live browser, provider, scale and bonus verification before stakeholder sign-off. Preserve the required HTTP and WebSocket contracts, the demo sequence and stored match history. Record each measured result in [progress](PROGRESS.md).
 
-The M1 reviewer administration increment uses shared login, a dedicated operator-provisioned admin account, and a demo-only restart control. Follow the [reviewer walkthrough](deployment/REVIEWER_ADMIN.md) for the implementation and live acceptance checklist.
+The M1 reviewer administration increment uses shared login, a dedicated operator-provisioned admin account, and a demo-only restart control. Follow the [reviewer walkthrough](../deployment/REVIEWER_ADMIN.md) for the implementation and live acceptance checklist.
 
-Use this document for scope and acceptance criteria. The [original assignment](ASSIGNMENT.md) takes precedence. Use [progress](PROGRESS.md) for actual results and approvals. [Requirements](REQUIREMENTS.md) define the scoring rubric and business rules. [Contracts](api/API_CONTRACT.md) preserve the required payloads and plan examples. [Engineering guidance](../AGENTS.md) applies in every phase. Phase 12 implements good-to-have G1, and Phase 14 includes good-to-have G2 alongside the explicit bonus features. The remaining detailed design and verification targets come from our implementation plan.
+Use this document for scope and acceptance criteria. The [original assignment](../ASSIGNMENT.md) takes precedence. Use [progress](PROGRESS.md) for actual results and approvals. [Requirements](../REQUIREMENTS.md) define the scoring rubric and business rules. [Contracts](../api/API_CONTRACT.md) preserve the required payloads and plan examples. [Engineering guidance](../../AGENTS.md) applies in every phase. Phase 12 implements good-to-have G1, and Phase 14 includes good-to-have G2 alongside the explicit bonus features. The remaining detailed design and verification targets come from our implementation plan.
 
 ## Delivery workflow
 
@@ -31,13 +31,13 @@ flowchart TD
 
 Define acceptance tests before implementing each increment. Run applicable unit, integration, regression, lint, type and build checks. Demonstrate the result, record measured evidence, update documentation and make a focused commit. Report any missing or failed check. Each next phase requires explicit user approval. Phase 6 also requires deployed WebSocket results. Phase 14 is optional and requires the mandatory checks to pass first.
 
-Use the [six execution waves and agent ownership rules](AGENT_RESPONSIBILITIES.md) for each phase. Log assignments, dependencies, acceptance criteria, individual results and integration evidence in the [task board](TASK_BOARD.md). Independent specialists work concurrently within the phase, with shared contracts and package installation coordinated by the orchestrator.
+Use the [six execution waves and agent ownership rules](../AGENT_RESPONSIBILITIES.md) for each phase. Log assignments, dependencies, acceptance criteria, individual results and integration evidence in the [task board](TASK_BOARD.md). Independent specialists work concurrently within the phase, with shared contracts and package installation coordinated by the orchestrator.
 
 ## Phase 0 — Project analysis and engineering documentation
 
 **Deliver** a read-only inventory of the starting project, Git state and supplied material. Initialize Git only when absent. Preserve all existing files. Create the root instructions and README, requirements, this 16-phase plan, progress tracker, agent responsibilities and task board, high- and low-level architecture, API and WebSocket contracts, database design, frontend design, deployment feasibility, decision records, test strategy and actual verification results. Use independent specialist agents and document their outputs. Install no application packages and write no application features.
 
-**Verify** the [documentation checks](testing/README.md), original input, scoring map, exact paths and payloads, database constraints and links. Review unresolved details separately. Commit as `docs: define requirements architecture and implementation roadmap`.
+**Verify** the [documentation checks](../testing/README.md), original input, scoring map, exact paths and payloads, database constraints and links. Review unresolved details separately. Commit as `docs: define requirements architecture and implementation roadmap`.
 
 ## Phase 1 — Monorepo and infrastructure setup
 
@@ -59,7 +59,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 2 — Database design and persistence
 
-**Deliver** the [15-table design](database/DATABASE_DESIGN.md) in Prisma with forward migrations, indexes, repositories, pooling and transactions. Seed `demo`, teams and players idempotently.
+**Deliver** the [15-table design](../database/DATABASE_DESIGN.md) in Prisma with forward migrations, indexes, repositories, pooling and transactions. Seed `demo`, teams and players idempotently.
 
 **Verify** migration on a blank database, repeat seed, foreign keys, rollback, concurrent duplicate rejection for match sequences and predictions, and the remaining uniqueness rules against PostgreSQL. Commit as `feat: implement database schema migrations and persistence layer`.
 
@@ -67,11 +67,11 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 **Deliver** signup and login, Argon2id, bearer JWTs, server-assigned roles, fan and admin guards, protected admin provisioning and login throttling. Build auth screens, logout and expiry handling.
 
-**Verify** the [authentication contract](api/API_CONTRACT.md) and browser flow. Check invalid email, duplicate signup, wrong password, invalid or expired token, attempted self-promotion, denied fan and permitted admin operations. Inspect stored hashes and public responses for accidental disclosure.
+**Verify** the [authentication contract](../api/API_CONTRACT.md) and browser flow. Check invalid email, duplicate signup, wrong password, invalid or expired token, attempted self-promotion, denied fan and permitted admin operations. Inspect stored hashes and public responses for accidental disclosure.
 
 ## Phase 4 — Cricket scoring engine
 
-**Deliver** a pure TypeScript package for [delivery rules and rates](REQUIREMENTS.md). Model strike, legal count, free hits, extras, wickets, partnerships, player totals, innings transitions, chase and results. Establish match format in fixtures.
+**Deliver** a pure TypeScript package for [delivery rules and rates](../REQUIREMENTS.md). Model strike, legal count, free hits, extras, wickets, partnerships, player totals, innings transitions, chase and results. Establish match format in fixtures.
 
 **Verify** dots through boundaries, a wide after five legal balls, no-ball then wide, odd runs at over end, ten wickets, chase, tie, zero denominators, completed-innings rejection and identical reconstruction from history. Reach 95% or higher branch coverage without network or database access.
 
@@ -85,17 +85,17 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 **Deliver** the native `ws` endpoint, room subscriptions, ordered catch-up and buffered transition to live traffic. Implement duplicate and gap handling, heartbeat, exponential reconnect with jitter, bounded backpressure, disconnect cleanup and graceful shutdown.
 
-**Verify** the [deployed protocol](testing/README.md) with 50 concurrent clients and 100 deliveries each. Require all 5,000 receipts, maximum latency below one second and zero missing, repeated or reordered processed deliveries. Exercise offline replay, overlapping events, slow clients and connection cleanup. **Stop until the deployed tests pass.**
+**Verify** the [deployed protocol](../testing/README.md) with 50 concurrent clients and 100 deliveries each. Require all 5,000 receipts, maximum latency below one second and zero missing, repeated or reordered processed deliveries. Exercise offline replay, overlapping events, slow clients and connection cleanup. **Stop until the deployed tests pass.**
 
 ## Phase 7 — Frontend live match centre
 
-**Deliver** responsive match cards, live header, score, player statistics, recent balls, scorecard, match navigation and connection status. Integrate auth. Add the remaining panels as their respective APIs arrive. Use the [client state boundaries](architecture/SYSTEM_DESIGN.md) to persist the cursor and avoid duplicate rendering.
+**Deliver** responsive match cards, live header, score, player statistics, recent balls, scorecard, match navigation and connection status. Integrate auth. Add the remaining panels as their respective APIs arrive. Use the [client state boundaries](../architecture/SYSTEM_DESIGN.md) to persist the cursor and avoid duplicate rendering.
 
 **Verify** continuous updates without refresh, reconnection, skeletons, retry and empty states. Test keyboard, screen reader and reduced motion at 320px, 375px, 768px and desktop widths. Avoid showing invented live content for future features.
 
 ## Phase 8 — Predictions and leaderboard
 
-**Deliver** authenticated next-over predictions, database-coordinated closure on the first delivery, idempotent scoring and live round rankings. Confirm tie-breaking and shortened-over rules from the [decision record](decisions/0003-predictions.md). Integrate both screens.
+**Deliver** authenticated next-over predictions, database-coordinated closure on the first delivery, idempotent scoring and live round rankings. Confirm tie-breaking and shortened-over rules from the [decision record](../decisions/0003-predictions.md). Integrate both screens.
 
 **Verify** simultaneous submissions, a prediction racing an opening wide or no-ball, all bucket boundaries and all nine point combinations. Retry settlement and confirm one award. Exercise incomplete overs, ties, live ranking changes, stale submissions and round isolation.
 
@@ -113,7 +113,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 11 — Ask the Match
 
-**Deliver** validated questions, structured intent classification, the [12 allowed intents](REQUIREMENTS.md), approved query handlers, consistent snapshots, deterministic answer formatting and a grounded refusal. Return the required `{ "answer": "..." }` envelope for answers and refusals. Integrate the questions panel.
+**Deliver** validated questions, structured intent classification, the [12 allowed intents](../REQUIREMENTS.md), approved query handlers, consistent snapshots, deterministic answer formatting and a grounded refusal. Return the required `{ "answer": "..." }` envelope for answers and refusals. Integrate the questions panel.
 
 **Verify** against seeded fixtures for every intent, including ties, empty data, prior rounds, unsupported questions, instruction overrides and provider failures. Ensure no model-generated SQL executes and no statistic is generated without supporting data.
 
@@ -125,7 +125,7 @@ Confirm both applications start, actual database and Redis operations succeed an
 
 ## Phase 13 — Testing, security and observability
 
-**Deliver** consolidated [coverage and test evidence](testing/README.md). Review password storage, authorization, schema and input validation, parameterized queries, XSS prevention, restricted CORS, socket origins, payload limits, rate limits, secret handling, log redaction, dependency scanning and safe errors.
+**Deliver** consolidated [coverage and test evidence](../testing/README.md). Review password storage, authorization, schema and input validation, parameterized queries, XSS prevention, restricted CORS, socket origins, payload limits, rate limits, secret handling, log redaction, dependency scanning and safe errors.
 
 Instrument connected clients, fan-out latency, delivery spacing, replay duration, sequence gaps, API latency, database duration, queue depth, AI failures and latency, memory and event-loop lag with structured logs, OpenTelemetry and Sentry.
 
@@ -159,4 +159,4 @@ Consolidate the README and provide the submission references under `docs/`. Keep
 
 ## Twelfthman extension · Phase 18
 
-Build on the Phase 16–17 fixture feed and rebrand. Prioritize compact score comparisons, a direct demo entry point, responsive navigation and consistent fan controls. Preserve the API, replay order, authentication and scoring rules. Verify the four routes, the workspace checks and the visual scenarios in [test results](testing/TEST_RESULTS.md) before release.
+Build on the Phase 16–17 fixture feed and rebrand. Prioritize compact score comparisons, a direct demo entry point, responsive navigation and consistent fan controls. Preserve the API, replay order, authentication and scoring rules. Verify the four routes, the workspace checks and the visual scenarios in [test results](../testing/TEST_RESULTS.md) before release.

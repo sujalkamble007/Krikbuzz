@@ -60,7 +60,7 @@ Local regression passed with 163 API, 128 engine and 26 database tests. The sand
 
 Browser access was unavailable. Pending visual checks include 320, 375, 768 and 1280px, long team names, both themes, tab focus, reduced motion, offline recovery and live innings transitions. No deployment was performed.
 
-**Historical phase** 15 (production deployment live and audited; follow-ups open). Phase 14, Phase 13, and historical Phase 0 evidence are retained below. Detailed live observations are in the [production audit](../deployment/PHASE_15_AUDIT.md).
+**Historical phase** 15 (production deployment live and audited; follow-ups open). Phase 14, Phase 13, and historical Phase 0 evidence are retained below. Detailed live observations are in the [production audit](../archive/PHASE_15_AUDIT.md).
 
 ## Status legend
 
@@ -167,15 +167,15 @@ Per Phase 0 scope rules, **no application packages were installed, no services w
 
 ## Historical / baseline notes
 
-- Baseline Phase 0 runs (prior to the multi-agent expansion) are recorded in [PROGRESS.md](../PROGRESS.md). That document also notes that Phase 1 work was paused without completed acceptance tests, builds, commits, or deployments.
+- Baseline Phase 0 runs (prior to the multi-agent expansion) are recorded in [PROGRESS.md](../archive/PROGRESS.md). That document also notes that Phase 1 work was paused without completed acceptance tests, builds, commits, or deployments.
 - This file intentionally records only checks directly executed during this QA documentation pass and does **not** claim runtime verification for any application feature.
 
 ## Cross-document observations
 
-During the Phase 0 QA review of [ASSIGNMENT.md](../ASSIGNMENT.md), [REQUIREMENTS.md](../REQUIREMENTS.md), [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), [API_CONTRACT.md](../api/API_CONTRACT.md), [WEBSOCKET_PROTOCOL.md](../api/WEBSOCKET_PROTOCOL.md), [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), and [README.md](README.md), no blocking contradictions were found. The following minor specification boundaries should remain explicit as implementation proceeds:
+During the Phase 0 QA review of [ASSIGNMENT.md](../ASSIGNMENT.md), [REQUIREMENTS.md](../REQUIREMENTS.md), [IMPLEMENTATION_PLAN.md](../archive/IMPLEMENTATION_PLAN.md), [API_CONTRACT.md](../api/API_CONTRACT.md), [WEBSOCKET_PROTOCOL.md](../api/WEBSOCKET_PROTOCOL.md), [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), and [README.md](README.md), no blocking contradictions were found. The following minor specification boundaries should remain explicit as implementation proceeds:
 
 1. **Evaluation points:** M7 (Product quality) and G1 (2-instance Redis Pub/Sub) have no separate point values in the [ASSIGNMENT.md](../ASSIGNMENT.md) table; [REQUIREMENTS.md](../REQUIREMENTS.md) notes this correctly.
-2. **Test-window & receipt counts:** The assignment mandates 50 clients, `< 1 s` delivery, and reconnect replay. The **100 consecutive deliveries / 5,000 receipts** target and `<= 3 s` cadence window details are project choices from [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md).
+2. **Test-window & receipt counts:** The assignment mandates 50 clients, `< 1 s` delivery, and reconnect replay. The **100 consecutive deliveries / 5,000 receipts** target and `<= 3 s` cadence window details are project choices from [IMPLEMENTATION_PLAN.md](../archive/IMPLEMENTATION_PLAN.md).
 3. **API envelopes & status codes:** `GET /api/health`, signup/login envelopes, `{ balls: [...] }`, `/ws?matchId=<id>&since=<seq>`, `type: "ball"`, integer `seq`, and `{ answer: "..." }` are assignment-fixed. Specific success codes (`200` vs `201`), error envelopes (`{ statusCode, message }`), and public read access on `/api/matches`, `/api/matches/:id/balls`, `/api/matches/:id/leaderboard`, and `/ws` are proposed conventions documented in [API_CONTRACT.md](../api/API_CONTRACT.md).
 4. **Sequence width:** [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) stores `balls.seq` as `bigint`, while the JSON wire contract requires a safe integer. Range checking on serialization and cursor validation prevents silent precision loss.
 5. **Provisional Phase 1 probe:** [WEBSOCKET_PROTOCOL.md](../api/WEBSOCKET_PROTOCOL.md) documents a paused Phase 1 `/ws` probe emitting `{ "type": "ready" }`. That probe is connectivity-only and does not satisfy the Phase 6 ball-replay contract.

@@ -56,7 +56,7 @@ docs/
 
 ## Key Design Decisions
 
-See [`docs/decisions/README.md`](docs/decisions/README.md) for full ADRs:
+See [`docs/decisions/README.md`](decisions/README.md) for full ADRs:
 - `0001` — Modular monolith boundaries
 - `0002` — Transactional outbox & replayable delivery history
 - `0003` — Server-authoritative prediction windows & settlement

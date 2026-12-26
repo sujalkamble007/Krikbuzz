@@ -18,7 +18,7 @@ Agent 0 is the principal engineer and orchestrator. Agents 1–10 are logical ro
 
 ## Coordination
 
-1. The orchestrator inspects the repository, reads requirements and tracks tasks in [the task board](TASK_BOARD.md). Shared interfaces and dependency choices must be agreed before parallel implementation.
+1. The orchestrator inspects the repository, reads requirements and tracks tasks in [the task board](archive/TASK_BOARD.md). Shared interfaces and dependency choices must be agreed before parallel implementation.
 2. Each task lists assigned phase, objective, required input and output contracts, dependencies, allowed paths, prohibited edits, test requirements and exit evidence. The orchestrator assigns exclusive ownership for every shared-file edit.
 3. Agents write within their assigned paths and report blockers or requested interface changes to the orchestrator. They must not spawn further agents, independently install dependencies, write the Git index, merge or push. Existing code and data must be preserved.
 4. The orchestrator integrates changes and runs the complete applicable regression checks. QA, security and code review run independently of the implementation role when possible. Assign fixes back to the responsible role and retest.
@@ -35,4 +35,4 @@ Agent 0 is the principal engineer and orchestrator. Agents 1–10 are logical ro
 | 5 · Fix and retest | Assigned corrections, regression checks and documented unresolved blockers |
 | 6 · Completion | Final acceptance evidence, updated progress and task board, local commit and user approval gate |
 
-The assignment and [implementation plan](IMPLEMENTATION_PLAN.md) govern scope. During Phase 0 the agents edit documentation only. A later implementation phase includes only the relevant specialists, and the orchestrator may rotate agents as they complete tasks to keep concurrency useful.
+The assignment and [implementation plan](archive/IMPLEMENTATION_PLAN.md) govern scope. During Phase 0 the agents edit documentation only. A later implementation phase includes only the relevant specialists, and the orchestrator may rotate agents as they complete tasks to keep concurrency useful.
