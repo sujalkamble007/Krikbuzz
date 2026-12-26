@@ -99,7 +99,7 @@ function FeaturedDemoHero({ match }: { match: MatchSummaryDto }) {
         playCricketSound("shot");
         emitCommentaryTagline("enter");
       }}
-      className="group block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 transition-colors hover:border-[var(--brand)] sm:px-6"
+      className="reference-card group block px-4 py-4 transition-colors hover:border-[var(--brand)] sm:px-6"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
         {isLive ? (

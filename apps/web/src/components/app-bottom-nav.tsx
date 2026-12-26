@@ -5,12 +5,23 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type MouseEvent } from "react";
 
 const destinations = [
-  { label: "Home", icon: "⌂", href: "/", view: null },
-  { label: "Live", icon: "◉", href: "/matches/demo", view: "live" },
-  { label: "Predict", icon: "◎", href: "/matches/demo?view=predictions", view: "predictions" },
-  { label: "Fans", icon: "♧", href: "/matches/demo?view=chat", view: "chat" },
-  { label: "Ask", icon: "✧", href: "/matches/demo?view=ask", view: "ask" },
+  { label: "Home", href: "/", view: null },
+  { label: "Live", href: "/matches/demo", view: "live" },
+  { label: "Predict", href: "/matches/demo?view=predictions", view: "predictions" },
+  { label: "Fans", href: "/matches/demo?view=chat", view: "chat" },
+  { label: "Ask AI", href: "/matches/demo?view=ask", view: "ask" },
 ] as const;
+
+function NavIcon({ label }: { label: (typeof destinations)[number]["label"] }) {
+  const paths = {
+    Home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9" /><path d="M9 20v-6h6v6" /></>,
+    Live: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2" /></>,
+    Predict: <><circle cx="12" cy="12" r="9" /><path d="M8 12h8M12 8v8" /><circle cx="12" cy="12" r="3" /></>,
+    Fans: <><path d="M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1" /><circle cx="9" cy="7" r="3" /><path d="M22 20v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74" /></>,
+    "Ask AI": <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z" /></>,
+  } as const;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[label]}</svg>;
+}
 
 export function AppBottomNav() {
   const pathname = usePathname();
@@ -41,11 +52,11 @@ export function AppBottomNav() {
 
   return (
     <nav className="app-bottom-nav" aria-label="Main navigation">
-      {destinations.map(({ label, icon, href, view: nextView }) => {
+      {destinations.map(({ label, href, view: nextView }) => {
         const selected = nextView === null ? pathname === "/" : pathname === "/matches/demo" && view === nextView;
         return (
           <Link key={label} href={href} onClick={(event) => activate(event, nextView, href)} aria-current={selected ? "page" : undefined} className="app-bottom-nav__item">
-            <span aria-hidden="true" className="app-bottom-nav__icon">{icon}</span>
+            <span aria-hidden="true" className="app-bottom-nav__icon"><NavIcon label={label} /></span>
             <span>{label}</span>
           </Link>
         );
