@@ -514,6 +514,39 @@ export class MatchesService {
         player.name,
       ]),
     );
+    const missingPlayerIds = new Set<string>();
+    for (const inningsRow of activeOrLatestRound.innings) {
+      const state = isRecord(inningsRow.stateJson)
+        ? inningsRow.stateJson
+        : null;
+      for (const key of ["batters", "bowlers"] as const) {
+        const group = state && isRecord(state[key]) ? state[key] : null;
+        if (!group) continue;
+        for (const playerId of Object.keys(group)) {
+          if (!players.has(playerId)) missingPlayerIds.add(playerId);
+        }
+      }
+      const partnership =
+        state && isRecord(state.currentPartnership)
+          ? state.currentPartnership
+          : null;
+      if (partnership && Array.isArray(partnership.batters)) {
+        for (const playerId of partnership.batters) {
+          if (typeof playerId === "string" && !players.has(playerId)) {
+            missingPlayerIds.add(playerId);
+          }
+        }
+      }
+    }
+    if (missingPlayerIds.size > 0) {
+      const extraPlayers = await this.prisma.player.findMany({
+        where: { id: { in: [...missingPlayerIds] } },
+        select: { id: true, name: true },
+      });
+      for (const player of extraPlayers) {
+        players.set(player.id, player.name);
+      }
+    }
     const teamFor = (teamId: string) => {
       const team =
         teamId === match.homeTeamId ? match.homeTeam : match.awayTeam;
