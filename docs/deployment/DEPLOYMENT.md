@@ -1,12 +1,12 @@
 # Deployment architecture and platform guide
 
-**Status:** Phase 15 verification is in progress. The project now uses Vercel for the frontend and Fly.io for the persistent API, simulator and WebSocket host. The current live URLs and measured results are in the [Phase 15 audit](../archive/PHASE_15_AUDIT.md). The topology options below preserve the original Phase 0 design analysis.
+The [Phase 15 audit](../archive/PHASE_15_AUDIT.md) records historical deployment observations from 22 December 2026. Sections 2 and 3 preserve the original topology options. See [the workflow summary](#6-github-actions-and-release-checks) for release behavior.
 
 This document separates **assignment requirements** from the [original assignment](../ASSIGNMENT.md) and **project design choices/proposals** from the [implementation plan](../archive/IMPLEMENTATION_PLAN.md), [system design](../architecture/SYSTEM_DESIGN.md), and [decision 0001](../decisions/0001-boundaries.md).
 
-## 1. Live production stack vs assignment requirements
+## 1. Phase 15 production stack and assignment requirements
 
-> The current live production stack and verification status are tracked in [Phase 15 audit](../archive/PHASE_15_AUDIT.md).
+> The following snapshot comes from the [Phase 15 audit](../archive/PHASE_15_AUDIT.md).
 >
 > | Layer | Provider / Config | Region / Details |
 > |---|---|---|
@@ -14,10 +14,10 @@ This document separates **assignment requirements** from the [original assignmen
 > | **Backend / WS / Simulator** | Fly.io (`fly.toml`, `Dockerfile.api`) | `sin` (Singapore), 512 MB shared CPU, `auto_stop_machines = "off"`, `min_machines_running = 1` |
 > | **PostgreSQL** | Neon PostgreSQL 17 | `aws-ap-southeast-1`, pooled `DATABASE_URL` + direct `DATABASE_DIRECT_URL` |
 > | **Redis** | Upstash Redis | `ap-southeast-1`, TLS (`rediss://`) |
-> | **CI** | GitHub Actions (`.github/workflows/ci.yml`) | Active and green on `c89df26` / `3ca3676` |
+> | **CI** | GitHub Actions (`.github/workflows/ci.yml`) | Passed on `c89df26` / `3ca3676` |
 >
 > - **Assignment requirements:** A single public HTTPS/WSS origin serving the web client, all ten HTTP contract routes under `/api/*`, and a native WebSocket hub at `/ws?matchId=<id>&since=<seq>`; an always-live `demo` match producing at least one ball every 3 seconds; 50 concurrent WebSocket clients receiving every ball within 1 second; persistent storage; and an LLM for commentary, Q&A, and moderation.
-> - **Remaining blockers:** Coordinated credential rotation and single-origin gateway routing (Vercel rewrites cannot upgrade native WebSockets).
+> - **Open at the time:** Coordinated credential rotation and single-origin gateway routing (Vercel rewrites cannot upgrade native WebSockets).
 
 ## 2. Deployment architecture and topology options
 
@@ -159,36 +159,27 @@ The command prompts for the name, new email, password twice and provisioning sec
 
 *Note:* `apps/web/next.config.ts` automatically sets `NEXT_PUBLIC_WS_ORIGIN` when `BACKEND_ORIGIN` is HTTPS so the browser upgrades WebSockets directly against Fly.io.
 
-## 6. CI/CD pipeline (GitHub Actions)
+## 6. GitHub Actions and release checks
 
-`.github/workflows/ci.yml` is active and green on `c89df26` and `3ca3676` (including Prisma client generation and isolated Postgres 17 / Redis 7 migration and seed steps). The pipeline runs on every pull request and push to `main`:
+The [CI workflow](../../.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Gitleaks scans the checked-out files with redacted output. The build uses Node 22, pnpm, PostgreSQL 17 and Redis 7. It installs locked dependencies, generates Prisma Client, checks formatting, lint and types, migrates and seeds an isolated database, runs `pnpm test` across all four workspaces and builds the project.
+
+The [Fly workflow](../../.github/workflows/fly-deploy.yml) runs independently on pushes to `main` that match its path filters, or on manual dispatch. It checks for `FLY_API_TOKEN` and runs `flyctl deploy --remote-only`. A matching push can deploy before CI finishes. The [Fly configuration](../../fly.toml) runs `pnpm --filter @krikbuzz/database db:migrate` as the release command and probes `GET /api/health`.
 
 ```mermaid
 flowchart LR
-    Checkout["Checkout + pnpm cache"] --> Quality["Lint + format check + typecheck"]
-    Quality --> Unit["Unit tests (pure engine, services)"]
-    Quality --> Audit["Dependency audit + secret scan"]
-    Unit --> Integration["Integration tests (Postgres 17 + Redis 7 services)"]
-    Integration --> Contract["Contract tests (HTTP + WS replay)"]
-    Contract --> Build["Production build (web, api, simulator, worker)"]
-    Build --> Gate{"Main branch & checks green?"}
-    Gate -->|Yes| Deploy["Deploy migrations -> backend -> frontend"]
-    Deploy --> Smoke["Post-deploy smoke (HTTPS health + WSS upgrade)"]
+    PR["Pull request"] --> CI["CI checks, tests and build"]
+    Main["Push to main"] --> CI
+    Main -->|Matching paths| Fly["Fly API deployment"]
+    Manual["Manual dispatch"] --> Fly
+    Fly --> Migration["Release migration"]
+    Migration --> Health["Fly HTTP health check"]
 ```
 
-| Stage | Key actions | Gate |
-|---|---|---|
-| **Static quality** | `pnpm format:check`, `pnpm lint`, `pnpm typecheck` | Fail fast on any error |
-| **Unit tests** | Jest tests including `packages/cricket-engine` (≥ 95% branch coverage target) | Required before build |
-| **Integration tests** | Ephemeral GitHub Actions `postgres:17-alpine` and `redis:7-alpine` service containers; run Prisma migrations, seed, concurrency, and outbox tests | Required before deploy |
-| **Contract tests** | Supertest HTTP envelope checks + native `ws` replay ordering checks against ephemeral stack | Required before deploy |
-| **Build** | `pnpm build` with `NODE_ENV=production` and non-secret placeholder `BACKEND_ORIGIN` | Required before deploy |
-| **Security audit** | `pnpm audit --prod` (high/critical threshold), secret scanning, and review of committed lockfile | Block critical/secret findings |
-| **Deployment gate** | Run only on `main` after all checks pass: apply forward migrations (`prisma migrate deploy`), roll backend/simulator/worker, deploy frontend, then verify `GET /api/health` and WSS upgrade | Auto-alert / halt on smoke failure |
+Verify the frontend revision separately in Vercel. After a release, check readiness at `/api/ready`, fetch demo history and verify WSS upgrade, replay and live delivery from the public origin. Neither workflow deploys the frontend, runs a deployed WSS smoke test or automatically rolls back on a failed smoke test.
 
-## 7. Production deployment checklist
+## 7. Historical production deployment checklist
 
-Execute this checklist in Phase 15 (and applicable subset in Phase 1 and Phase 6):
+These marks reflect Phase 15 on 22 December 2026. Recheck them for each release.
 
 - [x] **Neon PostgreSQL:** Provisioned in `aws-ap-southeast-1` with TLS (`sslmode=require`), pooled (`DATABASE_URL`), and direct (`DATABASE_DIRECT_URL`) URLs.
 - [x] **Database migrations:** Applied via `prisma migrate deploy` using `DATABASE_DIRECT_URL` before traffic switches.

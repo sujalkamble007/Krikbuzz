@@ -5,6 +5,9 @@ All notable changes to Twelfthman (Krikbuzz Live) are documented in this file.
 ## Unreleased
 
 ### Added
+
+- MIT license for project code and a local setup guide covering JWT generation, service URLs and shared package builds.
+- Web tests in the root `pnpm test` command.
 - Open-source readiness files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, `DESIGN.md`, `docs/ARCHITECTURE.md`, root dotfiles (`.editorconfig`, `.gitattributes`, `.nvmrc`, `.prettierrc.json`), and `.github/` issue/PR/Dependabot templates.
 - SEO metadata (`metadataBase`, Open Graph, Twitter card, canonical URL), `robots.txt`, `sitemap.xml`, and `noindex, nofollow` on `/operator/provision`.
 - Natural Hinglish UI copy across hero banner, broadcast toasts, Ask panel, ball feed, match list, and scoreboard empty states.

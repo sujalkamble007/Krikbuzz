@@ -1,4 +1,6 @@
-# Test results
+# Historical test results
+
+These runs cover work through 23 December 2026. Counts, pending checks and deployed observations apply to their recorded revisions. As of 27 December 2026, the root `pnpm test` command includes the web suite alongside API, database and cricket engine tests. Check the CI run for the revision under review.
 
 ## Phase 19 M2 live-feed increment · 23 December 2026
 

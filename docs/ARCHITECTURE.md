@@ -1,6 +1,8 @@
 # Architecture — Twelfthman (Krikbuzz Live)
 
-Twelfthman is structured as a **modular monolith** in a pnpm + Turborepo workspace. Keeping domain logic, persistence, HTTP/WebSocket transport, and async AI work inside well-defined module boundaries keeps local development and deployment simple while preserving clear scaling seams.
+Twelfthman is a **modular monolith** in a pnpm + Turborepo workspace. Next.js renders the match centre. NestJS owns match writes, REST endpoints, WebSocket rooms and background work. PostgreSQL stores match history so a client can recover missed deliveries even after a socket disconnects.
+
+Start with the [HTTP contract](api/API_CONTRACT.md) and [WebSocket protocol](api/WEBSOCKET_PROTOCOL.md) for payloads, or see the [system design](architecture/SYSTEM_DESIGN.md) and [database design](database/DATABASE_DESIGN.md) for diagrams.
 
 ## Repository Structure
 
@@ -28,7 +30,7 @@ apps/
       components/       Scoreboard, match feed, teams, predictions, chat, Ask, nav, theme
       lib/              Typed API/WS clients, FX audio, offline IndexedDB helpers
 packages/
-  cricket-engine/       Pure TypeScript cricket rules, scoring & formatting (100% stmt/line coverage)
+  cricket-engine/       Pure TypeScript cricket rules, scoring & formatting
   database/             Prisma schema, migrations, seed script, repository helpers
 infrastructure/
   gateway/              Optional Caddy dual-process reverse proxy & start script
@@ -47,6 +49,11 @@ docs/
 3. **Reconnect & replay:** Clients track the last accepted `seq`, fetch missed balls via ordered REST replay (`GET /api/matches/:id/balls?since=...`), deduplicate by `seq`, and only advance the cursor after validation succeeds. A stall watchdog detects silent feeds and triggers recovery.
 4. **Scorecard & squads:** `GET /api/matches/:id/scorecard` aggregates the active/latest round plus persisted squad data in bounded queries to stay safe within tight memory limits (512 MB).
 
+### Ordering and prediction rules
+
+- Connect to `/ws?matchId=demo&since=<seq>` with the last accepted sequence. The hub buffers live events during replay. Preserve this order when changing either transport. A new round of `demo` continues the match sequence.
+- The server closes predictions on the first delivery of the over, including wides and no-balls. A client countdown is only a display aid. Retries must preserve the original prediction and avoid awarding points twice.
+
 ## AI Architecture & Guardrails
 
 - **Asynchronous commentary:** Generated off the simulator's critical path with provider pacing, cooldowns, and deterministic fallback. Generated text is validated against recorded ball facts (runs, wickets, overs, extras) before persistence.
@@ -61,5 +68,5 @@ See [`docs/decisions/README.md`](decisions/README.md) for full ADRs:
 - `0002` — Transactional outbox & replayable delivery history
 - `0003` — Server-authoritative prediction windows & settlement
 - `0004` — Grounded, non-blocking AI boundaries
-- `0005` — Shared delivery state machine in `@krikbuzz/cricket-engine`
+- `0005` — Shared match application command
 - `0006` — Operator-only admin provisioning

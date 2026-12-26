@@ -4,7 +4,7 @@ Visual tokens and interaction rules are defined in [`apps/web/src/app/globals.cs
 
 ## Colors & Themes
 
-Dark mode is the default theme (`<html class="dark">`); users can toggle between light and dark modes in the header.
+Dark mode is the default theme (`<html class="dark">`). Users can toggle between light and dark modes in the header.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
@@ -46,3 +46,10 @@ The live scoreboard hero (`.stadium-hero`) intentionally stays dark green/slate 
 - **Motion:** Subtle GPU-composited transitions (`ball-row-enter`, `toast-slide-up`, `score-tick`, `event-flash`, `event-flash-wicket`), with full `@media (prefers-reduced-motion: reduce)` disablement.
 - **Sound:** Synthesized Web Audio cricket effects (`shot`, `boundary`, `six`, `wicket`, `click`) in `apps/web/src/lib/cricket-fx.ts`. Audio is gated behind a first user gesture, routed through a master `GainNode(0.8)`, rate-limited by per-kind cooldowns, and controllable via the header mute toggle.
 - **Tone:** Natural Hinglish copy paired with standard cricket terminology (`overs`, `innings`, `CRR`, `RRR`, `target`, `boundary`, `wicket`).
+
+## Review checklist
+
+- Check a narrow phone viewport and both sides of the 700px navigation breakpoint. Confirm the last feed item, commentary toast and chat composer stay clear of navigation and safe areas.
+- Switch themes and reload. Check focus indicators, text contrast (4.5:1 for normal text), 44px touch targets and keyboard navigation through match tabs.
+- Load a match with existing deliveries, then reconnect. Historical boundaries and wickets should remain readable without replaying the celebration. Verify live events with reduced motion and mute enabled.
+- Test offline and catching-up states. Use a visible text label for connection status so colour is never the only cue.
