@@ -665,7 +665,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }>({ matchId, entries: {} });
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
   const selectTab = (tab: MatchTabId) => {
-    const href = tab === "live" ? window.location.pathname : `${window.location.pathname}?view=${tab}`;
+    const href =
+      tab === "live"
+        ? window.location.pathname
+        : `${window.location.pathname}?view=${tab}`;
     if (window.location.pathname + window.location.search === href) return;
     window.history.pushState(null, "", href);
     window.dispatchEvent(new Event("twelfthman:match-view"));

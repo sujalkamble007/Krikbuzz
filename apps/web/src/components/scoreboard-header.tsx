@@ -261,8 +261,8 @@ export function ScoreboardHeader({
           </div>
         </div>
 
-        {/* Over/Score Banner */}
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        {/* Keep the match identity and score together at every viewport width. */}
+        <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-5">
           <div className="min-w-0">
             {match ? (
               <>
@@ -291,7 +291,7 @@ export function ScoreboardHeader({
                     </span>
                   </div>
                 </div>
-                <h1 className="mt-2.5 break-words text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                <h1 className="mt-2 break-words text-lg font-extrabold tracking-tight text-white sm:text-2xl">
                   {match.homeTeam.name}{" "}
                   <span className="font-normal text-white/60">vs</span>{" "}
                   {match.awayTeam.name}
@@ -313,16 +313,16 @@ export function ScoreboardHeader({
             )}
           </div>
 
-          <div className="flex w-full flex-wrap items-end justify-between gap-3 sm:w-auto sm:flex-col sm:items-end sm:gap-1.5">
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-4xl font-black leading-none tracking-tight text-white tabular-nums drop-shadow-sm sm:text-5xl">
+          <div className="flex min-w-0 items-end justify-between gap-3 border-t border-white/15 pt-3 sm:flex-col sm:items-end sm:gap-1 sm:border-0 sm:pt-0">
+            <div className="flex min-w-0 items-baseline gap-2.5">
+              <span className="text-[clamp(2.5rem,10vw,4.5rem)] font-black leading-none tracking-tight text-white tabular-nums drop-shadow-sm">
                 {score ? `${score.runs}/${score.wickets}` : "0/0"}
               </span>
-              <span className="rounded-md border border-white/15 bg-black/20 px-2 py-0.5 text-xs font-bold text-emerald-100 tabular-nums backdrop-blur-sm sm:text-sm">
+              <span className="shrink-0 rounded-md border border-white/15 bg-black/20 px-2 py-0.5 text-xs font-bold text-emerald-100 tabular-nums backdrop-blur-sm sm:text-sm">
                 {score ? score.overs : "0.0"} ov
               </span>
             </div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100/80 tabular-nums sm:text-sm">
+            <p className="shrink-0 text-xs font-semibold uppercase tracking-wider text-emerald-100/80 tabular-nums sm:text-sm">
               CRR{" "}
               <span className="font-extrabold text-white">
                 {formatRunRate(currentRunRate)}
@@ -431,7 +431,7 @@ export function ScoreboardHeader({
           ) : (
             <ol
               aria-label="Recent deliveries, newest first"
-              className="mt-2.5 flex flex-wrap items-center gap-2 pb-1"
+              className="scrollbar-hide mt-2.5 flex items-center gap-2 overflow-x-auto pb-1"
             >
               {stripBalls.map((ball) => {
                 const label = describeBall(ball);
