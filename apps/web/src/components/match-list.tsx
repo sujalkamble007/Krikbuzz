@@ -502,11 +502,6 @@ export function MatchList() {
     return null;
   }, [featuredState, feedState]);
 
-  const secondaryMatches = useMemo(() => {
-    if (featuredState.status !== "ready" || !featuredDemoMatch) return [];
-    return featuredState.matches.filter((m) => m.id !== featuredDemoMatch.id);
-  }, [featuredState, featuredDemoMatch]);
-
   const emptyMessage =
     {
       live: "Abhi koi live match",
@@ -560,33 +555,6 @@ export function MatchList() {
             >
               Retry
             </button>
-          </div>
-        )}
-
-        {secondaryMatches.length > 0 && (
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {secondaryMatches.map((match) => (
-              <Link
-                key={match.id}
-                href={`/matches/${encodeURIComponent(match.id)}`}
-                className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 transition-colors hover:border-[var(--brand)]"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                    {match.series ? `${match.series} · ` : ""}
-                    {match.homeTeam.shortName} vs {match.awayTeam.shortName}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                    {match.innings
-                      ? `${match.innings.runs}/${match.innings.wickets} (${match.innings.overs} ov)`
-                      : "Waiting for first ball"}
-                  </p>
-                </div>
-                <StatusPill
-                  state={match.roundStatus === "active" ? "LIVE" : "UPCOMING"}
-                />
-              </Link>
-            ))}
           </div>
         )}
       </section>
