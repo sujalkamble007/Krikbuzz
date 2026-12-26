@@ -60,7 +60,7 @@ jobs:
 
       - name: Setup pnpm
         # Reads packageManager (pnpm@10.20.0) from package.json
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
