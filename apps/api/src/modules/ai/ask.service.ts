@@ -117,6 +117,33 @@ function readMaxOversFromState(stateJson: unknown, fallback: number): number {
   return fallback;
 }
 
+function formatConversationalFallback(
+  intent: AllowedAskIntent,
+  verifiedFacts: string,
+): string {
+  switch (intent) {
+    case "CURRENT_SCORE":
+      return `Here's where things stand right now: ${verifiedFacts}`;
+    case "TOP_SCORER":
+      return `Leading the batting chart so far — ${verifiedFacts}`;
+    case "BEST_BOWLER":
+      return `Top of the bowling figures right now: ${verifiedFacts}`;
+    case "LAST_WICKET":
+      return `On the latest breakthrough: ${verifiedFacts}`;
+    case "TOTAL_SIXES":
+    case "TOTAL_FOURS":
+      return `Checking the boundary tally — ${verifiedFacts}`;
+    case "RUN_RATE":
+      return `Looking at the scoring tempo: ${verifiedFacts}`;
+    case "PARTNERSHIP":
+      return `Here's the current stand in the middle: ${verifiedFacts}`;
+    case "TARGET":
+      return `Here's the chase picture right now: ${verifiedFacts}`;
+    default:
+      return `From the live match data: ${verifiedFacts}`;
+  }
+}
+
 function readPartnershipFromState(
   stateJson: unknown,
 ): { runs: number; balls: number; batters: readonly [string, string] } | null {
@@ -551,15 +578,21 @@ export class AskService {
       this.env.matchMaxOvers,
     );
     if (parsed.data.mode === "facts") {
-      return { answer: verifiedFacts };
+      return { answer: formatConversationalFallback(intent, verifiedFacts) };
     }
 
-    return {
-      answer: await this.answerGenerator.generate({
-        question,
-        intent,
-        verifiedFacts,
-      }),
-    };
+    try {
+      return {
+        answer: await this.answerGenerator.generate({
+          question,
+          intent,
+          verifiedFacts,
+        }),
+      };
+    } catch {
+      // Seamlessly return a natural, DB-grounded response when AI is rate-limited
+      // or temporarily unavailable instead of blocking fans with a 503 banner.
+      return { answer: formatConversationalFallback(intent, verifiedFacts) };
+    }
   }
 }
