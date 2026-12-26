@@ -469,34 +469,41 @@ export class MatchesService {
       include: {
         homeTeam: { include: { players: true } },
         awayTeam: { include: { players: true } },
-        rounds: {
-          orderBy: { roundNo: "desc" },
-          include: {
-            innings: {
-              orderBy: { inningsNo: "asc" },
-              include: {
-                overs: {
-                  orderBy: { overNo: "asc" },
-                  include: {
-                    balls: {
-                      orderBy: { seq: "asc" },
-                      include: {
-                        dismissedPlayer: { select: { name: true } },
-                      },
-                    },
-                  },
+      },
+    });
+    if (!match) throw new NotFoundException("Match not found");
+
+    const roundInclude = {
+      innings: {
+        orderBy: { inningsNo: "asc" as const },
+        include: {
+          overs: {
+            orderBy: { overNo: "asc" as const },
+            include: {
+              balls: {
+                where: { isWicket: true },
+                orderBy: { seq: "asc" as const },
+                include: {
+                  dismissedPlayer: { select: { name: true } },
                 },
               },
             },
           },
         },
       },
-    });
-    if (!match) throw new NotFoundException("Match not found");
+    };
 
     const activeOrLatestRound =
-      match.rounds.find((round) => round.status === "active") ??
-      match.rounds[0];
+      (await this.prisma.matchRound.findFirst({
+        where: { matchId, status: "active" },
+        orderBy: { roundNo: "desc" },
+        include: roundInclude,
+      })) ??
+      (await this.prisma.matchRound.findFirst({
+        where: { matchId },
+        orderBy: { roundNo: "desc" },
+        include: roundInclude,
+      }));
     if (!activeOrLatestRound) {
       return { matchId, roundNo: null, innings: [] };
     }
