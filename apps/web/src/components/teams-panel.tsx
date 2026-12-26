@@ -14,12 +14,15 @@ const PLAYER_AVATAR_URLS: Readonly<Record<string, string>> = {
   // England XI (fourth Test) — bundled locally from Wikimedia Commons (CC)
   "zak crawley": "/players/zak-crawley.jpg",
   "ben duckett": "/players/ben-duckett.jpg",
+  "jacob bethell": "/players/jacob-bethell.png",
   "joe root": "/players/joe-root.jpg",
   "harry brook": "/players/harry-brook.jpg",
   "ben stokes": "/players/ben-stokes.jpg",
   "jamie smith": "/players/jamie-smith.jpg",
   "will jacks": "/players/will-jacks.jpg",
+  "gus atkinson": "/players/gus-atkinson.png",
   "brydon carse": "/players/brydon-carse.jpg",
+  "josh tongue": "/players/josh-tongue.png",
   // Australia XI (fourth Test) — bundled locally from Wikimedia Commons (CC)
   "travis head": "/players/travis-head.jpg",
   "jake weatherald": "/players/jake-weatherald.jpg",
@@ -57,7 +60,7 @@ export function PlayerAvatar({
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`shrink-0 rounded-full object-cover object-top ring-2 ${sizeClassName} ${avatarClassName}`}
+        className={`shrink-0 rounded-full bg-white/95 object-cover object-top ring-2 ${sizeClassName} ${avatarClassName}`}
       />
     );
   }
