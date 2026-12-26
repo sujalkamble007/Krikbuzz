@@ -60,7 +60,7 @@ import { emitCommentaryTagline } from "./commentary-toast";
 import { LeaderboardPanel } from "./leaderboard-panel";
 import { PredictionsPanel } from "./predictions-panel";
 import { ScoreboardHeader } from "./scoreboard-header";
-import { TeamsPanel } from "./teams-panel";
+import { PlayerAvatar, TeamsPanel } from "./teams-panel";
 import { WicketAlerts } from "./wicket-alerts";
 
 type MatchTabId =
@@ -476,12 +476,25 @@ function ScorecardTable({
                 {innings.batters.map((batter) => (
                   <tr key={batter.playerId}>
                     <td className="py-3 pr-3 font-semibold text-[var(--text-primary)]">
-                      {batter.name}
-                      <span
-                        className={`ml-2 text-xs font-normal ${batter.isOut ? "text-[var(--text-secondary)]" : "text-emerald-500"}`}
-                      >
-                        {batter.isOut ? batter.dismissal : "not out"}
-                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar
+                          name={batter.name}
+                          sizeClassName="h-8 w-8 text-[11px]"
+                        />
+                        <div className="min-w-0">
+                          <span className="text-[var(--text-primary)]">
+                            {batter.name}
+                            {!batter.isOut && (
+                              <span className="ml-1 text-[#c8f560]">*</span>
+                            )}
+                          </span>
+                          <span
+                            className={`ml-2 text-xs font-normal ${batter.isOut ? "text-[var(--text-secondary)]" : "text-emerald-500"}`}
+                          >
+                            {batter.isOut ? batter.dismissal : "not out"}
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-2 py-3 text-right font-bold tabular-nums">
                       {batter.runs}
@@ -1002,6 +1015,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId, matchReady, chatAttempt, ingestChatMessage]);
 
+  const scorecardRefreshSeq = balls[balls.length - 1]?.seq ?? 0;
   useEffect(() => {
     if (
       !matchReady ||
@@ -1027,7 +1041,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         if (!controller.signal.aborted) setScorecardLoading(false);
       });
     return () => controller.abort();
-  }, [activeTab, balls.length, isOffline, matchId, matchReady]);
+  }, [activeTab, scorecardRefreshSeq, isOffline, matchId, matchReady]);
 
   // Hydrate persisted AI commentary map once match metadata is ready.
   useEffect(() => {

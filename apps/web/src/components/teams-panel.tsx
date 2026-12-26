@@ -34,12 +34,14 @@ const PLAYER_AVATAR_URLS: Readonly<Record<string, string>> = {
   "josh hazlewood": "/players/josh-hazlewood.jpg",
 };
 
-function PlayerAvatar({
+export function PlayerAvatar({
   name,
-  avatarClassName,
+  avatarClassName = "bg-slate-700 text-slate-100 ring-white/20",
+  sizeClassName = "h-16 w-16 text-lg",
 }: {
   name: string;
-  avatarClassName: string;
+  avatarClassName?: string;
+  sizeClassName?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const src = PLAYER_AVATAR_URLS[name.trim().toLowerCase()];
@@ -55,7 +57,7 @@ function PlayerAvatar({
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`h-16 w-16 rounded-full object-cover object-top ring-2 ${avatarClassName}`}
+        className={`shrink-0 rounded-full object-cover object-top ring-2 ${sizeClassName} ${avatarClassName}`}
       />
     );
   }
@@ -63,7 +65,7 @@ function PlayerAvatar({
   return (
     <div
       aria-hidden="true"
-      className={`flex h-16 w-16 items-center justify-center rounded-full text-lg font-extrabold tracking-wide ring-2 ${avatarClassName}`}
+      className={`flex shrink-0 items-center justify-center rounded-full font-extrabold tracking-wide ring-2 ${sizeClassName} ${avatarClassName}`}
     >
       {getInitials(name)}
     </div>

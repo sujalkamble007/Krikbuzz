@@ -315,6 +315,24 @@ export function ScoreboardHeader({
 
           <div className="flex min-w-0 items-end justify-between gap-3 border-t border-white/15 pt-3 sm:flex-col sm:items-end sm:gap-1 sm:border-0 sm:pt-0">
             <div className="flex min-w-0 items-baseline gap-2.5">
+              {(isWicketFlash || isBoundaryFlash) && (
+                <span
+                  aria-live="polite"
+                  className={`shrink-0 self-center rounded-md px-2 py-0.5 text-xs font-black uppercase tracking-wider shadow-sm ${
+                    isWicketFlash
+                      ? "bg-rose-500 text-white"
+                      : displayBall?.batRuns === 6
+                        ? "bg-amber-300 text-slate-950"
+                        : "bg-[#c8f560] text-slate-950"
+                  }`}
+                >
+                  {isWicketFlash
+                    ? "WICKET!"
+                    : displayBall?.batRuns === 6
+                      ? "SIX!"
+                      : "FOUR!"}
+                </span>
+              )}
               <span className="text-[clamp(2.5rem,10vw,4.5rem)] font-black leading-none tracking-tight text-white tabular-nums drop-shadow-sm">
                 {score ? `${score.runs}/${score.wickets}` : "0/0"}
               </span>
