@@ -10,10 +10,10 @@ Chrome at 390 × 844 and 1440 × 900, using the site's public demo fan. I advanc
 
 ## Design baseline
 
-- Full-bleed mobile canvas. At desktop widths centre a roughly 430px app inside a rounded dark frame on a pale lavender grid, as seen in the desktop capture. Drop the frame on narrow or short screens. Use dynamic viewport height and safe-area padding.
+- Full-width responsive canvas. Use the reference's mobile density on phones, then reflow cards and match panels across the available tablet and desktop width. Keep content readable with a generous maximum content width. Use dynamic viewport height and safe-area padding.
 - Start with near-black #090e16, navy panels around #121b26, fine slate borders, off-white text, cool grey secondary text and lime around #c8f46a for actions and selection. Use red for wickets and live indicators, blue for fours and lime for sixes. Always pair colour with text or symbols. Keep the existing light theme as an option.
 - Use 16px outer gutters, 8–16px gaps, 12–16px card corners, rounded filter pills and 44px minimum targets. Use tabular score digits, 48–56px primary scores, 18–22px headings and readable body text. Verify against captures at normal and enlarged text sizes.
-- Pin Home, Live, Predict, Fans and Ask AI at the bottom. Place a compact tappable live score above it on secondary screens. Reserve space for both and the keyboard. Keep one vertical scroll area per view, restore scroll and focus on Back, and scroll selected horizontal tabs into view.
+- Pin Home, Live, Predict, Fans and Ask AI at the bottom on phones. Place the same destinations below the header on wider screens. Reserve space for navigation and the keyboard. Keep one vertical scroll area per view, restore scroll and focus on Back, and scroll selected horizontal tabs into view.
 
 ## Delivery sequence
 
@@ -21,7 +21,7 @@ Each row is a review checkpoint. Compare the working screen with the gallery bef
 
 | Step | Deliverable | Acceptance |
 | --- | --- | --- |
-| 1 · Shell | Define theme tokens, shared header, badge, button, tabs, bottom bar and desktop frame in the web layout and styles. Keep match-centre.tsx as the owner of the current match connection while extracting views. | Switch destinations and use Back without losing the match, creating duplicate sockets or hiding the last row. Existing match URLs still work. |
+| 1 · Shell | Define theme tokens, shared header, badge, button and responsive navigation in the web layout and styles. Keep match-centre.tsx as the owner of the current match connection while extracting views. | Switch destinations and use Back without losing the match, creating duplicate sockets or hiding the last row. Existing match URLs still work. |
 | 2 · Entry | Three skippable introductions for scores, predictions and community. Use an original floodlight illustration, progress dots and full-width action. Rework login and signup with a large brand area, rounded form, password reveal, guest entry and clear switching. Style operator provisioning consistently. | Returning fans and direct links bypass onboarding. Guest scores open without signing in. Keep server roles, validation and protected admin restart. Offer demo fill only with an approved isolated fan account. |
 | 3 · Home | Rebuild match-list.tsx around a search, bell and avatar header, swipeable fixture cards with position dots, freshness text, shortcut chips, featured live match and previews for prediction, rankings, chat and Ask. Add search, schedule and team views. | Each preview opens the right destination. Distinguish external fixtures from the always-live demo. Show Ashes as upcoming until active. Test empty search, stale feed and offline states. |
 | 4 · Live and scorecard | Compact match header with flags, status and scrollable tabs. Lead with score, overs, rates, chase, active batters, bowler and partnership. Use innings selectors, batting and bowling tables, extras, wickets and offline timestamp. Add Info, Squads, Overs, Graphs, Highlights and Commentary. | Verify scorecard parity after wides, wickets, innings changes and reconnect. Plot cumulative runs and over totals with wicket markers and accessible tables. Keep three summary highlights per innings separate from the event timeline. Gate standings and News on real data. |
@@ -41,8 +41,8 @@ Each row is a review checkpoint. Compare the working screen with the gallery bef
 
 ## First review
 
-Implement only the shared shell and one real Home-to-Live navigation path first. Compare phone and desktop screenshots with the reference, including the fixed bar and visible score. Review the desktop frame and typography before extending the pattern to all screens. No production changes are part of this plan.
+Implement only the shared shell and one real Home-to-Live navigation path first. Compare phone and desktop screenshots with the reference, including the navigation and visible score. Review the responsive layout and typography before extending the pattern to all screens. No production changes are part of this plan.
 
 ### Checkpoint 1 implementation evidence
 
-The shared shell now uses a dark navy canvas, lime selection, a centred 430px desktop frame and a fixed five-destination bottom navigation. Home opens the existing live match. Live, Predict, Fans and Ask select panels in the mounted match centre and keep the existing connection owner. Browser history reflects selections and Back restores the panel. Direct `?view=` links also select their panel. A local Chrome run at 1440 × 900 confirmed the rendered frame and navigation selection. The web lint, typecheck, 30 tests and webpack production build passed. The Home content, match card and inner match panels still need their planned redesign in later checkpoints. The current screenshot of this checkpoint is a local inspection artifact, while the reference captures remain in `railway-reference/`.
+The shared shell uses a dark navy canvas, lime selection and five destinations. They sit at the bottom on phones and below the header on wider screens. The layout fills available width and existing responsive grids reflow naturally. Home opens the existing live match. Live, Predict, Fans and Ask select panels in the mounted match centre and keep the existing connection owner. Browser history reflects selections and Back restores the panel. Direct `?view=` links also select their panel. The Home content, match card and inner match panels still need their planned redesign in later checkpoints. The reference captures remain in `railway-reference/`.
