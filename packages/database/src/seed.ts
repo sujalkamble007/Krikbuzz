@@ -271,16 +271,18 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
     where: { id: DEMO_MATCH_ID },
     create: {
       id: DEMO_MATCH_ID,
-      homeTeamId: "ind",
+      homeTeamId: "eng",
       awayTeamId: "aus",
       lastSeq: 0n,
       nextDueAt: null,
     },
-    update: {},
+    update: {
+      homeTeamId: "eng",
+      awayTeamId: "aus",
+    },
   });
 
-  // Keep the existing India v Australia demo history intact and expose an
-  // additive Ashes fixture for the new match catalogue and future simulator.
+  // Expose the additive Ashes fixture alongside the England v Australia demo match.
   await prisma.match.upsert({
     where: { id: ASHES_MATCH_ID },
     create: {
@@ -329,7 +331,7 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
       data: {
         roundId: round.id,
         inningsNo: 1,
-        battingTeamId: "ind",
+        battingTeamId: "eng",
         runs: 0,
         wickets: 0,
         legalBalls: 0,
