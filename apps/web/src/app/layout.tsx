@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AuthNav } from "../components/auth-nav";
+import { AppBottomNav } from "../components/app-bottom-nav";
 import { AuthProvider } from "../components/auth-provider";
 import { CommentaryToast } from "../components/commentary-toast";
 import { PwaRegister } from "../components/pwa-register";
@@ -23,11 +24,11 @@ export const viewport: Viewport = {
 };
 
 // Synchronously apply stored theme before hydration to avoid flash of wrong theme.
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("krikbuzz:theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("krikbuzz:theme");if(t==="light"){document.documentElement.classList.remove("dark");}else{document.documentElement.classList.add("dark");}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
@@ -42,7 +43,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <AuthProvider>
             <AuthNav />
-            {children}
+            <div className="app-screen">{children}</div>
+            <AppBottomNav />
           </AuthProvider>
           <CommentaryToast />
         </ThemeProvider>

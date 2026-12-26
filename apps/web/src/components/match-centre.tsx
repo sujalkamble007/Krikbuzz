@@ -664,6 +664,26 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     entries: Record<number, CommentaryItemDto>;
   }>({ matchId, entries: {} });
   const [activeTab, setActiveTab] = useState<MatchTabId>("live");
+  const selectTab = (tab: MatchTabId) => {
+    const href = tab === "live" ? window.location.pathname : `${window.location.pathname}?view=${tab}`;
+    if (window.location.pathname + window.location.search === href) return;
+    window.history.pushState(null, "", href);
+    window.dispatchEvent(new Event("twelfthman:match-view"));
+  };
+  useEffect(() => {
+    const syncView = () => {
+      const requested = new URLSearchParams(window.location.search).get("view");
+      const tab = MATCH_TABS.find(({ id }) => id === requested);
+      setActiveTab(tab?.id ?? "live");
+    };
+    syncView();
+    window.addEventListener("popstate", syncView);
+    window.addEventListener("twelfthman:match-view", syncView);
+    return () => {
+      window.removeEventListener("popstate", syncView);
+      window.removeEventListener("twelfthman:match-view", syncView);
+    };
+  }, []);
   const [simulating, setSimulating] = useState(false);
   const [simulateError, setSimulateError] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
@@ -1487,7 +1507,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
 
     event.preventDefault();
     playCricketSound("click");
-    setActiveTab(nextTab.id);
+    selectTab(nextTab.id);
     tabRefs.current[nextTab.id]?.focus();
   };
 
@@ -1649,7 +1669,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   if (tab.id !== activeTab) {
                     playCricketSound("click");
                   }
-                  setActiveTab(tab.id);
+                  selectTab(tab.id);
                 }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className="min-h-12 min-w-[4.5rem] whitespace-nowrap border-b-[3px] border-transparent px-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-[var(--brand)] aria-selected:text-[var(--brand)] sm:min-w-11 sm:px-1 sm:text-sm"
