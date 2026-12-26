@@ -112,10 +112,25 @@ export interface ScorecardInningsDto {
   partnership: { runs: number; balls: number; batters: string[] } | null;
 }
 
+export interface ScorecardPlayerDto {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface ScorecardSquadDto {
+  team: MatchTeamDto;
+  players: ScorecardPlayerDto[];
+}
+
 export interface MatchScorecardDto {
   matchId: string;
   roundNo: number | null;
   innings: ScorecardInningsDto[];
+  squads?: {
+    home: ScorecardSquadDto;
+    away: ScorecardSquadDto;
+  };
 }
 
 export interface AdvanceOptions {

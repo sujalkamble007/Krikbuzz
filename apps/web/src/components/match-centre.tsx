@@ -60,10 +60,17 @@ import { emitCommentaryTagline } from "./commentary-toast";
 import { LeaderboardPanel } from "./leaderboard-panel";
 import { PredictionsPanel } from "./predictions-panel";
 import { ScoreboardHeader } from "./scoreboard-header";
+import { TeamsPanel } from "./teams-panel";
 import { WicketAlerts } from "./wicket-alerts";
 
 type MatchTabId =
-  "live" | "scorecard" | "predictions" | "leaderboard" | "chat" | "ask";
+  | "live"
+  | "scorecard"
+  | "teams"
+  | "predictions"
+  | "leaderboard"
+  | "chat"
+  | "ask";
 
 interface TabDefinition {
   id: MatchTabId;
@@ -73,6 +80,7 @@ interface TabDefinition {
 const MATCH_TABS: readonly TabDefinition[] = [
   { id: "live", label: "Live Feed" },
   { id: "scorecard", label: "Scorecard" },
+  { id: "teams", label: "Teams" },
   { id: "predictions", label: "Predictions" },
   { id: "leaderboard", label: "Leaderboard" },
   { id: "chat", label: "Chat" },
@@ -995,7 +1003,13 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }, [matchId, matchReady, chatAttempt, ingestChatMessage]);
 
   useEffect(() => {
-    if (!matchReady || activeTab !== "scorecard" || isOffline) return;
+    if (
+      !matchReady ||
+      (activeTab !== "scorecard" && activeTab !== "teams") ||
+      isOffline
+    ) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve()
       .then(() => {
@@ -1707,6 +1721,20 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           summaries={inningsSummaries}
           scorecard={scorecard}
           scorecardLoading={scorecardLoading}
+        />
+      </div>
+      <div
+        id="panel-teams"
+        role="tabpanel"
+        aria-labelledby="tab-teams"
+        hidden={activeTab !== "teams"}
+        tabIndex={activeTab === "teams" ? 0 : undefined}
+        className="panel-enter focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+      >
+        <TeamsPanel
+          match={loadState.match}
+          squads={scorecard?.squads ?? null}
+          loading={scorecardLoading}
         />
       </div>
       <div

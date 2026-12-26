@@ -40,10 +40,25 @@ export interface ScorecardInnings {
   partnership: { runs: number; balls: number; batters: string[] } | null;
 }
 
+export interface ScorecardPlayer {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface ScorecardSquad {
+  team: { id: string; name: string; shortName: string };
+  players: ScorecardPlayer[];
+}
+
 export interface MatchScorecard {
   matchId: string;
   roundNo: number | null;
   innings: ScorecardInnings[];
+  squads?: {
+    home: ScorecardSquad;
+    away: ScorecardSquad;
+  };
 }
 
 export async function fetchScorecard(

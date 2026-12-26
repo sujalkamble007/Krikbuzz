@@ -617,7 +617,31 @@ export class MatchesService {
         };
       },
     );
-    return { matchId, roundNo: activeOrLatestRound.roundNo, innings };
+    const sortSquad = (team: {
+      id: string;
+      name: string;
+      shortName: string;
+      players: Array<{ id: string; name: string; role: string }>;
+    }) => ({
+      team: { id: team.id, name: team.name, shortName: team.shortName },
+      players: [...team.players]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((player) => ({
+          id: player.id,
+          name: player.name,
+          role: player.role,
+        })),
+    });
+
+    return {
+      matchId,
+      roundNo: activeOrLatestRound.roundNo,
+      innings,
+      squads: {
+        home: sortSquad(match.homeTeam),
+        away: sortSquad(match.awayTeam),
+      },
+    };
   }
 
   async advanceDelivery(
