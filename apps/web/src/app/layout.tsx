@@ -9,9 +9,25 @@ import { ThemeProvider } from "../components/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.twelfthman.tech"),
   title: "Twelfthman — You're in the game.",
   description:
     "You're in the game. Live ball-by-ball cricket match centre with AI.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Twelfthman — You're in the game.",
+    description:
+      "You're in the game. Live ball-by-ball cricket match centre with AI.",
+    url: "/",
+    siteName: "Twelfthman",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Twelfthman — You're in the game.",
+    description:
+      "You're in the game. Live ball-by-ball cricket match centre with AI.",
+  },
   manifest: "/manifest.webmanifest",
   icons: [{ url: "/icon.svg", type: "image/svg+xml" }],
 };
