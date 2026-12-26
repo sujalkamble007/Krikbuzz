@@ -152,6 +152,30 @@ Use [`.env.example`](.env.example) as a development template. Generate separate 
 - **Database connection or missing Prisma client:** Ensure Docker services are running (`docker compose up -d`), then run `pnpm --filter @krikbuzz/database db:generate && pnpm --filter @krikbuzz/database db:migrate`.
 - **No AI commentary / Ask shows `DB-grounded`:** Expected when AI provider keys are unset or rate-limited; match delivery and Q&A stay fully functional from recorded match data.
 
+## Test Logins & Access
+
+- **Fan account (self-service):** Open `/signup` on the live site (or locally at `http://localhost:3000/signup`) to create a fan account immediately and test predictions, chat, Ask, and opt-in wicket push alerts.
+- **Admin account:** Admin provisioning is intentionally restricted to the operator flow (`ADMIN_PROVISION_SECRET` via `/operator/provision`). No real admin passwords are committed to this repository.
+
+## Feature Status
+
+| Feature | Status | Notes |
+|---|---|---|
+| Live WebSocket scoring & REST replay | Working | Monotonic `seq`, stall watchdog, reconnect recovery |
+| Scorecard & Teams view | Working | England vs Australia fourth Test demo fixture with portraits |
+| Over predictions & leaderboard | Working | Server-locked on opening delivery (incl. wides/no-balls) |
+| Moderated fan chat | Working | AI moderation pre-write + Redis sliding-window rate limit |
+| AI commentary & innings summaries | Working | Async generation with grounded factual fallback when rate-limited |
+| Ask the Match (incl. Voice Ask) | Working | Allow-listed DB intents + `DB-grounded` badge on AI fallback |
+| Offline PWA & Web Push | Working | IndexedDB scorecard snapshot + VAPID opt-in wicket alerts |
+| External live cricket feed | Optional | Requires `CRICAPI_KEY` or `SPORTMONKS_API_TOKEN` |
+| Same-site `HttpOnly` cookie auth | Planned | Currently uses JWT Bearer tokens for Vercel ↔ Fly cross-origin calls |
+
+## AI Usage Log
+
+- **Runtime AI providers:** Groq, Google Gemini, and OpenRouter are used optionally for commentary wording, Ask phrasing, innings summaries, and chat moderation. All outputs are validated against recorded database state, with deterministic DB-grounded fallback when providers are unavailable or rate-limited (`429`).
+- **Development assistance:** AI coding assistants were used during implementation, auditing, documentation drafting, and Playwright/test verification. All changes were reviewed, tested, and verified in CI before merging.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). Architecture and design references live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [DESIGN.md](DESIGN.md).
