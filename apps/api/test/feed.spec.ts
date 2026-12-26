@@ -8,9 +8,9 @@ import {
   SportmonksProvider,
 } from "../src/modules/feed";
 
-const SYNTHETIC_CRICAPI_KEY = "synthetic_cricapi_key_do_not_leak_987654";
+const SYNTHETIC_CRICAPI_KEY = "synthetic_cricapi_key_do_not_leak_987654"; // gitleaks:allow
 const SYNTHETIC_SPORTMONKS_TOKEN =
-  "synthetic_sportmonks_token_do_not_leak_123456";
+  "synthetic_sportmonks_token_do_not_leak_123456"; // gitleaks:allow
 const LIVE_TTL_MS = 15 * 60 * 1000;
 
 const demoMatch: MatchSummaryDto = {

@@ -18,8 +18,8 @@ const TEST_JWT_SECRET = "test_only_jwt_secret_for_jest_suites_1234567890";
 const TEST_ADMIN_PROVISION_SECRET =
   "test_only_admin_provision_secret_1234567890";
 const TEST_PASSWORD = "ExamplePassword123!";
-const TEST_GROQ_KEY_1 = "gsk_test_synthetic_primary_key_do_not_use_1";
-const TEST_GROQ_KEY_2 = "gsk_test_synthetic_backup_key_do_not_use_2";
+const TEST_GROQ_KEY_1 = "gsk_test_synthetic_primary_key_do_not_use_1"; // gitleaks:allow
+const TEST_GROQ_KEY_2 = "gsk_test_synthetic_backup_key_do_not_use_2"; // gitleaks:allow
 
 interface AuthResponse {
   token: string;
