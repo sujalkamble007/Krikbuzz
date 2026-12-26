@@ -614,7 +614,7 @@ export class MatchesService {
               wicket: 0,
               score: ball.scoreRuns,
               player: ball.dismissedPlayer?.name ?? "Unknown player",
-              over: `${over.overNo}.${ball.scoreLegalBalls % 6 || 6}`,
+              over: `${over.overNo - 1}.${ballNumberInOver(ball.scoreLegalBalls, ball.isLegal)}`,
             })),
         );
         wickets.forEach((wicket, index) => {

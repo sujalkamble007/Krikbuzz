@@ -411,7 +411,7 @@ function formatSnapshotAnswer(
       if (!last) {
         return `No wickets have fallen yet in ${teamName}'s innings (${innings.runs}/${innings.wickets}).`;
       }
-      const overBallLabel = `${last.overNo}.${formatBallNumberInOver(last.ball)}`;
+      const overBallLabel = `${last.overNo - 1}.${formatBallNumberInOver(last.ball)}`;
       const dismissal = last.ball.dismissalKind
         ? last.ball.dismissalKind.replace(/_/g, " ")
         : "out";
