@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/sujalkamble007/Krikbuzz/blob/main/SECURITY.md
+    about: Do not report security vulnerabilities publicly. Follow SECURITY.md.
