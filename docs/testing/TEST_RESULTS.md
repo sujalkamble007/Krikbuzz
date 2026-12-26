@@ -124,7 +124,7 @@ Total verified tests: **15/15 Jest suites, 296/296 tests** + `verify_phase_0.py`
 
 ## Phase 0 · Documentation verification (historical)
 
-Executed from repository root `/Users/sujalkamble/Desktop/Krikbuzz` using Python 3 standard library only (`docs/testing/verify_phase_0.py`).
+Executed from repository root `<repo-root>` using Python 3 standard library only (`docs/testing/verify_phase_0.py`).
 
 | Check | Command | Status | Notes |
 |---|---|---|---|
