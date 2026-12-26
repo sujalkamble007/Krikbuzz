@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 
-api_pid=""
-secondary_pid=""
+api_pid="" # gitleaks:allow
+secondary_pid="" # gitleaks:allow
 gateway_pid=""
 export API_UPSTREAMS="127.0.0.1:3001"
 
