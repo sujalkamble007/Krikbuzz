@@ -8,6 +8,26 @@ Use this as a practice interview before recording. The timing and questions are 
 
 **Scope of this guide** — Inspected local revision `74603d0`. Use the revision you actually submitted if it differs. Measurements below are historical. No fresh production load test was performed for this guide.
 
+## Round 2 · What the interviewer is evaluating
+
+You are ranked against other **Build** submissions. The supplied rubric gives no point weights. Spend most of your time on working behavior you can demonstrate and decisions you can defend. Save hypothetical scaling for a follow-up.
+
+| Criterion | Question I would ask you | Evidence to bring into the answer |
+| --- | --- | --- |
+| Problem understanding | “I lost signal for ten seconds. Why isn’t showing me the latest score enough?” | A fan can miss a wicket, an extra or the start of a prediction window. Explain why ordered history matters even when the total looks right. |
+| Build quality | “My test calls your API directly. Which rule still holds if I bypass the UI?” | Walk through a duplicate prediction, the server check and the database constraint. Then show a live scorecard comparison and explain what it proves. |
+| AI judgment | “Where did you accept an AI suggestion, and what did you verify independently?” | Give a real development example, the check you ran and how the result affected your decision. Separately explain why match arithmetic belongs in code. |
+| Explanation | “Why did you choose that design? What did it cost you?” | Contrast a score snapshot with ordered replay. Name the extra storage and recovery logic, then explain the user benefit in one sentence. |
+
+### A 90-second demonstration to rehearse
+
+1. **0–20 seconds** — Open the live demo. Identify the batting team, runs, wickets and legal balls. Explain what a fan would lose during a network interruption.
+2. **20–50 seconds** — Follow a delivery into the feed and scorecard. If it is a dot ball, point out that a delivery happened even though runs stayed unchanged. If it is a wide, explain why the over did not advance.
+3. **50–75 seconds** — Ask for the top scorer and compare the answer with the current innings. If the answer says DB-grounded, explain the fallback. Ask for tomorrow’s winner and explain why refusal is appropriate.
+4. **75–90 seconds** — Say what this demonstration leaves untested. One browser cannot establish 50-client latency. Show how you would use the receipt data in Round 4 to answer that question.
+
+If the link fails, state exactly what you observe. A healthy API response alone cannot establish socket delivery. Explain the next check you would run, and clearly label any saved evidence as historical.
+
 ### Before recording
 
 - Follow the invitation's camera, mic, solo room, one-screen and permitted-tools rules. Rehearse with a timer before starting the single attempt. Close this guide and any assistants for the actual interview.
@@ -148,4 +168,11 @@ Record yourself answering these in shuffled order. Stop at 45 seconds per answer
 7. Did you meet every requirement? **Follow-up** — Defend your answer using the raw receipts.
 8. What would you change with one more week? **Follow-up** — What measurable result would convince you it worked?
 
-**Self-assessment** — For each answer, give yourself one point for a clear decision, one for pointing to code or a measurement and one for an honest trade-off. This is a practice score, not the organizer’s rubric. Rehearse any answer you cannot explain without reading.
+### Review your recording against the four criteria
+
+- [ ] **Problem understanding** — In my first minute, could a cricket fan explain what problem I solved without knowing my stack?
+- [ ] **Build quality** — Did I distinguish a live observation, an automated test and a historical measurement? Did I acknowledge the late receipts and the commentary coverage gap?
+- [ ] **AI judgment** — Did I describe one actual assistant contribution, one independent check and one decision I deliberately kept deterministic? Could I explain what the check missed?
+- [ ] **Explanation** — Did I give a direct answer before naming files? Could I defend one alternative and its trade-off without reading?
+
+Replay the weakest answer in 30 seconds. End when the interviewer has enough evidence to evaluate your decision.
